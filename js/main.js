@@ -46,7 +46,11 @@ async function main() {
     const effects = new Effects();
     const pointer = new Pointer(canvas);
     const audio = createAudio(pointer);
-    const slots = { gameSlot: new SaveSlot('elemental-forge.game', null), settingsSlot: new SaveSlot('elemental-forge.settings', null) };
+    const slots = {
+        gameSlot: new SaveSlot('elemental-forge.game', null),
+        settingsSlot: new SaveSlot('elemental-forge.settings', null),
+        progressSlot: new SaveSlot('elemental-forge.progress', null),
+    };
     const app = new App({ effects, audio }, slots, { language: pickLanguage(navigator.languages ?? [navigator.language]) });
     const renderer = new Renderer(canvas, viewport, fonts, effects);
 

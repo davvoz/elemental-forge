@@ -4,7 +4,8 @@ import { PROPERTIES } from '../config/properties.js';
 import { REACTIONS } from '../config/reactions.js';
 import { DAMAGE_COLOURS } from '../config/palette.js';
 import { costChips, effectChips, enemyCard, frameText, shortfallText, splitText } from '../app/describe.js';
-import { CARD, PANEL, TOWER_SLOT_Y, slotRects } from '../app/layout.js';
+import { CARD, PANEL, TOWER_SLOT_Y, WORLD, WORLD_CARD, slotRects } from '../app/layout.js';
+import { worldOf } from '../config/worlds.js';
 import { forgeSlots, towerCost } from '../sim/commands.js';
 import { costOf } from '../sim/stock.js';
 import { previewForge } from '../sim/codex.js';
@@ -14,7 +15,7 @@ import { drawGlyph, drawMaterial } from './MaterialArt.js';
 import { drawEnemyIcon } from './SpriteArt.js';
 import { drawChips, drawPanel, drawPropertyBars, wrapLines } from './ui.js';
 import {
-    auraName, damageName, fmt, materialName, mechanismName, mechanismText, propertyName, propertyText, reactionName, reactionText, t,
+    auraName, damageName, fmt, materialName, mechanismName, mechanismText, propertyName, propertyText, reactionName, reactionText, t, worldName, worldWords,
 } from '../text/i18n.js';
 
 /**
@@ -291,6 +292,10 @@ export function drawCard(ctx, font, titleFont, app) {
         card(ctx, titleFont, 'ELEMENTAL FORGE', [t('card.title1'), t('card.title2')]);
         return;
     }
+    if (ui.screen === 'worlds') {
+        drawWorldsBackdrop(ctx, font, titleFont);
+        return;
+    }
     if (state.outcome === 'lost') {
         const lines = [
             t('card.lost1', { n: state.wave.number }),
@@ -300,10 +305,66 @@ export function drawCard(ctx, font, titleFont, app) {
         return;
     }
     if (state.won && !ui.victorySeen) {
-        card(ctx, titleFont, t('card.wonTitle'), [t('card.won')]);
+        card(ctx, titleFont, t('card.wonTitle'), [worldWords(state.worldId).won]);
         return;
     }
     if (ui.panel === 'menu') card(ctx, titleFont, t('card.paused'), []);
+}
+
+/** Behind the world cards: the valley dimmed, the heading, and what carries over. */
+function drawWorldsBackdrop(ctx, font, titleFont) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 10, 28, 0.78)';
+    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+    ctx.restore();
+    titleFont.draw(ctx, t('worlds.title'), WORLD.width / 2, WORLD_CARD.y - 112, { size: 40, color: PALETTE.gold, align: 'center' });
+    font.draw(ctx, t('worlds.sub'), WORLD.width / 2, WORLD_CARD.y - 54, { size: 15, color: '#d8c8e8', align: 'center', outline: null });
+}
+
+const STATUS_COLOURS = Object.freeze({ won: '#8fe07a', open: PALETTE.gold, locked: '#b3a3c4', soon: '#b3a3c4' });
+
+/**
+ * A world's card: its colour, name, what it is and what it brings, and how
+ * it stands (won, open, closed until another is won, coming soon).
+ * @param {import('../app/widgets.js').Widget} widget
+ */
+export function drawWorldCard(ctx, font, widget, hover) {
+    const { x, w, h } = widget.rect;
+    const playable = widget.enabled !== false;
+    const y = widget.rect.y - (hover && playable ? 4 : 0);
+    const world = worldOf(widget.world);
+    const words = worldWords(widget.world);
+    ctx.save();
+    if (!playable) ctx.globalAlpha = 0.6;
+    drawPanel(ctx, { x, y, w, h }, { radius: 20 });
+    ctx.fillStyle = world.colour;
+    ctx.beginPath();
+    ctx.roundRect(x + 14, y + 14, w - 28, 120, 14);
+    ctx.fill();
+    drawWorldEmblem(ctx, widget.world, x + w / 2, y + 74);
+    font.draw(ctx, worldName(widget.world), x + 22, y + 150, { size: 20, color: '#ffffff', maxWidth: w - 44 });
+    paragraph(ctx, font, words.text, x + 22, y + 184, w - 44, '#e8dcef', 13);
+    font.draw(ctx, words.twist, x + 22, y + h - 92, { size: 13, color: PALETTE.gold, outline: null, maxWidth: w - 44 });
+    const status = widget.status === 'locked' ? widget.why : t(`worlds.${widget.status}`);
+    font.draw(ctx, status, x + 22, y + h - 48, { size: 14, color: STATUS_COLOURS[widget.status], maxWidth: w - 44 });
+    ctx.restore();
+}
+
+/** A simple mark for each world on its card: the portals it opens. */
+function drawWorldEmblem(ctx, id, cx, cy) {
+    const portals = id === 'marsh' ? 2 : 1;
+    ctx.save();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(30, 18, 44, 0.85)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    for (let i = 0; i < portals; i++) {
+        const px = cx + (i - (portals - 1) / 2) * 70;
+        ctx.beginPath();
+        ctx.ellipse(px, cy, 18, 30, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    }
+    ctx.restore();
 }
 
 /** The open panel, if any. */

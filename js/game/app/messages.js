@@ -1,4 +1,4 @@
-import { FINAL_WAVE } from '../config/waves.js';
+import { finalWave } from '../sim/waves.js';
 import { enemyName, enemyText, materialName, reactionName, reactionText, t, unlockText } from '../text/i18n.js';
 
 /**
@@ -15,7 +15,7 @@ const VIOLET = '#d9a8ff';
 export function messagesFor(state, event) {
     switch (event.type) {
         case 'forged': return forgedMessages(state, event);
-        case 'wave': return [{ text: waveText(event.number), colour: '#ffffff' }];
+        case 'wave': return [{ text: waveText(state, event.number), colour: '#ffffff' }];
         case 'unlocked': return [{ text: unlockText(event.id), colour: GOLD }];
         case 'called': return event.bonus > 0 ? [{ text: t('msg.called', { n: event.bonus }), colour: VIOLET }] : [];
         case 'leaked': return [{ text: t('msg.leaked'), colour: RED }];
@@ -37,8 +37,9 @@ function fellText(event) {
     return `${fell} ${t('msg.culprit', { name })}`;
 }
 
-function waveText(number) {
-    return number > FINAL_WAVE ? t('msg.waveEndless', { n: number }) : t('msg.wave', { n: number, total: FINAL_WAVE });
+function waveText(state, number) {
+    const total = finalWave(state);
+    return number > total ? t('msg.waveEndless', { n: number }) : t('msg.wave', { n: number, total });
 }
 
 function forgedMessages(state, event) {

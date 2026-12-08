@@ -1,6 +1,7 @@
 import { ENEMIES } from '../config/enemies.js';
 import { UNLOCKS, WAVE_GAP } from '../config/tuning.js';
-import { ENDLESS_FROM, FINAL_WAVE, HP_GROWTH, WAVES } from '../config/waves.js';
+import { HP_GROWTH } from '../config/waves.js';
+import { worldOf } from '../config/worlds.js';
 import { gridFor } from './grid.js';
 import { newId } from './world.js';
 
@@ -9,11 +10,20 @@ import { newId } from './world.js';
  * After the last written wave they keep coming, the later ones again, tougher.
  */
 
-/** The groups of wave `n` (1 = the first). @param {number} n */
-export function wavePlan(n) {
-    if (n <= WAVES.length) return WAVES[n - 1];
-    const loop = WAVES.length - ENDLESS_FROM + 1;
-    return WAVES[ENDLESS_FROM - 1 + ((n - WAVES.length - 1) % loop)];
+/** The world a game is played in. @param {import('./world.js').State} state */
+const worldIn = (state) => worldOf(state.worldId);
+
+/** The wave that, once beaten, wins the world (play goes on after it). @param {import('./world.js').State} state */
+export function finalWave(state) {
+    return worldIn(state).waves.length;
+}
+
+/** The groups of a world's wave `n` (1 = the first). @param {import('../config/worlds.js').World} world @param {number} n */
+export function wavePlan(world, n) {
+    const { waves, endlessFrom } = world;
+    if (n <= waves.length) return waves[n - 1];
+    const loop = waves.length - endlessFrom + 1;
+    return waves[endlessFrom - 1 + ((n - waves.length - 1) % loop)];
 }
 
 /** How much tougher wave `n`'s enemies are than the first's. */
@@ -30,7 +40,7 @@ function spawnTime(groups) {
 export function startWave(state, events) {
     const wave = state.wave;
     wave.number += 1;
-    const groups = wavePlan(wave.number);
+    const groups = wavePlan(worldIn(state), wave.number);
     const scale = hpScale(wave.number);
     for (const g of groups) wave.spawns.push({ enemy: g.enemy, left: g.count, every: g.every ?? 1, wait: g.delay ?? 0, scale, wave: wave.number });
     wave.timer = spawnTime(groups) + WAVE_GAP;
@@ -68,7 +78,7 @@ function updateSpawns(state, dt, events) {
 
 /** Every enemy of the written waves set out and fell (the endless ones after them do not count). */
 function finalCleared(state) {
-    const early = (n) => n > 0 && n <= FINAL_WAVE;
+    const early = (n) => n > 0 && n <= finalWave(state);
     return !state.wave.spawns.some((g) => early(g.wave)) && !state.enemies.some((e) => early(e.wave));
 }
 
@@ -77,7 +87,7 @@ function finalCleared(state) {
  * battle is fought alone. @param {import('./world.js').State} state
  */
 export function holdingWaves(state) {
-    return !state.won && state.wave.number >= FINAL_WAVE;
+    return !state.won && state.wave.number >= finalWave(state);
 }
 
 /** @param {import('./world.js').State} state @param {number} dt @param {object[]} events */
@@ -85,7 +95,7 @@ export function updateWaves(state, dt, events) {
     if (!holdingWaves(state)) state.wave.timer -= dt;
     if (state.wave.timer <= 0) startWave(state, events);
     updateSpawns(state, dt, events);
-    if (!state.won && state.wave.number >= FINAL_WAVE && finalCleared(state)) {
+    if (!state.won && state.wave.number >= finalWave(state) && finalCleared(state)) {
         state.won = true;
         events.push({ type: 'victory', wave: state.wave.number });
     }

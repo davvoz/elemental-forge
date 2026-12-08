@@ -9,6 +9,7 @@ import { PROPERTY_IDS } from '../js/game/config/properties.js';
 import { REACTIONS } from '../js/game/config/reactions.js';
 import { CORE_EFFECTS, DAMAGE_TYPES, MECHANISMS, STRUCTURE } from '../js/game/config/towers.js';
 import { UNLOCKS } from '../js/game/config/tuning.js';
+import { WORLDS } from '../js/game/config/worlds.js';
 import { combine, identify } from '../js/game/sim/alchemy.js';
 import { EN } from '../js/game/text/en.js';
 import { fmt, LANGUAGES, materialName, namingText, nextLanguage, pickLanguage, setLanguage, t } from '../js/game/text/i18n.js';
@@ -52,6 +53,7 @@ test('every thing the config names has its words', () => {
         auras: Object.keys(Object.assign({}, ...Object.values(STRUCTURE.aura))),
         nodes: BASE_MATERIALS.filter((m) => m.node).map((m) => m.node),
         unlocks: UNLOCKS.map((u) => u.id),
+        worlds: WORLDS.map((w) => w.id),
     };
     for (const lang of Object.values(LANGUAGES)) {
         for (const [table, ids] of Object.entries(needed)) {

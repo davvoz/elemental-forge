@@ -1,10 +1,12 @@
 import { EARLY_PER_ESSENCE } from '../config/tuning.js';
 import { forgeSlots, towerCost } from '../sim/commands.js';
 import { costOf } from '../sim/stock.js';
-import { materialName, t } from '../text/i18n.js';
+import { WORLDS } from '../config/worlds.js';
+import { isOpen } from '../sim/progress.js';
+import { materialName, t, worldName } from '../text/i18n.js';
 import { describe, shortfallText } from './describe.js';
 import {
-    CARD, NOTICE, NOTICE_CLOSE_ALL, PANEL, PAUSE_BAR, SIDE, STORE_PAGE, TOWER_SLOT_Y, TURN_LEFT, TURN_RIGHT, bottomButtons, slotRects, storeCell,
+    CARD, NOTICE, NOTICE_CLOSE_ALL, PANEL, PAUSE_BAR, SIDE, STORE_PAGE, TOWER_SLOT_Y, TURN_LEFT, TURN_RIGHT, WORLDS_BACK, bottomButtons, slotRects, storeCell, worldCardRect,
 } from './layout.js';
 import { inSlots, placeInForge, placeInTower, storeOrder } from './uiState.js';
 
@@ -16,7 +18,7 @@ import { inSlots, placeInForge, placeInTower, storeOrder } from './uiState.js';
  * @typedef {import('./layout.js').Rect} Rect
  * @typedef {Object} Widget
  * @property {string} id
- * @property {'button'|'icon'|'material'|'slot'|'notice'} kind
+ * @property {'button'|'icon'|'material'|'slot'|'notice'|'world'} kind
  * @property {Rect} rect
  * @property {object|null} action
  * @property {string} [label]
@@ -30,6 +32,8 @@ import { inSlots, placeInForge, placeInTower, storeOrder } from './uiState.js';
  * @property {string} [caption]
  * @property {string} [hint]
  * @property {{text: string, colour: string, count: number}} [notice]
+ * @property {string} [world] a world card's world
+ * @property {'won'|'open'|'locked'|'soon'} [status] how that world stands
  */
 
 const button = (id, rect, label, action, style = 'secondary', enabled = true) => ({ id, kind: 'button', rect, label, action, style, enabled });
@@ -167,22 +171,44 @@ function languageButton() {
     return button('language', { x: CARD.x + (CARD.w - w) / 2, y: CARD.y + CARD.h + 18, w, h: 46 }, t('button.language'), { type: 'language' });
 }
 
+/** How a world stands for the player: won, open to play, closed until another is won, or still being made. */
+function worldStatus(app, world) {
+    if (world.soon) return 'soon';
+    if (app.progress.won.includes(world.id)) return 'won';
+    return isOpen(app.progress, world) ? 'open' : 'locked';
+}
+
+/** The choice of world: a card each (a closed one says what opens it), and the way back. */
+function worldWidgets(app) {
+    const cards = WORLDS.map((world, i) => {
+        const status = worldStatus(app, world);
+        const playable = status === 'won' || status === 'open';
+        let why = null;
+        if (status === 'soon') why = t('worlds.soon');
+        else if (status === 'locked') why = t('worlds.locked', { name: worldName(world.after) });
+        return { id: `world:${world.id}`, kind: 'world', rect: worldCardRect(i, WORLDS.length), world: world.id, status, action: { type: 'startWorld', id: world.id }, enabled: playable, why };
+    });
+    return [...cards, button('back', WORLDS_BACK, t('button.back'), { type: 'back' })];
+}
+
+const WORLDS_BUTTON = ['worlds', 'button.worlds', { type: 'worlds' }, 'secondary'];
+
 function overlayWidgets(app) {
     if (app.ui.screen === 'title') {
         const list = [];
         if (app.hasSave) list.push(['continue', 'button.continue', { type: 'continue' }, 'primary']);
-        list.push(['newGame', 'button.newGame', { type: 'newGame' }, app.hasSave ? 'secondary' : 'primary']);
+        list.push(['play', 'button.play', { type: 'worlds' }, app.hasSave ? 'secondary' : 'primary']);
         return [...cardButtons(list), languageButton()];
     }
-    if (app.state.outcome === 'lost') return cardButtons([['newGame', 'button.newGame', { type: 'newGame' }, 'primary']]);
-    if (app.state.won && !app.ui.victorySeen) {
-        return cardButtons([['keepGoing', 'button.keepGoing', { type: 'keepGoing' }, 'primary'], ['newGame', 'button.newGame', { type: 'newGame' }, 'secondary']]);
-    }
+    if (app.ui.screen === 'worlds') return worldWidgets(app);
+    if (app.state.outcome === 'lost') return cardButtons([['retry', 'button.retry', { type: 'newGame' }, 'primary'], WORLDS_BUTTON]);
+    if (app.state.won && !app.ui.victorySeen) return cardButtons([['keepGoing', 'button.keepGoing', { type: 'keepGoing' }, 'primary'], WORLDS_BUTTON]);
     if (app.ui.panel === 'menu') {
         return [...cardButtons([
             ['resume', 'button.resume', { type: 'resume' }, 'primary'],
             ['sound', app.settings.sound ? 'button.soundOn' : 'button.soundOff', { type: 'sound' }, 'secondary'],
-            ['newGame', 'button.newGame', { type: 'newGame' }, 'danger'],
+            WORLDS_BUTTON,
+            ['newGame', 'button.restart', { type: 'newGame' }, 'danger'],
         ]), languageButton()];
     }
     return null;

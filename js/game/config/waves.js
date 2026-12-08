@@ -6,7 +6,7 @@
  * @typedef {{enemy: string, count: number, every?: number, delay?: number}} Group
  */
 
-/** @type {readonly Group[][]} */
+/** The Ember Vale's waves (config/worlds.js gives each world its own). @type {readonly Group[][]} */
 export const WAVES = Object.freeze([
     [{ enemy: 'slime', count: 5, every: 2 }],
     [{ enemy: 'slime', count: 7, every: 1.5 }, { enemy: 'ember', count: 4, every: 0.9, delay: 7 }],
@@ -25,8 +25,6 @@ export const WAVES = Object.freeze([
     [{ enemy: 'colossus', count: 1 }, { enemy: 'beetle', count: 8, every: 1, delay: 4 }, { enemy: 'ember', count: 12, every: 0.5, delay: 10 }],
 ]);
 
-/** The wave that, once beaten, wins the game (play goes on after it). */
-export const FINAL_WAVE = WAVES.length;
 /** Every wave's enemies have this much more health than the wave before's, as a fraction of their own. */
 export const HP_GROWTH = 0.3;
 /** After the written waves, which ones come round again. */

@@ -6,7 +6,7 @@
  * @typedef {null | {kind: 'tile', x: number, y: number} | {kind: 'building', id: number}
  *   | {kind: 'enemy', id: number} | {kind: 'material', id: string}} Selection
  * @typedef {Object} UiState
- * @property {'title'|'play'} screen
+ * @property {'title'|'worlds'|'play'} screen the title card, the choice of world, or the game
  * @property {null|'forge'|'tower'|'codex'|'menu'} panel
  * @property {Selection} selection
  * @property {(string|null)[]} forgeSlots

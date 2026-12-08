@@ -11,8 +11,15 @@ What they are made of decides how the tower fights. Waves of enemies with
 their own resistances come down the path to the Heart. Hold for 15 waves,
 then keep going as long as you can.
 
+The game is a row of **worlds**, each with its own map, waves and twist.
+Winning one opens the next. The Codex travels with you: the reactions
+seen and the materials made are known in every world and every new game.
+The stores start afresh each time. The Ember Vale is open from the start;
+the Marsh of Two Portals is shown as coming soon.
+
 Play is free: no accounts, no leaderboard. The game saves itself in the
-browser (localStorage) every few seconds, and when the tab is hidden.
+browser (localStorage) every few seconds, and when the tab is hidden. The
+progress across worlds (worlds won, the Codex) is kept in a slot of its own.
 
 It speaks English and Italian. It starts in the browser's language, and the
 button under the title card and the menu switches it; the choice is kept.
@@ -134,7 +141,7 @@ js/
   input/ render/ audio/  shared framework parts (Pointer, Viewport, Font, Synth)
   game/
     config/              data only: properties, materials, reactions, towers,
-                         enemies, waves, map, tuning, palette, sounds
+                         enemies, waves, map, worlds, tuning, palette, sounds
     text/                the words: en.js, it.js (one table each, same keys),
                          i18n.js (t(), names of things, the current language)
     sim/                 the game's rules: pure and deterministic, plain JSON
@@ -157,7 +164,10 @@ How the pieces fit:
   same list.
 - The saved game is the sim state as JSON (`sim/save.js`). Tower specs are
   computed again on load, so changing a tuning number never leaves stale
-  towers.
+  towers. Games saved before the worlds load into the first world.
+- `config/worlds.js` lists the worlds: map, waves, starting stores, and the
+  world to win first. `sim/progress.js` keeps what carries over (worlds won,
+  the Codex); `createWorld({ worldId, known })` starts a game knowing it.
 - The sim holds no words. It names things by id: a reaction, an enemy kind,
   the reason a command was refused, and how a material is named (a base
   material, a special name, an adjective and a noun, or a grade and a
@@ -179,6 +189,9 @@ Anything new that has a name also needs its words in every file of
   `MECHANISM_OF`, `CORE_EFFECTS`), then the art in `render/SpriteArt.js`.
 - **An enemy**: `config/enemies.js` and `config/waves.js`, then the art in
   `render/SpriteArt.js`.
+- **A world**: its map in `config/map.js`, its waves, and an entry in
+  `config/worlds.js` (with `after`: the world that opens it), then its
+  words under `worlds` in every text file.
 - **A language**: copy `text/en.js`, translate it (including `pair` and
   `graded`, which build material names in that language's word order), and
   add it to `LANGUAGES` in `text/i18n.js`.

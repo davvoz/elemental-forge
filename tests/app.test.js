@@ -7,7 +7,9 @@ import { messagesFor } from '../js/game/app/messages.js';
 import { hintFor } from '../js/game/app/hints.js';
 import { towerCost } from '../js/game/sim/commands.js';
 import { siteKind } from '../js/game/sim/world.js';
-import { FINAL_WAVE } from '../js/game/config/waves.js';
+import { WAVES } from '../js/game/config/waves.js';
+
+const FINAL_WAVE = WAVES.length;
 
 /**
  * The app driven the way a player drives it: presses on the widgets it lays
@@ -57,11 +59,14 @@ test('no hint once the game is over', () => {
     assert.equal(hintFor(app.state, app.ui), null);
 });
 
-test('the title card starts a new game', () => {
+test('the title card leads to the worlds, and a world starts a new game', () => {
     const { app } = makeApp();
     assert.equal(app.ui.screen, 'title');
     assert.ok(app.halted);
-    pressWidget(app, byAction('newGame'));
+    pressWidget(app, byAction('worlds'));
+    assert.equal(app.ui.screen, 'worlds');
+    assert.ok(app.halted);
+    pressWidget(app, byAction('startWorld', { id: 'valley' }));
     assert.equal(app.ui.screen, 'play');
     assert.equal(app.halted, false);
     assert.equal(app.ui.notices.length, 1);
@@ -253,10 +258,10 @@ test('three minutes of play at top speed run clean and keep the messages few', (
 test("the language: the browser's at first, then the one picked under the title card", () => {
     const { app, slots } = makeApp(undefined, { language: 'it' });
     assert.equal(app.settings.language, 'it');
-    assert.ok(app.widgets().some((w) => w.label === 'Nuova partita'));
+    assert.ok(app.widgets().some((w) => w.label === 'Gioca'));
     pressWidget(app, byAction('language'));
     assert.equal(app.settings.language, 'en');
-    assert.ok(app.widgets().some((w) => w.label === 'New game'));
+    assert.ok(app.widgets().some((w) => w.label === 'Play'));
     pressWidget(app, byAction('language'));
     app.newGame();
     assert.equal(app.ui.notices[0].text, "L'ondata 1 arriva presto. Raccogli, forgia, costruisci.");
@@ -416,4 +421,57 @@ test('the final battle is fought alone: later waves wait until it is won', () =>
     pressWidget(app, byAction('keepGoing'));
     for (let i = 0; i < 60 * (timer + 1); i++) app.update(1 / 60);
     assert.equal(app.state.wave.number, FINAL_WAVE + 1, 'once won, the endless waves come');
+});
+
+test('the worlds: the first is open, the next opens once it is won, and a closed one says what opens it', () => {
+    const { app, slots } = makeApp({ gameSlot: memorySlot(), settingsSlot: memorySlot(), progressSlot: memorySlot() });
+    pressWidget(app, byAction('worlds'));
+    const card = (id) => app.widgets().find((w) => w.kind === 'world' && w.world === id);
+    assert.equal(card('valley').status, 'open');
+    assert.equal(card('marsh').status, 'soon');
+    pressWidget(app, (w) => w.id === 'world:marsh');
+    assert.equal(app.ui.screen, 'worlds', 'a closed world does not start');
+    assert.equal(app.ui.toasts.at(-1).text, 'Coming soon');
+    pressWidget(app, byAction('back'));
+    assert.equal(app.ui.screen, 'title');
+
+    app.newGame('valley');
+    app.state.won = true;
+    app.save();
+    assert.deepEqual(slots.progressSlot.value.won, ['valley']);
+    const { app: again } = makeApp(slots);
+    pressWidget(again, byAction('worlds'));
+    assert.equal(again.widgets().find((w) => w.world === 'valley').status, 'won', 'the win outlasts a reload');
+});
+
+test('the Codex travels between games: what was found is known in the next one, the stores start afresh', () => {
+    const slots = { gameSlot: memorySlot(), settingsSlot: memorySlot(), progressSlot: memorySlot() };
+    const { app } = makeApp(slots);
+    app.newGame('valley');
+    app.ui.forgeSlots = ['water', 'fire', null];
+    perform(app, { type: 'fuse', times: 1 });
+    const made = app.state.codex.materials[0];
+    assert.ok(made, 'something was forged');
+    const reactions = [...app.state.codex.reactions];
+    app.save();
+    app.newGame('valley');
+    assert.deepEqual(app.state.codex.materials, [made]);
+    assert.deepEqual(app.state.codex.reactions, reactions);
+    assert.equal(app.state.stock[made] ?? 0, 0, 'known, not owned');
+    assert.equal(app.state.materials[made].id, made);
+});
+
+test('a game saved before the worlds comes back in the first world, and brings its discoveries into the progress', () => {
+    const slots = { gameSlot: memorySlot(), settingsSlot: memorySlot(), progressSlot: memorySlot() };
+    const { app } = makeApp(slots);
+    app.newGame('valley');
+    app.ui.forgeSlots = ['water', 'fire', null];
+    perform(app, { type: 'fuse', times: 1 });
+    app.save();
+    delete slots.gameSlot.value.worldId;
+    slots.progressSlot.value = null;
+    const { app: again } = makeApp(slots);
+    assert.equal(again.hasSave, true);
+    assert.equal(again.state.worldId, 'valley');
+    assert.deepEqual(again.progress.materials.map((m) => m.id), app.state.codex.materials);
 });

@@ -1,8 +1,7 @@
 import { PALETTE } from '../config/palette.js';
-import { FINAL_WAVE } from '../config/waves.js';
 import { describe } from '../app/describe.js';
 import { hintFor } from '../app/hints.js';
-import { holdingWaves } from '../sim/waves.js';
+import { finalWave, holdingWaves } from '../sim/waves.js';
 import { MAP, NOTICE, NOTICE_CLOSE_ALL, PAUSE_BAR, SIDE, TURN_RIGHT } from '../app/layout.js';
 import { drawEnemyIcon } from './SpriteArt.js';
 import { drawMaterial } from './MaterialArt.js';
@@ -30,7 +29,8 @@ function drawHeader(ctx, font, app) {
     drawBar(ctx, header.x + 42, header.y + 18, 118, 16, state.heart.hp / state.heart.maxHp, PALETTE.heart);
     font.draw(ctx, `${state.heart.hp}`, header.x + 101, header.y + 19, { size: 11, align: 'center' });
     const wave = state.wave.number;
-    const label = wave > FINAL_WAVE ? t('hud.waveEndless', { n: wave }) : t('hud.wave', { n: wave, total: FINAL_WAVE });
+    const total = finalWave(app.state);
+    const label = wave > total ? t('hud.waveEndless', { n: wave }) : t('hud.wave', { n: wave, total });
     font.draw(ctx, label, header.x + header.w - 14, header.y + 17, { size: 16, align: 'right', color: '#ffffff', maxWidth: 140 });
     font.draw(ctx, ...waveLine(app));
 }

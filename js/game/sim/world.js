@@ -1,4 +1,5 @@
-import { HEART, FIRST_WAVE_IN, START_STOCK, TERRITORY } from '../config/tuning.js';
+import { HEART, TERRITORY } from '../config/tuning.js';
+import { FIRST_WORLD, worldOf } from '../config/worlds.js';
 import { baseMaterials } from './alchemy.js';
 import { gridFor, tileAt } from './grid.js';
 
@@ -39,7 +40,8 @@ import { gridFor, tileAt } from './grid.js';
  *
  * @typedef {Object} State
  * @property {number} version
- * @property {string} mapId
+ * @property {string} worldId the world played (config/worlds.js)
+ * @property {string} mapId its map
  * @property {number} seed
  * @property {number} rng the generator's state
  * @property {number} tick
@@ -61,24 +63,34 @@ import { gridFor, tileAt } from './grid.js';
 /** 2: materials keep how they are named, not an English name. */
 export const STATE_VERSION = 2;
 
-/** @param {{seed?: number, mapId?: string}} [options] @returns {State} */
-export function createWorld({ seed = 1, mapId = 'valley' } = {}) {
-    gridFor(mapId);
+/**
+ * A new game in a world. What was found in earlier games (`known`: the
+ * reactions seen and the materials made) is known from the start; the
+ * stores start as the world says.
+ * @param {{seed?: number, worldId?: string, known?: {reactions: string[], materials: Material[]}}} [options]
+ * @returns {State}
+ */
+export function createWorld({ seed = 1, worldId = FIRST_WORLD, known = { reactions: [], materials: [] } } = {}) {
+    const world = worldOf(worldId);
+    if (!world || world.soon) throw new Error(`no world ${worldId} to play`);
+    gridFor(world.map);
     const materials = Object.fromEntries(baseMaterials().map((m) => [m.id, m]));
+    for (const m of known.materials) materials[m.id] = structuredClone(m);
     return {
         version: STATE_VERSION,
-        mapId,
+        worldId,
+        mapId: world.map,
         seed,
         rng: seed >>> 0 || 1,
         tick: 0,
         heart: { hp: HEART.hp, maxHp: HEART.hp },
-        stock: { ...START_STOCK },
+        stock: { ...world.startStock },
         materials,
-        codex: { reactions: [], materials: [] },
+        codex: { reactions: [...known.reactions], materials: known.materials.map((m) => m.id) },
         buildings: [],
         enemies: [],
         shots: [],
-        wave: { number: 0, timer: FIRST_WAVE_IN, spawns: [] },
+        wave: { number: 0, timer: world.firstWaveIn, spawns: [] },
         unlocked: { outpost: false, thirdSlot: false },
         outcome: null,
         won: false,

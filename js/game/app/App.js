@@ -1,5 +1,6 @@
 import { Iso } from '../render/iso.js';
 import { ENEMIES } from '../config/enemies.js';
+import { knownFrom, openedBy, progressFromSave, recordGame } from '../sim/progress.js';
 import { fromSave, toSave } from '../sim/save.js';
 import { step } from '../sim/simulation.js';
 import { gridFor } from '../sim/grid.js';
@@ -9,7 +10,7 @@ import { MAP, inside } from './layout.js';
 import { cueFor, messagesFor } from './messages.js';
 import { createUi } from './uiState.js';
 import { buildWidgets } from './widgets.js';
-import { DEFAULT_LANGUAGE, nextLanguage, setLanguage, t } from '../text/i18n.js';
+import { DEFAULT_LANGUAGE, nextLanguage, setLanguage, t, worldName } from '../text/i18n.js';
 
 /**
  * The game as the player meets it: the world (sim/), the screen's own state
@@ -18,8 +19,9 @@ import { DEFAULT_LANGUAGE, nextLanguage, setLanguage, t } from '../text/i18n.js'
  * and the sound, and keeps the game saved.
  *
  * Its parts come from js/main.js: `effects` (what to draw for the events),
- * `audio` (`play(name)`), two saved slots (the game, the settings), and the
- * language to start in when the settings name none (the browser's).
+ * `audio` (`play(name)`), the saved slots (the game, the settings, and the
+ * progress kept across worlds), and the language to start in when the
+ * settings name none (the browser's).
  */
 const TOAST_LIFE = 5;
 const MAX_TOASTS = 4;
@@ -32,6 +34,12 @@ const QUARTER = Math.PI / 2;
 /** How fast the view turns: a quarter in this many seconds. */
 const TURN_TIME = 0.3;
 
+/** A slot that keeps its value only while the app runs (when none is given). */
+function memorySlot() {
+    let value = null;
+    return { load: () => value, save: (v) => { value = v; } };
+}
+
 export class App {
     /** @type {import('../sim/world.js').State} */
     state;
@@ -42,25 +50,32 @@ export class App {
     #audio;
     #gameSlot;
     #settingsSlot;
+    #progressSlot;
     #sinceSave = 0;
     #cuesThisTick = 0;
 
     /**
      * @param {{effects: {add: Function, update: Function}, audio: {play: Function, setMuted: Function}}} parts
-     * @param {{gameSlot: {load: Function, save: Function}, settingsSlot: {load: Function, save: Function}}} slots
+     * @param {{gameSlot: Slot, settingsSlot: Slot, progressSlot?: Slot}} slots
      * @param {{language?: string}} [options]
+     * @typedef {{load: Function, save: Function}} Slot
      */
-    constructor({ effects, audio }, { gameSlot, settingsSlot }, { language = DEFAULT_LANGUAGE } = {}) {
+    constructor({ effects, audio }, { gameSlot, settingsSlot, progressSlot = memorySlot() }, { language = DEFAULT_LANGUAGE } = {}) {
         this.#effects = effects;
         this.#audio = audio;
         this.#gameSlot = gameSlot;
         this.#settingsSlot = settingsSlot;
+        this.#progressSlot = progressSlot;
+        /** @type {import('../sim/progress.js').Progress} */
+        this.progress = progressFromSave(progressSlot.load());
         this.settings = { sound: true, language, ...(settingsSlot.load() ?? {}) };
         this.settings.language = setLanguage(this.settings.language);
         this.#audio.setMuted(!this.settings.sound);
         const saved = fromSave(gameSlot.load());
         this.hasSave = Boolean(saved && !saved.outcome);
-        this.state = this.hasSave ? saved : createWorld({ seed: Date.now() >>> 0 });
+        // a game from before the progress was kept brings its discoveries in
+        if (saved && recordGame(this.progress, saved)) progressSlot.save(this.progress);
+        this.state = this.hasSave ? saved : createWorld({ seed: Date.now() >>> 0, known: knownFrom(this.progress) });
         this.ui.turn = this.settings.turn ?? 0;
         this.ui.angle = this.ui.turn * QUARTER;
         this.#placeView();
@@ -107,6 +122,7 @@ export class App {
             if (cue) this.cue(cue);
             for (const m of messagesFor(this.state, event)) this.say(m.text, m.colour);
             if (event.type === 'wave' || event.type === 'defeat' || event.type === 'victory') this.save();
+            if (event.type === 'victory') this.#announceOpened();
         }
     }
 
@@ -139,13 +155,21 @@ export class App {
         if (this.ui.notices.length > MAX_NOTICES) this.ui.notices.shift();
     }
 
+    /** Keeps the game, and what it adds to the progress kept across worlds. */
     save() {
         this.#sinceSave = 0;
         this.#gameSlot.save(this.state.outcome ? null : toSave(this.state));
+        if (recordGame(this.progress, this.state)) this.#progressSlot.save(this.progress);
     }
 
-    newGame() {
-        this.state = createWorld({ seed: (Date.now() ^ (this.time * 1000)) >>> 0 });
+    /** A world just won opens the next ones: say so. */
+    #announceOpened() {
+        for (const world of openedBy(this.progress, this.state.worldId)) this.say(t('msg.worldOpened', { name: worldName(world.id) }), '#ffcf3f');
+    }
+
+    /** A new game in a world (the one being played, unless named), knowing all found so far. */
+    newGame(worldId = this.state.worldId) {
+        this.state = createWorld({ seed: (Date.now() ^ (this.time * 1000)) >>> 0, worldId, known: knownFrom(this.progress) });
         const { speed, turn, angle } = this.ui;
         this.ui = { ...createUi(), screen: 'play', speed, turn, angle };
         this.hasSave = true;
@@ -215,6 +239,7 @@ export class App {
 
     /** One step back: close what is open, drop the selection, or open the menu. */
     back() {
+        if (this.ui.screen === 'worlds') this.ui.screen = 'title';
         if (this.ui.screen !== 'play') return;
         if (this.ui.panel) this.ui.panel = null;
         else if (this.ui.selection) this.ui.selection = null;

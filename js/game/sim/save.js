@@ -1,4 +1,4 @@
-import { MAPS } from '../config/map.js';
+import { FIRST_WORLD, worldOf } from '../config/worlds.js';
 import { identify } from './alchemy.js';
 import { specOf } from './commands.js';
 import { STATE_VERSION } from './world.js';
@@ -48,10 +48,14 @@ function upgradeV1(state) {
  * @param {any} data @returns {import('./world.js').State|null}
  */
 export function fromSave(data) {
-    if (!data || typeof data !== 'object' || !MAPS[data.mapId]) return null;
+    if (!data || typeof data !== 'object') return null;
+    // games from before the worlds were all in the first one
+    const world = worldOf(data.worldId ?? FIRST_WORLD);
+    if (!world || world.soon || data.mapId !== world.map) return null;
     if (!Array.isArray(data.buildings) || !data.materials || !data.stock) return null;
     if (data.version !== 1 && data.version !== STATE_VERSION) return null;
     const state = structuredClone(data);
+    state.worldId = world.id;
     if (state.version === 1) upgradeV1(state);
     for (const b of state.buildings) {
         if (b.kind !== 'tower') continue;

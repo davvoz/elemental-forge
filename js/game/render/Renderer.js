@@ -3,7 +3,7 @@ import { MAP, WORLD } from '../app/layout.js';
 import { drawHud, drawNotice, drawStoreCell, drawToasts } from './Hud.js';
 import { drawMaterial } from './MaterialArt.js';
 import { materialName } from '../text/i18n.js';
-import { drawCard, drawOpenPanel } from './Panels.js';
+import { drawCard, drawOpenPanel, drawWorldCard } from './Panels.js';
 import { drawButton, drawIconButton } from './ui.js';
 import { WorldView } from './WorldView.js';
 
@@ -84,6 +84,7 @@ export class Renderer {
             case 'material': drawStoreCell(ctx, body, widget, app, hover); break;
             case 'slot': this.#drawSlot(ctx, app, widget, hover); break;
             case 'notice': drawNotice(ctx, body, widget, hover); break;
+            case 'world': drawWorldCard(ctx, body, widget, hover); break;
             default: break;
         }
     }

@@ -69,6 +69,9 @@ export const damageName = (type) => entry('damage', type) ?? type;
 export const auraName = (kind) => entry('auras', kind) ?? kind;
 export const nodeName = (node) => entry('nodes', node);
 export const unlockText = (id) => entry('unlocks', id);
+export const worldName = (id) => entry('worlds', id).name;
+/** A world's words: `text` (what it is), `twist` (what it brings that is new), `won` (when it is won). */
+export const worldWords = (id) => entry('worlds', id);
 /** The word over an enemy when the field's chemistry happens, or undefined. */
 export const fieldWord = (id) => entry('words', id);
 

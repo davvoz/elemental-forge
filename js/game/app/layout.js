@@ -71,3 +71,13 @@ export function bottomButtons(area, widths, h = 46, pad = 14) {
 export function inside(rect, p) {
     return p.x >= rect.x && p.x <= rect.x + rect.w && p.y >= rect.y && p.y <= rect.y + rect.h;
 }
+
+/** The choice of world: its cards in a row across the screen, and the way back. */
+export const WORLD_CARD = Object.freeze({ w: 320, h: 360, gap: 28, y: 176 });
+export const WORLDS_BACK = Object.freeze({ x: 40, y: 640, w: 180, h: 50 });
+
+/** The card of the `i`th of `n` worlds. @returns {Rect} */
+export function worldCardRect(i, n) {
+    const total = n * WORLD_CARD.w + (n - 1) * WORLD_CARD.gap;
+    return { x: (WORLD.width - total) / 2 + i * (WORLD_CARD.w + WORLD_CARD.gap), y: WORLD_CARD.y, w: WORLD_CARD.w, h: WORLD_CARD.h };
+}

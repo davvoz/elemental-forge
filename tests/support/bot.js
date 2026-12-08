@@ -8,6 +8,7 @@ import { effectiveDps } from '../../js/game/sim/matchup.js';
 import { step } from '../../js/game/sim/simulation.js';
 import { canAfford, costOf } from '../../js/game/sim/stock.js';
 import { towerSpec } from '../../js/game/sim/towerSpec.js';
+import { worldOf } from '../../js/game/config/worlds.js';
 import { wavePlan } from '../../js/game/sim/waves.js';
 import { createWorld, siteKind } from '../../js/game/sim/world.js';
 
@@ -63,7 +64,7 @@ function buildOutpostOnce(state, events) {
 function threat(state) {
     const weights = Object.fromEntries(ENEMY_TYPES.map((t) => [t, 0]));
     for (const n of [state.wave.number + 1, state.wave.number + 2]) {
-        for (const g of wavePlan(n)) weights[g.enemy] += ENEMIES[g.enemy].hp * g.count;
+        for (const g of wavePlan(worldOf(state.worldId), n)) weights[g.enemy] += ENEMIES[g.enemy].hp * g.count;
     }
     const total = Object.values(weights).reduce((a, b) => a + b, 0);
     for (const t of ENEMY_TYPES) weights[t] /= total;

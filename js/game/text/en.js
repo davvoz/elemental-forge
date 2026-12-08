@@ -70,6 +70,20 @@ export const EN = {
         roots: { name: 'Root Snare', text: 'Strikes every enemy on the ground nearby.' },
         nova: { name: 'Nova', text: 'A burst that hits everyone around.' },
     },
+    worlds: {
+        valley: {
+            name: 'Ember Vale',
+            text: 'A quiet valley, one path. Here you learn to forge.',
+            twist: 'One portal, one path.',
+            won: 'The Colossus is beaten. The waves will keep coming, harder: keep going and see how far your forge can take you.',
+        },
+        marsh: {
+            name: 'Marsh of Two Portals',
+            text: 'Still water and fog. Two paths that meet before the Heart.',
+            twist: 'Two portals: hold two roads.',
+            won: 'The marsh falls silent. Both portals are shut.',
+        },
+    },
     enemies: {
         slime: { name: 'Bog Slime', text: 'Shrugs off blows. Burns well.' },
         ember: { name: 'Emberling', text: 'Fast, fireproof, sets oily towers alight. Water and frost put it out.' },
@@ -269,13 +283,24 @@ export const EN = {
         'threat.flying': 'Flies: roots miss it.',
 
         // the cards
+        'button.play': 'Play',
+        'button.worlds': 'Worlds',
+        'button.retry': 'Try again',
+        'button.restart': 'Restart the world',
+        'button.back': 'Back',
+        'worlds.title': 'Choose a world',
+        'worlds.sub': 'The Codex travels with you: what you find stays in every world.',
+        'worlds.won': 'Won',
+        'worlds.open': 'Open',
+        'worlds.locked': 'Win {name} to open it.',
+        'worlds.soon': 'Coming soon',
+        'msg.worldOpened': 'A new world is open: {name}!',
         'card.title1': 'Gather. Mix anything with anything. Build towers from what you make.',
         'card.title2': 'Hold the valley against fifteen waves, and then some.',
         'card.lostTitle': 'The Heart has fallen',
         'card.lost1': 'You held to wave {n}.',
         'card.lost2': 'Enemies beaten: {kills}. Materials found: {materials}. Reactions: {reactions}.',
-        'card.wonTitle': 'The valley holds!',
-        'card.won': 'The Colossus is beaten. The waves will keep coming, harder: keep going and see how far your forge can take you.',
+        'card.wonTitle': 'World won!',
         'card.paused': 'Paused',
     },
 };

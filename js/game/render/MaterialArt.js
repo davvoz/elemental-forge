@@ -2,7 +2,7 @@ import { INK } from '../config/palette.js';
 import { PROPERTY } from '../config/properties.js';
 import { ranked } from '../sim/alchemy.js';
 import { mixColour } from './colour.js';
-import { blob, poly, shape } from './ink.js';
+import { blob, inked, poly, shape } from './ink.js';
 
 /**
  * The look of materials and properties. Every property has a small glyph
@@ -40,7 +40,7 @@ const GLYPHS = {
     cold: (ctx, x, y, r, c, w) => {
         for (let i = 0; i < 3; i++) {
             const a = (i * Math.PI) / 3;
-            line(ctx, [[x - Math.cos(a) * r, y - Math.sin(a) * r], [x + Math.cos(a) * r, y + Math.sin(a) * r]], w + 2.5);
+            line(ctx, [[x - Math.cos(a) * r, y - Math.sin(a) * r], [x + Math.cos(a) * r, y + Math.sin(a) * r]], w + inked(2.5));
             line(ctx, [[x - Math.cos(a) * r, y - Math.sin(a) * r], [x + Math.cos(a) * r, y + Math.sin(a) * r]], w, c);
         }
     },
@@ -71,7 +71,7 @@ const GLYPHS = {
     },
     conduct: (ctx, x, y, r, c, w) => {
         const wave = [[x - r, y], [x - r * 0.5, y - r * 0.6], [x, y], [x + r * 0.5, y + r * 0.6], [x + r, y]];
-        line(ctx, wave, w + 3);
+        line(ctx, wave, w + inked(3));
         line(ctx, wave, w + 0.5, c);
     },
     mass: (ctx, x, y, r, c, w) => poly(ctx, [x - r * 0.8, y + r * 0.8, x - r * 0.55, y - r * 0.5, x + r * 0.55, y - r * 0.5, x + r * 0.8, y + r * 0.8], c, { line: w }),

@@ -1,4 +1,5 @@
 import { INK, PALETTE, DAMAGE_COLOURS } from '../config/palette.js';
+import { inked } from './ink.js';
 import { TILE_H, TILE_W } from './iso.js';
 import { drawMaterial } from './MaterialArt.js';
 import { fieldWord } from '../text/i18n.js';
@@ -97,7 +98,7 @@ export class Effects {
             const k = item.age / item.life;
             ctx.save();
             ctx.globalAlpha = 1 - k * k;
-            font.draw(ctx, item.text, p.x, p.y - 40 - k * 22, { size: 14, color: item.colour, align: 'center' });
+            font.draw(ctx, item.text, p.x, p.y - 40 - k * 22, { size: 14, color: item.colour, align: 'center', outline: INK });
             ctx.restore();
         },
         spark: (ctx, iso, item) => {
@@ -151,7 +152,7 @@ export class Effects {
                 const q = iso.toScreen(item.x + Math.cos(a) * item.range * 0.7, item.y + Math.sin(a) * item.range * 0.7);
                 ctx.fillStyle = PALETTE.leafShade;
                 ctx.strokeStyle = INK;
-                ctx.lineWidth = 2;
+                ctx.lineWidth = inked(2);
                 ctx.beginPath();
                 ctx.moveTo(q.x - 4, q.y);
                 ctx.lineTo(q.x, q.y - 14 * Math.sin(k * Math.PI));
@@ -174,7 +175,7 @@ export class Effects {
                 ctx.arc(p.x + Math.cos(a) * 14 * k, p.y - 10 + Math.sin(a) * 7 * k, 5 * (1 - k) + 1, 0, Math.PI * 2);
                 ctx.fill();
             }
-            if (item.essence) font.draw(ctx, `+${item.essence}`, p.x, p.y - 30 - k * 16, { size: 11, color: PALETTE.arcane, align: 'center' });
+            if (item.essence) font.draw(ctx, `+${item.essence}`, p.x, p.y - 30 - k * 16, { size: 11, color: PALETTE.arcane, align: 'center', outline: INK });
             ctx.restore();
         },
         gathered: (ctx, iso, item) => {
@@ -218,7 +219,7 @@ function drawSlam(ctx, iso, item, font) {
         const from = iso.toScreen(item.from.x, item.from.y);
         ctx.globalAlpha = 1 - item.age / SLAM_SWING;
         ctx.lineCap = 'round';
-        for (const [colour, width] of [[INK, 9], [SLAM_RED, 5]]) {
+        for (const [colour, width] of [[INK, 5 + inked(4)], [SLAM_RED, 5]]) {
             ctx.strokeStyle = colour;
             ctx.lineWidth = width;
             ctx.beginPath();
@@ -230,7 +231,7 @@ function drawSlam(ctx, iso, item, font) {
     ctx.globalAlpha = Math.max(0, 1 - k * 1.6);
     ctx.fillStyle = SLAM_RED;
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = inked(2);
     ctx.beginPath();
     for (let i = 0; i < 16; i++) {
         const r = (i % 2 ? 7 : 16) * (0.7 + k);
@@ -241,7 +242,7 @@ function drawSlam(ctx, iso, item, font) {
     ctx.fill();
     ctx.stroke();
     ctx.globalAlpha = 1 - k * k;
-    if (item.damage) font.draw(ctx, `-${item.damage}`, to.x + 30, to.y - 50 - k * 20, { size: 16, color: SLAM_RED, align: 'center' });
+    if (item.damage) font.draw(ctx, `-${item.damage}`, to.x + 30, to.y - 50 - k * 20, { size: 16, color: SLAM_RED, align: 'center', outline: INK });
     ctx.restore();
 }
 
@@ -266,7 +267,7 @@ export function drawLightning(ctx, points, seed, alpha) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, alpha);
     ctx.lineJoin = 'round';
-    for (const [colour, width] of [[INK, 6], [PALETTE.spark, 3]]) {
+    for (const [colour, width] of [[INK, 3 + inked(3)], [PALETTE.spark, 3]]) {
         ctx.strokeStyle = colour;
         ctx.lineWidth = width;
         ctx.beginPath();

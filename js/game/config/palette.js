@@ -1,7 +1,8 @@
 /**
- * Colours. Cartoon: flat fills, one shade, a warm dark ink outline on
- * everything, solid shadows, no glow. One place, so the game stays in key.
- * (The materials' and properties' colours live with them.)
+ * Colours. Refined cartoon: flat fills a little short of full saturation,
+ * one shade, a fine warm dark ink outline, soft shadows, no glow. One place,
+ * so the game stays in key. (The materials' and properties' colours live
+ * with them.)
  */
 export const INK = '#2b1d2f';
 
@@ -10,44 +11,45 @@ export const PALETTE = Object.freeze({
     shadow: 'rgba(43, 29, 47, 0.28)',
     white: '#ffffff',
 
-    skyTop: '#3b2f5c',
-    skyBottom: '#7a5a8c',
-    grass: '#8fd46a',
-    grassShade: '#78bf57',
-    grassTuft: '#5fa646',
-    grassFar: '#6f9f5c',
-    grassFarShade: '#5e8a4e',
+    skyTop: '#2b2740',
+    skyBottom: '#5b5170',
+    grass: '#93c876',
+    grassShade: '#7cb462',
+    grassTuft: '#649b51',
+    grassFar: '#729863',
+    grassFarShade: '#618355',
     flower: '#fff7c2',
-    path: '#e3bd85',
-    pathShade: '#c99d66',
-    pathPebble: '#b78b58',
-    cliffLeft: '#b07a45',
-    cliffRight: '#8d5c31',
-    cliffLine: '#74492a',
-    pond: '#55b8ec',
-    pondShade: '#3f98d2',
+    path: '#d9bb8f',
+    pathAlt: '#d3b289',
+    pathShade: '#be9c71',
+    pathPebble: '#ad8a62',
+    cliffLeft: '#a47a51',
+    cliffRight: '#835d3b',
+    cliffLine: '#6c4a32',
+    pond: '#66b3db',
+    pondShade: '#4f95c2',
     ripple: 'rgba(255, 255, 255, 0.7)',
     claim: 'rgba(255, 236, 160, 0.55)',
     outside: 'rgba(40, 24, 60, 0.32)',
 
-    wood: '#9c6a3c',
-    woodShade: '#7a4f2a',
-    leaf: '#5fb850',
-    leafShade: '#3f8a3a',
+    wood: '#916a47',
+    woodShade: '#715033',
+    leaf: '#67ad5b',
+    leafShade: '#478143',
     rock: '#b2a8b0',
     rockShade: '#867c86',
     ironVein: '#5d6b7a',
     ironShine: '#c9d6e3',
-    spring: '#6cc8f5',
+    spring: '#7bc3e6',
     vent: '#5a3a36',
     ventFire: '#ff8a2e',
-    crystal: '#b99cf0',
-    crystalShade: '#7c5cc4',
+    crystal: '#bca5e7',
+    crystalShade: '#8067b9',
 
-    heart: '#ff6f91',
-    heartShade: '#d6456b',
-    portal: '#7d4bd6',
-    portalShade: '#4e2a94',
+    heart: '#ef7f99',
+    heartShade: '#c65573',
+    portal: '#815ac7',
+    portalShade: '#523688',
 
     fire: '#ff7a2f',
     fireMid: '#ffb02e',
@@ -62,8 +64,8 @@ export const PALETTE = Object.freeze({
     arcane: '#d77bff',
 
     /** the gold of what is chosen */
-    gold: '#ffcf3f',
-    goldShade: '#d99a16',
+    gold: '#eac454',
+    goldShade: '#c4922b',
     ally: '#4aa3ff',
     enemy: '#ff5d5d',
     enemyShade: '#c63b3b',
@@ -73,20 +75,47 @@ export const PALETTE = Object.freeze({
     paperDeep: '#e2c897',
     text: '#2b1d2f',
     textSoft: '#6e5a63',
-    hp: '#6be070',
-    hpShade: '#3fa64a',
+    hp: '#78d37c',
+    hpShade: '#4a9b53',
     hpLost: '#5a4650',
-    panelDark: '#3a2a48',
-    panelDarker: '#2a1e36',
 });
 
-/** Buttons: face, lip (the darker bottom edge) and text. */
+/** The words' colours: on the glass, in the messages and the chips. */
+export const TEXT = Object.freeze({
+    body: '#e9e3ef',
+    soft: '#d2c9dc',
+    muted: '#aea4ba',
+    faint: '#7c7289',
+    gold: '#eac454',
+    good: '#8fd884',
+    bad: '#f0908a',
+    off: '#8a8090',
+    reaction: '#d3abf5',
+});
+
+/**
+ * The interface: dark matte glass over the valley. A panel is a translucent
+ * fill, a hairline edge and a soft shadow under it; what sits inside a panel
+ * (cells, slots) is a faint well.
+ */
+export const GLASS = Object.freeze({
+    fill: 'rgba(30, 26, 41, 0.96)',
+    raised: 'rgba(46, 40, 60, 0.97)',
+    edge: 'rgba(255, 255, 255, 0.09)',
+    well: 'rgba(255, 255, 255, 0.05)',
+    wellHover: 'rgba(255, 255, 255, 0.11)',
+    shadow: 'rgba(6, 4, 14, 0.42)',
+    blur: 22,
+    drop: 8,
+});
+
+/** Buttons: face, lip (the darker bottom edge, also the outline) and text. */
 export const BUTTON_COLOURS = Object.freeze({
-    primary: { face: '#ffcf3f', lip: '#d98a16', text: INK },
-    secondary: { face: '#fff4dc', lip: '#d9bf8f', text: INK },
-    danger: { face: '#ff6b6b', lip: '#c0393f', text: '#ffffff' },
-    forge: { face: '#ff9a3c', lip: '#c9601a', text: '#ffffff' },
-    disabled: { face: '#cfc4bb', lip: '#a3968c', text: '#7c6f68' },
+    primary: { face: '#eec455', lip: '#bf912f', text: INK },
+    secondary: { face: '#efe7da', lip: '#bdae96', text: INK },
+    danger: { face: '#d65f5f', lip: '#9e403e', text: '#ffffff' },
+    forge: { face: '#ec9150', lip: '#b5612a', text: INK },
+    disabled: { face: '#4a4357', lip: '#36303f', text: '#a59db1' },
 });
 
 /** The kinds of damage, as chips. */

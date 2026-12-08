@@ -1,4 +1,4 @@
-import { PALETTE } from '../config/palette.js';
+import { GLASS, PALETTE, TEXT } from '../config/palette.js';
 import { describe } from '../app/describe.js';
 import { hintFor } from '../app/hints.js';
 import { finalWave, holdingWaves } from '../sim/waves.js';
@@ -6,7 +6,6 @@ import { MAP, NOTICE, NOTICE_CLOSE_ALL, PAUSE_BAR, SIDE, TURN_RIGHT } from '../a
 import { drawEnemyIcon } from './SpriteArt.js';
 import { drawMaterial } from './MaterialArt.js';
 import { drawTower } from './SpriteArt.js';
-import { box } from './ink.js';
 import { drawBar, drawChips, drawHeartIcon, drawPanel, drawPropertyBars, wrapLines } from './ui.js';
 import { t } from '../text/i18n.js';
 
@@ -27,7 +26,7 @@ function drawHeader(ctx, font, app) {
     drawPanel(ctx, header);
     drawHeartIcon(ctx, header.x + 24, header.y + 26, 11);
     drawBar(ctx, header.x + 42, header.y + 18, 118, 16, state.heart.hp / state.heart.maxHp, PALETTE.heart);
-    font.draw(ctx, `${state.heart.hp}`, header.x + 101, header.y + 19, { size: 11, align: 'center' });
+    font.draw(ctx, `${state.heart.hp}`, header.x + 101, header.y + 20, { size: 10, align: 'center', color: PALETTE.ink });
     const wave = state.wave.number;
     const total = finalWave(app.state);
     const label = wave > total ? t('hud.waveEndless', { n: wave }) : t('hud.wave', { n: wave, total });
@@ -40,7 +39,7 @@ function waveLine(app) {
     const { header } = SIDE;
     const { wave } = app.state;
     let text = t('hud.next', { time: clock(wave.timer) });
-    let colour = wave.timer < 10 ? '#ff9a8a' : '#ffffff';
+    let colour = wave.timer < 10 ? TEXT.bad : '#ffffff';
     if (app.ui.paused) [text, colour] = [t('hud.paused'), PALETTE.gold];
     else if (wave.spawns.length > 0) text = t('hud.coming');
     else if (holdingWaves(app.state)) [text, colour] = [t('hud.final'), PALETTE.gold];
@@ -58,9 +57,9 @@ function drawStores(ctx, font, app) {
 export function drawStoreCell(ctx, font, widget, app, hover) {
     const { rect } = widget;
     const material = app.state.materials[widget.material];
-    let fill = 'rgba(255,255,255,0.06)';
-    if (widget.selected) fill = 'rgba(255, 207, 63, 0.35)';
-    else if (hover) fill = 'rgba(255,255,255,0.14)';
+    let fill = GLASS.well;
+    if (widget.selected) fill = 'rgba(234, 196, 84, 0.3)';
+    else if (hover) fill = GLASS.wellHover;
     ctx.save();
     ctx.fillStyle = fill;
     ctx.beginPath();
@@ -95,7 +94,7 @@ function drawRows(ctx, font, rows, x, top, width) {
         else if (row.type === 'chips') y += drawChips(ctx, font, row.chips, x, y, width, 10) + 2;
         else {
             for (const line of wrapLines(ctx, font, row.text, 12, width)) {
-                font.draw(ctx, line, x, y, { size: 12, color: row.colour ?? '#e8dcef', outline: null });
+                font.draw(ctx, line, x, y, { size: 12, color: row.colour ?? TEXT.body, outline: null });
                 y += 18;
             }
         }
@@ -110,9 +109,9 @@ function drawInfo(ctx, font, app, time) {
     if (!described) {
         drawRows(ctx, font, [
             { type: 'text', text: t('help.look') },
-            { type: 'text', text: t('help.forge'), colour: '#ffcf3f' },
+            { type: 'text', text: t('help.forge'), colour: TEXT.gold },
             { type: 'text', text: t('help.towers') },
-            { type: 'text', text: t('help.keys'), colour: '#a898b8' },
+            { type: 'text', text: t('help.keys'), colour: TEXT.muted },
         ], info.x + 16, info.y + 16, info.w - 32);
         return;
     }
@@ -128,7 +127,7 @@ const NOTICE_TEXT = NOTICE_CLOSE_ALL.x - NOTICE.x - 30;
 /** The message waiting at the top of the valley (a widget: pressed, it closes): its words, how many times, a cross. */
 export function drawNotice(ctx, font, widget, hover) {
     const { rect, notice } = widget;
-    box(ctx, rect.x, rect.y, rect.w, rect.h, 14, hover ? 'rgba(52, 34, 72, 0.96)' : 'rgba(30, 18, 44, 0.92)', { line: 3 });
+    drawPanel(ctx, rect, { fill: hover ? GLASS.raised : GLASS.fill, radius: 14 });
     const text = notice.count > 1 ? `${notice.text}  ×${notice.count}` : notice.text;
     let size = 14;
     let lines = wrapLines(ctx, font, text, size, NOTICE_TEXT);
@@ -139,8 +138,8 @@ export function drawNotice(ctx, font, widget, hover) {
     const cx = rect.x + rect.w - 32;
     const cy = rect.y + rect.h / 2;
     ctx.save();
-    ctx.strokeStyle = hover ? '#ffffff' : '#bba8cc';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = hover ? '#ffffff' : TEXT.muted;
+    ctx.lineWidth = 2.5;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(cx - 8, cy - 8);
@@ -161,10 +160,7 @@ export function drawToasts(ctx, font, app) {
         const h = 8 + lines.length * TOAST_LINE;
         ctx.save();
         ctx.globalAlpha = Math.max(0, alpha);
-        ctx.fillStyle = 'rgba(30, 18, 44, 0.85)';
-        ctx.beginPath();
-        ctx.roundRect(MAP.w / 2 - w / 2, y, w, h, 12);
-        ctx.fill();
+        drawPanel(ctx, { x: MAP.w / 2 - w / 2, y, w, h }, { radius: 12 });
         lines.forEach((line, i) => font.draw(ctx, line, MAP.w / 2, y + 7 + i * TOAST_LINE, { size: 14, color: toast.colour, align: 'center' }));
         ctx.restore();
         y += h + 6;
@@ -181,15 +177,7 @@ function drawHint(ctx, font, app) {
     const w = Math.min(font.measure(ctx, hint, 14) + 36, HINT_RIGHT - HINT_LEFT);
     const cx = (HINT_LEFT + HINT_RIGHT) / 2;
     const y = MAP.h - 46;
-    ctx.save();
-    ctx.fillStyle = 'rgba(255, 207, 63, 0.95)';
-    ctx.beginPath();
-    ctx.roundRect(cx - w / 2, y, w, 32, 14);
-    ctx.fill();
-    ctx.strokeStyle = PALETTE.ink;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.restore();
+    drawPanel(ctx, { x: cx - w / 2, y, w, h: 32 }, { fill: PALETTE.gold, radius: 14 });
     font.draw(ctx, hint, cx, y + 9, { size: 14, color: PALETTE.ink, align: 'center', outline: null, maxWidth: w - 24 });
 }
 
@@ -197,9 +185,9 @@ function drawHint(ctx, font, app) {
 function drawPauseBar(ctx, font, app) {
     if (!app.ui.paused || app.ui.panel || app.ui.screen !== 'play') return;
     const { x, y, w, h } = PAUSE_BAR;
-    box(ctx, x, y, w, h, 16, 'rgba(30, 18, 44, 0.92)', { line: 3 });
+    drawPanel(ctx, { x, y, w, h });
     font.draw(ctx, t('card.paused'), x + 18, y + 10, { size: 17, color: PALETTE.gold });
-    font.draw(ctx, t('pause.text'), x + 18, y + 35, { size: 13, color: '#e8dcef', outline: null, maxWidth: w - 290 });
+    font.draw(ctx, t('pause.text'), x + 18, y + 35, { size: 13, color: TEXT.body, outline: null, maxWidth: w - 290 });
 }
 
 export function drawHud(ctx, font, app, time) {

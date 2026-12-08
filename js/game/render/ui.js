@@ -1,55 +1,75 @@
-import { BUTTON_COLOURS, INK, PALETTE } from '../config/palette.js';
+import { BUTTON_COLOURS, GLASS, INK, PALETTE } from '../config/palette.js';
 import { PROPERTY } from '../config/properties.js';
 import { ranked } from '../sim/alchemy.js';
 import { drawGlyph } from './MaterialArt.js';
 import { propertyName } from '../text/i18n.js';
+import { mixColour } from './colour.js';
 import { blob, box } from './ink.js';
 
 /**
- * The interface's pieces, drawn like the valley: paper and dark panels,
- * thick ink outlines, a lip under every button, solid drop shadows.
+ * The interface's pieces: dark matte glass panels with a hairline edge and a
+ * soft shadow, flat buttons on a thin lip, plain lettering. No glow: the soft
+ * shadows fall down and are dark.
  */
-const LIP = 5;
+const LIP = 3;
 
-/** A panel with a solid shadow. */
-export function drawPanel(ctx, { x, y, w, h }, { fill = PALETTE.panelDark, radius = 14, shadow = 6 } = {}) {
+/** A panel: matte glass, a hairline edge, a soft shadow under it. */
+export function drawPanel(ctx, { x, y, w, h }, { fill = GLASS.fill, radius = 16 } = {}) {
     ctx.save();
-    ctx.fillStyle = 'rgba(15, 8, 30, 0.45)';
+    ctx.shadowColor = GLASS.shadow;
+    ctx.shadowBlur = GLASS.blur;
+    ctx.shadowOffsetY = GLASS.drop;
+    ctx.fillStyle = fill;
     ctx.beginPath();
-    ctx.roundRect(x + 2, y + shadow, w, h, radius);
+    ctx.roundRect(x, y, w, h, radius);
     ctx.fill();
     ctx.restore();
-    box(ctx, x, y, w, h, radius, fill, { line: 3.5 });
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = GLASS.edge;
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(x + 5, y + 4, w - 10, h - 9, Math.max(4, radius - 5));
+    ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, radius);
     ctx.stroke();
     ctx.restore();
 }
 
-/** A chunky button: shadow, lip, face, shine, label. */
+/** A key's body: a small soft shadow, the lip, the face (a touch lighter at the top), a fine edge. */
+function drawKey(ctx, { x, y, w, h }, colours, raised) {
+    const r = Math.min(12, h * 0.28);
+    ctx.save();
+    if (raised) {
+        ctx.fillStyle = 'rgba(6, 4, 14, 0.3)';
+        ctx.beginPath();
+        ctx.roundRect(x, y + 4, w, h, r);
+        ctx.fill();
+    }
+    ctx.fillStyle = colours.lip;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fill();
+    const face = ctx.createLinearGradient(0, y, 0, y + h - LIP);
+    face.addColorStop(0, mixColour(colours.face, '#ffffff', 0.12));
+    face.addColorStop(1, colours.face);
+    ctx.fillStyle = face;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h - LIP, r);
+    ctx.fill();
+    ctx.strokeStyle = colours.lip;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, r);
+    ctx.stroke();
+    ctx.restore();
+}
+
+/** A button: shadow, lip, face, label. */
 export function drawButton(ctx, font, rect, { label, style = 'secondary', enabled = true, hover = false }) {
     const colours = enabled ? BUTTON_COLOURS[style] : BUTTON_COLOURS.disabled;
-    const { x, w, h } = rect;
     const y = rect.y - (hover && enabled ? 1 : 0);
-    const r = Math.min(14, h * 0.3);
-    ctx.save();
-    ctx.fillStyle = 'rgba(15, 8, 30, 0.4)';
-    ctx.beginPath();
-    ctx.roundRect(x + 2, y + 5, w, h, r);
-    ctx.fill();
-    box(ctx, x, y, w, h, r, colours.lip, { line: 3 });
-    box(ctx, x, y, w, h - LIP, r, colours.face, { line: 3 });
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.beginPath();
-    ctx.roundRect(x + 7, y + 4, w - 14, Math.max(3, (h - LIP) * 0.18), 5);
-    ctx.fill();
-    const size = Math.round(Math.min(20, (h - LIP) * 0.42));
-    const light = colours.text === '#ffffff';
-    font.draw(ctx, label, x + w / 2, y + (h - LIP) / 2 - size / 2, { size, color: colours.text, align: 'center', outline: light ? INK : null, maxWidth: w - 16, outlineScale: 0.24 });
-    ctx.restore();
+    const { x, w, h } = rect;
+    drawKey(ctx, { x, y, w, h }, colours, enabled);
+    const size = Math.round(Math.min(18, (h - LIP) * 0.38));
+    font.draw(ctx, label, x + w / 2, y + (h - LIP) / 2 - size / 2, { size, color: colours.text, align: 'center', outline: null, maxWidth: w - 16 });
 }
 
 /** A round arrow about (0, 0), turning clockwise; mirrored for the other way. */
@@ -73,15 +93,14 @@ function turnArrow(ctx, s) {
 export function drawIconButton(ctx, rect, name, { enabled = true, hover = false } = {}) {
     const colours = enabled ? BUTTON_COLOURS.secondary : BUTTON_COLOURS.disabled;
     const y = rect.y - (hover && enabled ? 1 : 0);
-    box(ctx, rect.x, y, rect.w, rect.h, 12, colours.lip, { line: 3 });
-    box(ctx, rect.x, y, rect.w, rect.h - LIP, 12, colours.face, { line: 3 });
+    drawKey(ctx, { x: rect.x, y, w: rect.w, h: rect.h }, colours, enabled);
     const cx = rect.x + rect.w / 2;
     const cy = y + (rect.h - LIP) / 2;
     const s = Math.min(rect.w, rect.h) * 0.22;
     ctx.save();
-    ctx.fillStyle = INK;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 4;
+    ctx.fillStyle = colours.text;
+    ctx.strokeStyle = colours.text;
+    ctx.lineWidth = 3;
     ctx.lineCap = 'round';
     ctx.beginPath();
     if (name === 'pause') {
@@ -97,7 +116,7 @@ export function drawIconButton(ctx, rect, name, { enabled = true, hover = false 
     } else if (name === 'turnLeft' || name === 'turnRight') {
         ctx.translate(cx, cy);
         ctx.scale(name === 'turnLeft' ? -1 : 1, 1);
-        ctx.lineWidth = 3.5;
+        ctx.lineWidth = 2.5;
         turnArrow(ctx, s * 1.1);
     } else if (name === 'close') {
         ctx.moveTo(cx - s, cy - s);
@@ -118,7 +137,7 @@ export function drawIconButton(ctx, rect, name, { enabled = true, hover = false 
 /** A coloured pill with a word. Returns its width. */
 export function drawChip(ctx, font, text, x, y, colour, size = 11) {
     const w = font.measure(ctx, text, size) + 14;
-    box(ctx, x, y, w, size + 10, 8, colour, { line: 2 });
+    box(ctx, x, y, w, size + 10, 7, colour, { line: 0 });
     font.draw(ctx, text, x + 7, y + 5, { size, color: INK, outline: null });
     return w;
 }
@@ -203,7 +222,7 @@ export function drawHeartIcon(ctx, x, y, r) {
     path.bezierCurveTo(r * 0.7, -r * 1.2, r * 1.4, -r * 0.1, 0, r * 0.9);
     ctx.fillStyle = PALETTE.heart;
     ctx.fill(path);
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2;
     ctx.strokeStyle = INK;
     ctx.stroke(path);
     ctx.restore();

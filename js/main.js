@@ -3,7 +3,6 @@ import { GameLoop } from './core/GameLoop.js';
 import { SaveSlot } from './core/SaveSlot.js';
 import { App } from './game/app/App.js';
 import { WORLD } from './game/app/layout.js';
-import { INK } from './game/config/palette.js';
 import { SOUNDS } from './game/config/sounds.js';
 import { TICK_RATE } from './game/config/tuning.js';
 import { Effects } from './game/render/Effects.js';
@@ -39,8 +38,9 @@ async function main() {
         loadFace('Nunito', 'assets/fonts/nunito-latin.woff2', '800'),
     ]);
     const fonts = {
-        title: new Font({ stack: TITLE_STACK, outline: INK, weight: 400, minSize: 9 }),
-        body: new Font({ stack: BODY_STACK, outline: INK, weight: 800, minSize: 8 }),
+        // plain lettering on the glass; only words over the valley ask for an outline
+        title: new Font({ stack: TITLE_STACK, outline: null, weight: 400, minSize: 9 }),
+        body: new Font({ stack: BODY_STACK, outline: null, weight: 800, minSize: 8 }),
     };
     const viewport = new Viewport(WORLD);
     const effects = new Effects();

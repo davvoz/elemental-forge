@@ -1,3 +1,4 @@
+import { TEXT } from '../config/palette.js';
 import { ENEMIES } from '../config/enemies.js';
 import { HP_GROWTH } from '../config/waves.js';
 import { BASE_MATERIALS } from '../config/materials.js';
@@ -45,7 +46,7 @@ export function costChips(state, cost) {
         const have = state.stock[id] ?? 0;
         const name = state.materials[id] ? materialName(state.materials[id]) : id;
         const short = have < n;
-        return { text: short ? t('tower.short', { n, name, have }) : `${n} ${name}`, colour: short ? '#ff8a8a' : '#8fe07a', short };
+        return { text: short ? t('tower.short', { n, name, have }) : `${n} ${name}`, colour: short ? TEXT.bad : TEXT.good, short };
     });
 }
 
@@ -93,7 +94,7 @@ function describeMaterial(state, id) {
         icon: { material: id },
         rows: [
             { type: 'props', props: material.props },
-            text(t('info.mechanism', { name: mechanismName(mechanismOf(material.props).kind) }), '#ffcf3f'),
+            text(t('info.mechanism', { name: mechanismName(mechanismOf(material.props).kind) }), TEXT.gold),
             text(t('info.core', { kinds: splitText(coreOf(material.props).split) })),
             text(t(body.flammable ? 'info.structureBurns' : 'info.structure', { hp: body.hp })),
             text(strongest ? propertyText(strongest) : ''),
@@ -104,8 +105,8 @@ function describeMaterial(state, id) {
 
 function resistChip(type, r) {
     const name = damageName(type);
-    if (r === 0) return { text: t('info.immune', { type: name }), colour: '#8a7a80' };
-    return r > 1 ? { text: t('info.weak', { type: name }), colour: '#6be070' } : { text: t('info.resists', { type: name }), colour: '#ff8a8a' };
+    if (r === 0) return { text: t('info.immune', { type: name }), colour: TEXT.off };
+    return r > 1 ? { text: t('info.weak', { type: name }), colour: TEXT.good } : { text: t('info.resists', { type: name }), colour: TEXT.bad };
 }
 
 /**
@@ -117,13 +118,13 @@ function resistChips(type) {
     const list = Object.entries(kind.resist).map(([damage, r]) => resistChip(damage, r));
     if (!Object.values(kind.resist).some((r) => r > 1)) {
         const open = DAMAGE_TYPES.filter((damage) => !(damage in kind.resist)).map(damageName);
-        if (open.length) list.unshift({ text: t('info.noResist', { types: open.join(', ') }), colour: '#6be070' });
+        if (open.length) list.unshift({ text: t('info.noResist', { types: open.join(', ') }), colour: TEXT.good });
     }
     if (kind.armor) list.push({ text: t('info.armour', { n: kind.armor }), colour: '#bcc4cf' });
     return list;
 }
 
-const THREAT_RED = '#ff8a8a';
+const THREAT_RED = TEXT.bad;
 
 /** How an enemy that smashes buildings does it, or null. */
 function smashRow(type) {
@@ -176,7 +177,7 @@ function describeTower(state, b) {
         title: mechanismName(spec.kind),
         icon: { tower: b.id },
         rows: [
-            text(`${names[0]} / ${names[1]} / ${names[2]}`, '#ffcf3f'),
+            text(`${names[0]} / ${names[1]} / ${names[2]}`, TEXT.gold),
             text(t('info.towerLine', { damage: fmt(spec.damage, 1), rate: fmt(spec.rate, 2), range: fmt(spec.range, 1) })),
             text(t(burning ? 'info.healthOnFire' : 'info.health', { hp: Math.ceil(b.hp), max: b.maxHp }), burning ? '#ff6b2c' : undefined),
             text(splitText(spec.split)),
@@ -203,10 +204,10 @@ function describeSite(state, x, y) {
     const buttons = [{ label: t('button.buildTower'), action: { type: 'openTower', x, y }, style: 'primary' }];
     const rows = [text(t('info.site1')), text(t('info.site3', { cost: costText(state, frameCost(state)) }))];
     const short = shortfallText(state, frameCost(state));
-    if (short) rows.push(text(short, '#ff8a8a'));
+    if (short) rows.push(text(short, TEXT.bad));
     if (state.unlocked.outpost) {
         buttons.push(priced(state, COSTS.outpost, t('button.outpost'), { type: 'outpost', x, y }, 'secondary'));
-        rows.push(text(t('info.outpostCost'), '#ffcf3f'), chips(costChips(state, COSTS.outpost)));
+        rows.push(text(t('info.outpostCost'), TEXT.gold), chips(costChips(state, COSTS.outpost)));
     }
     return { title: t('name.grass'), rows, buttons };
 }
@@ -215,9 +216,9 @@ function describeNode(state, x, y, node, free) {
     const material = state.materials[MATERIAL_OF_NODE[node].id];
     const rows = [
         text(t('info.node1', { name: materialName(material) })), text(t('info.node2', { s: EXTRACT_EVERY })),
-        text(t('info.extractorCost'), '#ffcf3f'), chips(costChips(state, COSTS.extractor)),
+        text(t('info.extractorCost'), TEXT.gold), chips(costChips(state, COSTS.extractor)),
     ];
-    if (!free) rows.push(text(t('info.nodeOutside'), '#ff8a8a'));
+    if (!free) rows.push(text(t('info.nodeOutside'), TEXT.bad));
     const buttons = free ? [priced(state, COSTS.extractor, t('button.extractor'), { type: 'extractor', x, y }, 'primary')] : [];
     return { title: nodeName(node), icon: { material: material.id }, rows, buttons };
 }

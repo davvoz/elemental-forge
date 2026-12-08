@@ -1,3 +1,4 @@
+import { TEXT } from '../config/palette.js';
 import { Iso } from '../render/iso.js';
 import { ENEMIES } from '../config/enemies.js';
 import { knownFrom, openedBy, progressFromSave, recordGame } from '../sim/progress.js';
@@ -140,7 +141,7 @@ export class App {
     /** Why a press did nothing: a red line that goes by itself, as it answers what the player just did. */
     warn(text) {
         if (this.ui.toasts.some((t) => t.text === text && t.age < 1)) return;
-        this.ui.toasts.push({ text, colour: '#ff8a8a', age: 0 });
+        this.ui.toasts.push({ text, colour: TEXT.bad, age: 0 });
         if (this.ui.toasts.length > MAX_TOASTS) this.ui.toasts.shift();
     }
 
@@ -164,7 +165,7 @@ export class App {
 
     /** A world just won opens the next ones: say so. */
     #announceOpened() {
-        for (const world of openedBy(this.progress, this.state.worldId)) this.say(t('msg.worldOpened', { name: worldName(world.id) }), '#ffcf3f');
+        for (const world of openedBy(this.progress, this.state.worldId)) this.say(t('msg.worldOpened', { name: worldName(world.id) }), TEXT.gold);
     }
 
     /** A new game in a world (the one being played, unless named), knowing all found so far. */
@@ -174,7 +175,7 @@ export class App {
         this.ui = { ...createUi(), screen: 'play', speed, turn, angle };
         this.hasSave = true;
         this.save();
-        this.say(t('msg.start'), '#ffcf3f');
+        this.say(t('msg.start'), TEXT.gold);
     }
 
     continueGame() {

@@ -1,9 +1,9 @@
 import { ENEMIES } from '../config/enemies.js';
-import { PALETTE } from '../config/palette.js';
+import { INK, PALETTE } from '../config/palette.js';
 import { gridFor } from '../sim/grid.js';
 import { claims, inTerritory, siteKind } from '../sim/world.js';
 import { MAP } from '../app/layout.js';
-import { makeCanvas } from './ink.js';
+import { inked, makeCanvas } from './ink.js';
 import { drawMaterial } from './MaterialArt.js';
 import { drawEnemy, drawExtractor, drawOutpost, drawTower } from './SpriteArt.js';
 import { drawGround, drawGroundCircle, drawHeart, drawNode, drawPortal, drawTileMark } from './TileArt.js';
@@ -88,7 +88,7 @@ export class WorldView {
             const width = 3 + Math.min(4, tower.held * 1.5);
             ctx.save();
             ctx.lineCap = 'round';
-            for (const [c, w] of [['#2b1d2f', width + 4], [colour, width], ['rgba(255,255,255,0.8)', width / 3]]) {
+            for (const [c, w] of [[INK, width + inked(4)], [colour, width], ['rgba(255,255,255,0.8)', width / 3]]) {
                 ctx.strokeStyle = c;
                 ctx.lineWidth = w;
                 ctx.beginPath();

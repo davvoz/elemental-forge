@@ -162,6 +162,12 @@ How the pieces fit:
 - The app never draws: `app/widgets.js` lists each button with its rect
   and action, the renderer draws that list, and `App.press` hit-tests the
   same list.
+- The look is a refined cartoon, set in two places: `config/palette.js`
+  (muted colours, `GLASS` for the dark matte panels, `TEXT` for the words'
+  colours, `BUTTON_COLOURS`) and `render/ink.js` (`INK_WEIGHT`, how thick
+  every outline is drawn; `inked()` for ink strokes drawn by hand). No glow:
+  the only soft shadows are dark and fall down. Words on the glass have no
+  outline; words over the valley ask for one.
 - The saved game is the sim state as JSON (`sim/save.js`). Tower specs are
   computed again on load, so changing a tuning number never leaves stale
   towers. Games saved before the worlds load into the first world.

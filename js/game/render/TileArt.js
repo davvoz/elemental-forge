@@ -1,5 +1,5 @@
 import { INK, PALETTE } from '../config/palette.js';
-import { blob, poly, groundShadow } from './ink.js';
+import { blob, poly, groundShadow, inked } from './ink.js';
 import { CLIFF, TILE_H, TILE_W } from './iso.js';
 
 /**
@@ -40,7 +40,7 @@ function drawCliff(ctx, iso, grid) {
 
 function tileFill(tile, x, y) {
     const even = (x + y) % 2 === 0;
-    if (tile.ground === 'path') return even ? PALETTE.path : '#dcb57c';
+    if (tile.ground === 'path') return even ? PALETTE.path : PALETTE.pathAlt;
     if (tile.ground === 'pond') return PALETTE.pond;
     return even ? PALETTE.grass : PALETTE.grassShade;
 }
@@ -221,7 +221,7 @@ export function drawHeart(ctx, x, y, time, fraction) {
     path.bezierCurveTo(x + r * 0.7, cy - r * 1.2, x + r * 1.4, cy - r * 0.1, x, cy + r);
     ctx.fillStyle = PALETTE.heart;
     ctx.fill(path);
-    ctx.lineWidth = 3;
+    ctx.lineWidth = inked(3);
     ctx.strokeStyle = INK;
     ctx.stroke(path);
     ctx.fillStyle = 'rgba(255,255,255,0.45)';

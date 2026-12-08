@@ -3,10 +3,19 @@ import { INK } from '../config/palette.js';
 /**
  * The cartoon look in a few helpers: a shape is filled flat, gets one shade
  * (a darker crescent on the side away from the light, which comes from the
- * top left), and a thick ink outline. No glow anywhere: depth comes from
- * shade, outline and solid shadows.
+ * top left), and a fine ink outline. No glow anywhere: depth comes from
+ * shade, outline and shadows.
  */
 export const LINE = 3;
+
+/**
+ * How thick the ink is drawn, as a share of the widths the drawings ask for
+ * (`LINE`, `style.line`): one knob for the whole valley's outline.
+ */
+export const INK_WEIGHT = 0.62;
+
+/** A width for an ink stroke drawn by hand (legs, rings, the dark under a beam), weighed like the outlines. */
+export const inked = (width) => width * INK_WEIGHT;
 
 export function makeCanvas(width, height = width) {
     if (globalThis.OffscreenCanvas) return new OffscreenCanvas(width, height);
@@ -42,7 +51,7 @@ export function shape(ctx, build, box, fill, style = {}) {
         ctx.fill(path);
         ctx.restore();
     }
-    const line = style.line ?? LINE;
+    const line = (style.line ?? LINE) * INK_WEIGHT;
     if (line > 0) {
         ctx.lineWidth = line;
         ctx.lineJoin = 'round';
@@ -83,8 +92,8 @@ export function poly(ctx, points, fill, style = {}) {
     }, { x: minX, y: minY, w: maxX - minX, h: maxY - minY }, fill, style);
 }
 
-/** A solid shadow on the ground. */
-export function groundShadow(ctx, x, y, rx, alpha = 0.32) {
+/** A shadow on the ground. */
+export function groundShadow(ctx, x, y, rx, alpha = 0.26) {
     ctx.save();
     ctx.fillStyle = `rgba(15, 8, 30, ${alpha})`;
     ctx.beginPath();
@@ -95,7 +104,7 @@ export function groundShadow(ctx, x, y, rx, alpha = 0.32) {
 
 /** Cartoon eyes: white, ink outline, a pupil looking `look` (-1..1, x), a shine. */
 export function eye(ctx, x, y, r, look = 0.3, pupil = INK) {
-    blob(ctx, x, y, r, r * 1.1, '#ffffff', { line: Math.max(1.5, r * 0.32) });
+    blob(ctx, x, y, r, r * 1.1, '#ffffff', { line: Math.max(2, r * 0.32) });
     ctx.fillStyle = pupil;
     ctx.beginPath();
     ctx.arc(x + look * r * 0.35, y + r * 0.1, r * 0.55, 0, Math.PI * 2);

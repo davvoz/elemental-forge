@@ -1,6 +1,6 @@
 import { INK, PALETTE } from '../config/palette.js';
 import { mixColour } from './colour.js';
-import { blob, box, eye, groundShadow, poly } from './ink.js';
+import { blob, box, eye, groundShadow, inked, poly } from './ink.js';
 import { drawMaterial } from './MaterialArt.js';
 
 /**
@@ -27,7 +27,7 @@ const MECHANISM_ART = {
         box(ctx, x - 3, y - 14, 6, 14, 2, c, { line: 2 });
         ctx.save();
         ctx.strokeStyle = INK;
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 2 + inked(2);
         ctx.beginPath();
         ctx.arc(x, y - 4, 13, Math.PI * 1.15, Math.PI * 1.85);
         ctx.stroke();
@@ -67,7 +67,7 @@ const MECHANISM_ART = {
         blob(ctx, x, y - 14 + bob, 8, 8, c, { line: 2.5, shade: shade(c) });
         ctx.save();
         ctx.strokeStyle = INK;
-        ctx.lineWidth = 3;
+        ctx.lineWidth = inked(3);
         ctx.beginPath();
         ctx.ellipse(x, y - 14 + bob, 13, 4, 0, 0, Math.PI * 2);
         ctx.stroke();
@@ -159,7 +159,7 @@ const ENEMY_ART = {
     beetle: (ctx, x, y, r, t) => {
         ctx.save();
         ctx.strokeStyle = INK;
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = inked(3);
         for (const s of [-1, 1]) {
             for (const k of [-0.5, 0, 0.5]) {
                 ctx.beginPath();
@@ -171,7 +171,7 @@ const ENEMY_ART = {
         ctx.restore();
         blob(ctx, x, y - r * 0.7, r * 1.05, r * 0.75, '#8d99a8', { line: 2.5, shade: '#5d6b7a' });
         ctx.strokeStyle = INK;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = inked(2);
         ctx.beginPath();
         ctx.moveTo(x, y - r * 1.4);
         ctx.lineTo(x, y - r * 0.05);

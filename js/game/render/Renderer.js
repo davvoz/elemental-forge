@@ -1,4 +1,4 @@
-import { PALETTE } from '../config/palette.js';
+import { GLASS, PALETTE, TEXT } from '../config/palette.js';
 import { MAP, WORLD } from '../app/layout.js';
 import { drawHud, drawNotice, drawStoreCell, drawToasts } from './Hud.js';
 import { drawMaterial } from './MaterialArt.js';
@@ -93,9 +93,9 @@ export class Renderer {
         const { rect } = widget;
         const body = this.#fonts.body;
         ctx.save();
-        ctx.fillStyle = hover ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.08)';
-        ctx.strokeStyle = widget.selected ? PALETTE.gold : 'rgba(255,255,255,0.5)';
-        ctx.lineWidth = widget.selected ? 4 : 2.5;
+        ctx.fillStyle = hover ? GLASS.wellHover : GLASS.well;
+        ctx.strokeStyle = widget.selected ? PALETTE.gold : 'rgba(255,255,255,0.32)';
+        ctx.lineWidth = widget.selected ? 2.5 : 1.5;
         if (!widget.material) ctx.setLineDash([8, 6]);
         ctx.beginPath();
         ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 14);
@@ -103,7 +103,7 @@ export class Renderer {
         ctx.stroke();
         ctx.restore();
         if (widget.caption) body.draw(ctx, widget.caption, rect.x + rect.w / 2, rect.y - 24, { size: 13, color: widget.selected ? PALETTE.gold : '#ffffff', align: 'center' });
-        if (widget.hint) body.draw(ctx, widget.hint, rect.x + rect.w / 2, rect.y + rect.h + 10, { size: 11, color: '#bba8cc', align: 'center', outline: null });
+        if (widget.hint) body.draw(ctx, widget.hint, rect.x + rect.w / 2, rect.y + rect.h + 10, { size: 11, color: TEXT.muted, align: 'center', outline: null });
         if (!widget.material) {
             body.draw(ctx, '+', rect.x + rect.w / 2, rect.y + rect.h / 2 - 14, { size: 28, color: 'rgba(255,255,255,0.5)', align: 'center', outline: null });
             return;

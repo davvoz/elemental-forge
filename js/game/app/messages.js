@@ -1,3 +1,4 @@
+import { TEXT } from '../config/palette.js';
 import { finalWave } from '../sim/waves.js';
 import { enemyName, enemyText, materialName, reactionName, reactionText, t, unlockText } from '../text/i18n.js';
 
@@ -7,9 +8,9 @@ import { enemyName, enemyText, materialName, reactionName, reactionText, t, unlo
  * the sound each event makes.
  */
 
-const GOLD = '#ffcf3f';
-const RED = '#ff8a8a';
-const VIOLET = '#d9a8ff';
+const GOLD = TEXT.gold;
+const RED = TEXT.bad;
+const VIOLET = TEXT.reaction;
 
 /** The messages for one event (most say nothing). @returns {{text: string, colour: string}[]} */
 export function messagesFor(state, event) {

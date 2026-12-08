@@ -1,8 +1,7 @@
 import { ENEMIES } from '../config/enemies.js';
-import { PALETTE } from '../config/palette.js';
+import { DAMAGE_COLOURS, PALETTE, TEXT } from '../config/palette.js';
 import { PROPERTIES } from '../config/properties.js';
 import { REACTIONS } from '../config/reactions.js';
-import { DAMAGE_COLOURS } from '../config/palette.js';
 import { costChips, effectChips, enemyCard, frameText, shortfallText, splitText } from '../app/describe.js';
 import { CARD, PANEL, TOWER_SLOT_Y, WORLD, WORLD_CARD, slotRects } from '../app/layout.js';
 import { worldOf } from '../config/worlds.js';
@@ -13,7 +12,9 @@ import { matchups } from '../sim/matchup.js';
 import { coreOf, dps, mechanismOf, structureOf, towerSpec } from '../sim/towerSpec.js';
 import { drawGlyph, drawMaterial } from './MaterialArt.js';
 import { drawEnemyIcon } from './SpriteArt.js';
-import { drawChips, drawPanel, drawPropertyBars, wrapLines } from './ui.js';
+import { mixColour } from './colour.js';
+import { blob } from './ink.js';
+import { drawChips, drawHeartIcon, drawPanel, drawPropertyBars, wrapLines } from './ui.js';
 import {
     auraName, damageName, fmt, materialName, mechanismName, mechanismText, propertyName, propertyText, reactionName, reactionText, t, worldName, worldWords,
 } from '../text/i18n.js';
@@ -23,14 +24,14 @@ import {
  * cards in the middle (the title, the menu, the end). The pressable parts
  * are drawn from the widgets; these draw everything around them.
  */
-const VIOLET = '#d9a8ff';
+const VIOLET = TEXT.reaction;
 
 function title(ctx, font, text, sub) {
     font.draw(ctx, text, PANEL.x + 26, PANEL.y + 20, { size: 26, color: PALETTE.gold });
-    if (sub) font.draw(ctx, sub, PANEL.x + 26, PANEL.y + 56, { size: 13, color: '#d8c8e8', outline: null, maxWidth: PANEL.w - 110 });
+    if (sub) font.draw(ctx, sub, PANEL.x + 26, PANEL.y + 56, { size: 13, color: TEXT.soft, outline: null, maxWidth: PANEL.w - 110 });
 }
 
-function paragraph(ctx, font, text, x, y, width, colour = '#e8dcef', size = 13) {
+function paragraph(ctx, font, text, x, y, width, colour = TEXT.body, size = 13) {
     let yy = y;
     for (const line of wrapLines(ctx, font, text, size, width)) {
         font.draw(ctx, line, x, yy, { size, color: colour, outline: null });
@@ -69,7 +70,7 @@ function drawForge(ctx, font, app) {
 
 /** What the stores lack for the button beside it, in red, so a grey button never goes unexplained. */
 function drawShortfall(ctx, font, text, y) {
-    if (text) font.draw(ctx, text, PANEL.x + 30, y, { size: 13, color: '#ff8a8a', maxWidth: 440 });
+    if (text) font.draw(ctx, text, PANEL.x + 30, y, { size: 13, color: TEXT.bad, maxWidth: 440 });
 }
 
 function drawBlend(ctx, font, preview, x, y) {
@@ -78,7 +79,7 @@ function drawBlend(ctx, font, preview, x, y) {
     yy += 12;
     for (const r of preview.reactions) {
         font.draw(ctx, reactionName(r.id), x, yy, { size: 14, color: VIOLET });
-        yy = paragraph(ctx, font, reactionText(r.id), x + 4, yy + 20, 380, '#d8c8e8', 12) + 4;
+        yy = paragraph(ctx, font, reactionText(r.id), x + 4, yy + 20, 380, TEXT.soft, 12) + 4;
     }
     if (preview.unknown > 0) {
         const text = preview.unknown === 1 ? t('forge.unknownOne') : t('forge.unknownMany', { n: preview.unknown });
@@ -89,7 +90,7 @@ function drawBlend(ctx, font, preview, x, y) {
 function drawResult(ctx, font, app, preview, box, x, y) {
     if (!preview.result) {
         font.draw(ctx, '?', box.x + box.w / 2, box.y + 30, { size: 46, align: 'center', color: PALETTE.gold });
-        paragraph(ctx, font, t('forge.mystery'), x, y, 380, '#d8c8e8');
+        paragraph(ctx, font, t('forge.mystery'), x, y, 380, TEXT.soft);
         return;
     }
     drawMaterial(ctx, preview.result, box.x + box.w / 2, box.y + box.h / 2, 70);
@@ -131,7 +132,7 @@ function drawTowerPanel(ctx, font, app) {
     slots.forEach((rect, i) => {
         if (!ids[i]) return;
         const text = slotSummary(i, app.state.materials[ids[i]].props);
-        font.draw(ctx, text, rect.x + rect.w / 2, rect.y + rect.h + 30, { size: 11, color: '#e8dcef', align: 'center', outline: null, maxWidth: 160 });
+        font.draw(ctx, text, rect.x + rect.w / 2, rect.y + rect.h + 30, { size: 11, color: TEXT.body, align: 'center', outline: null, maxWidth: 160 });
     });
     drawTowerCost(ctx, font, app, ids.filter(Boolean));
     if (!ids.every(Boolean)) {
@@ -149,7 +150,7 @@ function drawTowerCost(ctx, font, app, filled) {
     font.draw(ctx, t('tower.costLabel'), x, y + 4, { size: 13, color: '#ffffff' });
     const label = font.measure(ctx, t('tower.costLabel'), 13) + 10;
     const h = drawChips(ctx, font, costChips(app.state, towerCost(app.state, filled)), x + label, y, 470 - label, 12);
-    font.draw(ctx, frameText(app.state), x, y + h + 6, { size: 11, color: '#bba8cc', outline: null, maxWidth: 470 });
+    font.draw(ctx, frameText(app.state), x, y + h + 6, { size: 11, color: TEXT.muted, outline: null, maxWidth: 470 });
 }
 
 function drawSpec(ctx, font, spec, y) {
@@ -157,7 +158,7 @@ function drawSpec(ctx, font, spec, y) {
     const x2 = PANEL.x + 310;
     const x3 = PANEL.x + 590;
     font.draw(ctx, mechanismName(spec.kind), x1, y, { size: 18, color: PALETTE.gold });
-    let yy = paragraph(ctx, font, mechanismText(spec.kind), x1, y + 28, 250, '#d8c8e8', 12);
+    let yy = paragraph(ctx, font, mechanismText(spec.kind), x1, y + 28, 250, TEXT.soft, 12);
     const lines = [
         t('spec.damage', { v: fmt(spec.damage, 1) }), t('spec.rate', { v: fmt(spec.rate, 2) }),
         t('spec.range', { v: fmt(spec.range, 1) }), t('spec.dps', { v: fmt(dps(spec), 1) }),
@@ -177,13 +178,13 @@ function drawSpec(ctx, font, spec, y) {
     if (spec.regen) body.push({ text: t('spec.heals', { n: fmt(spec.regen, decimals(spec.regen)) }), colour: '#6cd65a' });
     if (spec.flammable) body.push({ text: t('spec.burns'), colour: '#ff6b2c' });
     if (spec.linkable) body.push({ text: t('spec.links'), colour: '#e8a33d' });
-    for (const [k, v] of Object.entries(spec.aura)) if (v > 0) body.push({ text: t('spec.aura', { name: auraName(k), v: fmt(v, decimals(v)) }), colour: '#d9a8ff' });
+    for (const [k, v] of Object.entries(spec.aura)) if (v > 0) body.push({ text: t('spec.aura', { name: auraName(k), v: fmt(v, decimals(v)) }), colour: TEXT.reaction });
     drawChips(ctx, font, body, x3, y + 28, 250);
     drawMatchups(ctx, font, spec, y + 176);
 }
 
 function drawMatchups(ctx, font, spec, y) {
-    font.draw(ctx, t('spec.against'), PANEL.x + 30, y, { size: 13, color: '#d8c8e8', outline: null });
+    font.draw(ctx, t('spec.against'), PANEL.x + 30, y, { size: 13, color: TEXT.soft, outline: null });
     const scores = matchups(spec);
     const best = Math.max(1, ...Object.values(scores));
     Object.keys(ENEMIES).forEach((type, i) => {
@@ -193,9 +194,9 @@ function drawMatchups(ctx, font, spec, y) {
         const w = 70 * (value / best);
         ctx.fillStyle = 'rgba(255,255,255,0.1)';
         ctx.fillRect(x + 22, y + 46, 70, 12);
-        ctx.fillStyle = value === 0 ? '#8a7a80' : PALETTE.hp;
+        ctx.fillStyle = value === 0 ? TEXT.off : PALETTE.hp;
         ctx.fillRect(x + 22, y + 46, w, 12);
-        font.draw(ctx, value === 0 ? t('spec.none') : fmt(value, 0), x + 22, y + 64, { size: 12, color: value === 0 ? '#ff8a8a' : '#ffffff', outline: null });
+        font.draw(ctx, value === 0 ? t('spec.none') : fmt(value, 0), x + 22, y + 64, { size: 12, color: value === 0 ? TEXT.bad : '#ffffff', outline: null });
     });
 }
 
@@ -212,7 +213,7 @@ function drawCodex(ctx, font, app) {
     REACTIONS.forEach((r, i) => {
         const y = top + 30 + i * CODEX_ROW;
         if (!codex.reactions.includes(r.id)) {
-            font.draw(ctx, '???', x + 46, y + 6, { size: 13, color: '#7a6a88', outline: null });
+            font.draw(ctx, '???', x + 46, y + 6, { size: 13, color: TEXT.faint, outline: null });
             return;
         }
         r.needs.forEach((id, k) => drawGlyph(ctx, id, x + 8 + k * 18, y + 9, 14));
@@ -252,10 +253,10 @@ function drawEnemyEntry(ctx, font, card, x, y, time) {
     const tx = x + 48;
     const width = ENEMY_CELL.w - 64;
     font.draw(ctx, card.name, tx, y, { size: 15, color: PALETTE.gold, maxWidth: width });
-    font.draw(ctx, card.hp, tx, y + 21, { size: 11, color: '#d8c8e8', outline: null, maxWidth: width });
-    let yy = lines(ctx, font, card.text, tx, y + 38, width, '#e8dcef');
+    font.draw(ctx, card.hp, tx, y + 21, { size: 11, color: TEXT.soft, outline: null, maxWidth: width });
+    let yy = lines(ctx, font, card.text, tx, y + 38, width, TEXT.body);
     yy += 3 + drawChips(ctx, font, card.chips, tx, yy + 2, width, 10);
-    for (const row of card.threats) yy = lines(ctx, font, row.text, tx, yy, width, row.colour ?? '#e8dcef');
+    for (const row of card.threats) yy = lines(ctx, font, row.text, tx, yy, width, row.colour ?? TEXT.body);
 }
 
 /** Small words wrapped within a width; returns the y under them. */
@@ -271,25 +272,27 @@ function lines(ctx, font, words, x, y, width, colour) {
 /** A codex line: the name, with its one-line description underneath. */
 function codexEntry(ctx, font, entry, x, y, width) {
     font.draw(ctx, entry.name, x, y, { size: 13, color: entry.colour });
-    font.draw(ctx, entry.text, x, y + 19, { size: 10, color: '#e8dcef', outline: null, maxWidth: width });
+    font.draw(ctx, entry.text, x, y + 19, { size: 10, color: TEXT.body, outline: null, maxWidth: width });
 }
 
-function card(ctx, font, heading, lines, colour = PALETTE.gold) {
+/** A card in the middle: the heading in the title's letters, the lines in the body's. */
+function card(ctx, { font, titleFont }, heading, lines, colour = PALETTE.gold) {
     ctx.save();
-    ctx.fillStyle = 'rgba(20, 10, 30, 0.55)';
+    ctx.fillStyle = 'rgba(16, 12, 24, 0.55)';
     ctx.fillRect(0, 0, 1280, 720);
     ctx.restore();
     drawPanel(ctx, CARD, { radius: 20 });
-    font.draw(ctx, heading, CARD.x + CARD.w / 2, CARD.y + 28, { size: 30, color: colour, align: 'center', maxWidth: CARD.w - 40 });
+    titleFont.draw(ctx, heading, CARD.x + CARD.w / 2, CARD.y + 28, { size: 30, color: colour, align: 'center', maxWidth: CARD.w - 40 });
     let y = CARD.y + 84;
-    for (const line of lines) y = paragraph(ctx, font, line, CARD.x + 40, y, CARD.w - 80, '#e8dcef', 14) + 4;
+    for (const line of lines) y = paragraph(ctx, font, line, CARD.x + 40, y, CARD.w - 80, TEXT.body, 14) + 4;
 }
 
 /** The card in the middle, if one is up. */
 export function drawCard(ctx, font, titleFont, app) {
     const { state, ui } = app;
+    const fonts = { font, titleFont };
     if (ui.screen === 'title') {
-        card(ctx, titleFont, 'ELEMENTAL FORGE', [t('card.title1'), t('card.title2')]);
+        card(ctx, fonts, 'ELEMENTAL FORGE', [t('card.title1'), t('card.title2')]);
         return;
     }
     if (ui.screen === 'worlds') {
@@ -301,27 +304,27 @@ export function drawCard(ctx, font, titleFont, app) {
             t('card.lost1', { n: state.wave.number }),
             t('card.lost2', { kills: state.stats.kills, materials: state.codex.materials.length, reactions: state.codex.reactions.length }),
         ];
-        card(ctx, titleFont, t('card.lostTitle'), lines, '#ff8a8a');
+        card(ctx, fonts, t('card.lostTitle'), lines, TEXT.bad);
         return;
     }
     if (state.won && !ui.victorySeen) {
-        card(ctx, titleFont, t('card.wonTitle'), [worldWords(state.worldId).won]);
+        card(ctx, fonts, t('card.wonTitle'), [worldWords(state.worldId).won]);
         return;
     }
-    if (ui.panel === 'menu') card(ctx, titleFont, t('card.paused'), []);
+    if (ui.panel === 'menu') card(ctx, fonts, t('card.paused'), []);
 }
 
 /** Behind the world cards: the valley dimmed, the heading, and what carries over. */
 function drawWorldsBackdrop(ctx, font, titleFont) {
     ctx.save();
-    ctx.fillStyle = 'rgba(18, 10, 28, 0.78)';
+    ctx.fillStyle = 'rgba(16, 12, 24, 0.78)';
     ctx.fillRect(0, 0, WORLD.width, WORLD.height);
     ctx.restore();
     titleFont.draw(ctx, t('worlds.title'), WORLD.width / 2, WORLD_CARD.y - 112, { size: 40, color: PALETTE.gold, align: 'center' });
-    font.draw(ctx, t('worlds.sub'), WORLD.width / 2, WORLD_CARD.y - 54, { size: 15, color: '#d8c8e8', align: 'center', outline: null });
+    font.draw(ctx, t('worlds.sub'), WORLD.width / 2, WORLD_CARD.y - 54, { size: 15, color: TEXT.soft, align: 'center', outline: null });
 }
 
-const STATUS_COLOURS = Object.freeze({ won: '#8fe07a', open: PALETTE.gold, locked: '#b3a3c4', soon: '#b3a3c4' });
+const STATUS_COLOURS = Object.freeze({ won: TEXT.good, open: PALETTE.gold, locked: TEXT.muted, soon: TEXT.muted });
 
 /**
  * A world's card: its colour, name, what it is and what it brings, and how
@@ -337,34 +340,60 @@ export function drawWorldCard(ctx, font, widget, hover) {
     ctx.save();
     if (!playable) ctx.globalAlpha = 0.6;
     drawPanel(ctx, { x, y, w, h }, { radius: 20 });
-    ctx.fillStyle = world.colour;
+    const banner = ctx.createLinearGradient(0, y + 14, 0, y + 134);
+    banner.addColorStop(0, mixColour(world.colour, '#ffffff', 0.14));
+    banner.addColorStop(1, world.colour);
+    ctx.fillStyle = banner;
     ctx.beginPath();
-    ctx.roundRect(x + 14, y + 14, w - 28, 120, 14);
+    ctx.roundRect(x + 14, y + 14, w - 28, 120, 12);
     ctx.fill();
     drawWorldEmblem(ctx, widget.world, x + w / 2, y + 74);
     font.draw(ctx, worldName(widget.world), x + 22, y + 150, { size: 20, color: '#ffffff', maxWidth: w - 44 });
-    paragraph(ctx, font, words.text, x + 22, y + 184, w - 44, '#e8dcef', 13);
+    paragraph(ctx, font, words.text, x + 22, y + 184, w - 44, TEXT.body, 13);
     font.draw(ctx, words.twist, x + 22, y + h - 92, { size: 13, color: PALETTE.gold, outline: null, maxWidth: w - 44 });
     const status = widget.status === 'locked' ? widget.why : t(`worlds.${widget.status}`);
     font.draw(ctx, status, x + 22, y + h - 48, { size: 14, color: STATUS_COLOURS[widget.status], maxWidth: w - 44 });
     ctx.restore();
 }
 
-/** A simple mark for each world on its card: the portals it opens. */
+/**
+ * Each world's little picture on its card: a patch of land, its portals and
+ * the way from them to the Heart (two ways meet in the marsh). Offsets from
+ * the banner's middle.
+ */
+const EMBLEMS = Object.freeze({
+    valley: { portals: [[-58, -20]], join: [-4, 6], heart: [54, 20] },
+    marsh: { portals: [[-70, -2], [-12, -32]], join: [8, 6], heart: [58, 22] },
+});
+
 function drawWorldEmblem(ctx, id, cx, cy) {
-    const portals = id === 'marsh' ? 2 : 1;
+    const emblem = EMBLEMS[id] ?? EMBLEMS.valley;
+    const at = ([dx, dy]) => ({ x: cx + dx, y: cy + dy });
     ctx.save();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(30, 18, 44, 0.85)';
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-    for (let i = 0; i < portals; i++) {
-        const px = cx + (i - (portals - 1) / 2) * 70;
-        ctx.beginPath();
-        ctx.ellipse(px, cy, 18, 30, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.beginPath();
+    ctx.moveTo(cx - 104, cy);
+    ctx.lineTo(cx, cy - 46);
+    ctx.lineTo(cx + 104, cy);
+    ctx.lineTo(cx, cy + 46);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 244, 220, 0.85)';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const join = at(emblem.join);
+    const heart = at(emblem.heart);
+    ctx.beginPath();
+    for (const portal of emblem.portals.map(at)) {
+        ctx.moveTo(portal.x, portal.y);
+        ctx.lineTo(join.x, join.y);
     }
+    ctx.lineTo(heart.x, heart.y);
+    ctx.stroke();
     ctx.restore();
+    for (const portal of emblem.portals.map(at)) blob(ctx, portal.x, portal.y - 10, 9, 14, PALETTE.portal, { line: 2.5, shade: PALETTE.portalShade });
+    drawHeartIcon(ctx, heart.x, heart.y - 6, 11);
 }
 
 /** The open panel, if any. */

@@ -22,10 +22,10 @@ import { ENDLESS_FROM, WAVES } from './waves.js';
 /** @type {readonly World[]} */
 export const WORLDS = Object.freeze([
     Object.freeze({
-        id: 'valley', after: null, colour: '#e0823c',
+        id: 'valley', after: null, colour: '#d4874c',
         map: 'valley', waves: WAVES, endlessFrom: ENDLESS_FROM, startStock: START_STOCK, firstWaveIn: FIRST_WAVE_IN,
     }),
-    Object.freeze({ id: 'marsh', after: 'valley', colour: '#4fa39a', soon: true }),
+    Object.freeze({ id: 'marsh', after: 'valley', colour: '#4f9a92', soon: true }),
 ]);
 
 /** The first world: where a new player starts. */

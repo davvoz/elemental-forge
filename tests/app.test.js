@@ -144,7 +144,7 @@ test('three minutes of play at top speed run clean and keep the toasts few', () 
     const { app } = makeApp();
     app.newGame();
     app.key('KeyS');
-    app.key('KeyS');
+    assert.equal(app.ui.speed, 2);
     app.key('KeyN');
     for (let i = 0; i < 60 * 180; i++) {
         app.update(1 / 60);

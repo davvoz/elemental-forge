@@ -1,0 +1,169 @@
+# Elemental Forge
+
+A real-time tower defence in an isometric valley, where you make your own
+towers. Extractors on the valley's nodes gather six raw materials. At the
+Forge any material mixes with any other, its own mixtures included, and the
+result comes from the materials' **properties** rather than from a recipe
+list: properties blend, then react with each other ("Heat boils Fluidity into
+Pressure"). A reaction learned once holds for every material. Each tower is
+built from three materials: a **structure**, a **mechanism** and a **core**.
+What they are made of decides how the tower fights. Waves of enemies with
+their own resistances come down the path to the Heart. Hold for 15 waves,
+then keep going as long as you can.
+
+Play is free: no accounts, no leaderboard. The game saves itself in the
+browser (localStorage) every few seconds, and when the tab is hidden.
+
+## Run it
+
+```
+npm install          # dev tools only: the game has no runtime dependencies
+npm run serve        # http://localhost:8080
+```
+
+Any static server works too: it is one `index.html`, plain ES modules and
+one canvas, with all the art drawn in code. The layout is landscape,
+1280×720, scaled to fit.
+
+Controls: tap or click everything. Keys: **F** forge, **C** codex,
+**S** speed (1x/2x), **N** call the next wave early (earns Essence for the time saved),
+**Space** pause, **Esc** back.
+
+## How it plays
+
+1. **Gather.** Tap a node inside your land (tree, rock, iron, spring, vent,
+   crystal) and build an Extractor. Beaten enemies leave **Essence**.
+2. **Forge.** Put 2 materials in (3 from wave 5), see the blend, then fuse.
+   The result is a new material with a name made from its properties (Water + Fire
+   makes "Steam", Water + Crystal "Ice", Iron + Crystal "Piezo Steel"). It goes to your stores and the Codex.
+3. **Build.** Tap a free tile in your land, then pick the structure,
+   mechanism and core. Each tower frame costs more stone than the last.
+   Taking a tower down gives back its materials but not the frame.
+4. **Defend.** Towers aim at the enemy furthest along the path. Golems and
+   the Colossus smash buildings near the path. From wave 3, Outposts claim
+   more land.
+
+### Properties (12)
+
+Charge, Pressure, Arcana, Resonance, Frost, Life, Heat, Fuel, Fluidity,
+Conductivity, Mass, Hardness. Each runs from 0 to 9, and a material keeps
+its 4 strongest. Base materials (`config/materials.js`):
+
+| Material | Properties | From |
+|---|---|---|
+| Wood | Life 3, Fuel 2, Hardness 1, Mass 1 | trees |
+| Stone | Hardness 3, Mass 4 | rocks |
+| Iron | Hardness 4, Mass 3, Conductivity 3 | iron veins |
+| Water | Fluidity 4, Conductivity 1 | springs |
+| Fire | Heat 4 | vents |
+| Crystal | Resonance 3, Hardness 2 | crystals |
+| Essence | Arcana 4 | beaten enemies |
+
+### Forging (`sim/alchemy.js`)
+
+- **Blend**: each property is the sum over the ingredients × 2/(n+1). Two
+  ingredients keep about two thirds of their sum, so mixing is never free.
+- **React**: the 13 reactions in `config/reactions.js` are tried once each,
+  in order. A reaction needs some properties, and maybe the absence of
+  others. Its amount is the weakest of the properties it needs. For example:
+  - Combustion: Fuel turns into Heat ×1.5.
+  - Steam: Heat + Fluidity turn into Pressure ×1.5.
+  - Crystallise: Resonance + Fluidity turn into Frost, if there is no Heat.
+  - Piezo Spark: Resonance in a conductor turns into Charge.
+  - Plasma: Charge + Heat turn into Arcana.
+  - Focus and Infusion feed the strongest property.
+- **Keep** the 4 strongest properties, capped at 9. Identical results are
+  the same material (same signature), whatever the path to them.
+
+### Towers (`sim/towerSpec.js`, numbers in `config/towers.js`)
+
+| Slot | What it reads |
+|---|---|
+| Structure | Health (Hardness, Mass, Life), healing (Life). Auras: Heat burns, Frost chills, Charge or Arcana zaps. Range from Resonance, rate from Pressure. Conductivity ≥ 3 links to neighbouring conductive towers for a damage bonus. Fuel makes it flammable; Fluidity ≥ 2 makes it fireproof. |
+| Mechanism | Its strongest property picks the kind: Hardness → Bolt Thrower, Mass → Mortar, Fluidity/Fuel → Sprayer, Pressure → Repeater, Resonance/Arcana → Beam, Charge/Conductivity → Arc Coil, Life → Root Snare, Heat/Frost → Nova. Its power grows with that property's value, and every property tunes it (rate, range, area, chain jumps). |
+| Core | The kinds of damage, in proportion (physical, fire, cold, shock, poison, arcane), plus effects on whoever is hit: burn, chill, soak, oil, poison, stun, knockback, critical hits. |
+
+The tower panel shows the tower before it is built: damage per second,
+range, health, and how well it does against each kind of enemy.
+
+### On the battlefield (`sim/hits.js`)
+
+| Condition | What happens |
+|---|---|
+| Wet + shock | Double damage, which jumps to wet enemies nearby |
+| Frozen + physical blow | Shatters, ×2.5 |
+| Fire on a wet enemy | Only dries it (steam) |
+| Fire on an oiled enemy | Flares |
+| Chill on a wet enemy | Freezes it |
+| Water on a hot enemy (Emberling) | Hurts it |
+
+### Enemies (`config/enemies.js`)
+
+| Enemy | Notes |
+|---|---|
+| Bog Slime | Resists blows, burns well |
+| Emberling | Fast and fireproof. Sets oily towers alight; water hurts it |
+| Iron Beetle | Armoured; shock doubles and runs through it |
+| Wisp | Flies (roots miss it); immune to blows; weak to Arcana |
+| Stone Golem | Big and armoured; smashes buildings; freeze it, then strike |
+| Colossus | The boss: resists a little of everything; costs the Heart 10 |
+
+Waves are in `config/waves.js`. Enemy health grows 36% a wave, and after
+wave 15 the waves repeat from wave 10 and keep growing.
+
+## Code
+
+```
+js/
+  main.js                composition root: canvas, fonts, input, audio, saves, loop
+  core/                  GameLoop (fixed 60 Hz), Rng (seeded, serialisable), SaveSlot
+  input/ render/ audio/  shared framework parts (Pointer, Viewport, Font, Synth)
+  game/
+    config/              data only: properties, materials, reactions, towers,
+                         enemies, waves, map, tuning, palette, sounds
+    sim/                 the game's rules: pure and deterministic, plain JSON
+                         state, no DOM, no clock, no Math.random
+    app/                 the screen's logic: UI state, widgets as data,
+                         actions, descriptions, messages, hints
+    render/              canvas drawing only: iso projection, tiles,
+                         sprites, effects, HUD, panels
+tests/                   node --test: alchemy, tower specs, sim, app, balance bots
+tools/                   serve, headless screenshots, alchemy matrix, balance runs
+```
+
+How the pieces fit:
+
+- `sim/simulation.js` `step(state)` advances one tick and returns events.
+  The app turns events into toasts and sounds; the renderer turns them
+  into effects.
+- The app never draws: `app/widgets.js` lists each button with its rect
+  and action, the renderer draws that list, and `App.press` hit-tests the
+  same list.
+- The saved game is the sim state as JSON (`sim/save.js`). Tower specs are
+  computed again on load, so changing a tuning number never leaves stale
+  towers.
+
+### Extending
+
+- **A material**: add it to `config/materials.js`, with a node letter in
+  `config/map.js` if it is gathered.
+- **A reaction**: add it to `config/reactions.js`. Order matters: each
+  reaction runs once, on what the earlier ones left. Then run
+  `npm run alchemy` to see what it changes across all the pairs.
+- **A tower kind or effect**: `config/towers.js` (`MECHANISMS`,
+  `MECHANISM_OF`, `CORE_EFFECTS`), then the art in `render/SpriteArt.js`.
+- **An enemy**: `config/enemies.js` and `config/waves.js`, then the art in
+  `render/SpriteArt.js`.
+
+## Commands
+
+```
+npm run check         # lint (ESLint + sonarjs, cognitive complexity ≤ 15), types (tsc --checkJs), tests
+npm test              # tests only
+npm run alchemy       # what every pair of base materials makes (--triples, --deep)
+node tools/measure.js # balance: bots play whole games, report waves reached
+node tools/shots.js "index.html?debug" out.png --size 1280x720 --eval "app.newGame()"
+```
+
+`?debug` exposes `app` and `renderer` on `window`, for screenshots and the
+console.

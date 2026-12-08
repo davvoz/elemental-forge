@@ -46,10 +46,10 @@ export const ENEMIES = Object.freeze({
         hp: 220, speed: 0.4, size: 0.42, armor: 4,
         resist: { physical: 0.7, fire: 0.5, shock: 0.6, poison: 0 },
         leak: 4, essence: 4, knockResist: 0.9,
-        smash: { range: 1.3, damage: 10, rate: 0.5 },
+        smash: { range: 1.3, damage: 8, rate: 0.5 },
     },
     colossus: {
-        hp: 1200, speed: 0.32, size: 0.6, armor: 5,
+        hp: 950, speed: 0.32, size: 0.6, armor: 5,
         resist: { physical: 0.6, fire: 0.7, cold: 0.8, shock: 0.8, poison: 0.5 },
         leak: 10, essence: 20, knockResist: 1,
         smash: { range: 1.6, damage: 22, rate: 0.6 },

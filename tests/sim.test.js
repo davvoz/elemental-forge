@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { ENEMIES } from '../js/game/config/enemies.js';
 import { COSTS, EXTRACT_EVERY, FIRST_WAVE_IN, START_STOCK, TICK_RATE } from '../js/game/config/tuning.js';
 import { buildExtractor, buildOutpost, buildTower, callWave, dismantle, forge } from '../js/game/sim/commands.js';
 import { previewForge } from '../js/game/sim/codex.js';
@@ -257,7 +258,7 @@ test('a golem by a tower smashes it, and the tower that falls says who brought i
     assert.ok(smash, 'the golem struck');
     assert.equal(smash.enemy, 'golem');
     assert.equal(smash.building, tower.id);
-    assert.equal(smash.damage, 10);
+    assert.equal(smash.damage, ENEMIES.golem.smash.damage);
     assert.ok(Math.hypot(smash.from.x - site.x, smash.from.y - site.y) <= 1.3, 'the blow comes from the golem, beside the tower');
     const fell = events.find((e) => e.type === 'destroyed');
     assert.deepEqual([fell.id, fell.by], [tower.id, 'golem']);

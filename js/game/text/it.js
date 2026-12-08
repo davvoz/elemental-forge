@@ -117,6 +117,7 @@ export const IT = {
         'hud.waveEndless': 'Ondata {n}',
         'hud.coming': 'Arrivano i nemici!',
         'hud.next': 'Prossima ondata: {time}',
+        'hud.final': 'Battaglia finale!',
         'hud.paused': 'In pausa: la valle aspetta',
         'pause.text': 'Nemici ed estrattori fermi: forgia e costruisci con calma.',
         'hud.stores': 'Scorte',

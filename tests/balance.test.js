@@ -18,6 +18,9 @@ test('the first waves are gentle: nobody gets near the Heart', () => {
     for (const game of [smith, plain]) assert.ok(game.reach.slice(0, 8).every((r) => r < 75), game.reach.join(' '));
 });
 
+/** How far the last waves get against the bots: past two thirds of the way (lowered from 80 once the final battle got fairer to people). */
+const LAST_WAVES_REACH = 70;
+
 test('the last waves press: they get most of the way', () => {
-    for (const game of [smith, plain]) assert.ok(Math.max(...game.reach.slice(12, 15)) >= 80, game.reach.join(' '));
+    for (const game of [smith, plain]) assert.ok(Math.max(...game.reach.slice(12, 15)) >= LAST_WAVES_REACH, game.reach.join(' '));
 });

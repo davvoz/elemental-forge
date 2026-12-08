@@ -124,6 +124,7 @@ export const EN = {
         'hud.waveEndless': 'Wave {n}',
         'hud.coming': 'Enemies coming!',
         'hud.next': 'Next wave in {time}',
+        'hud.final': 'The final battle!',
         'hud.paused': 'Paused: the valley waits',
         'pause.text': 'Enemies and extractors wait: forge and build calmly.',
         'hud.stores': 'Stores',

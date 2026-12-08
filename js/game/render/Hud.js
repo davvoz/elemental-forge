@@ -2,6 +2,7 @@ import { PALETTE } from '../config/palette.js';
 import { FINAL_WAVE } from '../config/waves.js';
 import { describe } from '../app/describe.js';
 import { hintFor } from '../app/hints.js';
+import { holdingWaves } from '../sim/waves.js';
 import { MAP, NOTICE, NOTICE_CLOSE_ALL, PAUSE_BAR, SIDE, TURN_RIGHT } from '../app/layout.js';
 import { drawEnemyIcon } from './SpriteArt.js';
 import { drawMaterial } from './MaterialArt.js';
@@ -42,6 +43,7 @@ function waveLine(app) {
     let colour = wave.timer < 10 ? '#ff9a8a' : '#ffffff';
     if (app.ui.paused) [text, colour] = [t('hud.paused'), PALETTE.gold];
     else if (wave.spawns.length > 0) text = t('hud.coming');
+    else if (holdingWaves(app.state)) [text, colour] = [t('hud.final'), PALETTE.gold];
     return [text, header.x + 14, header.y + 64, { size: 14, color: colour, maxWidth: 176 }];
 }
 

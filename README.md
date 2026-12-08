@@ -121,8 +121,9 @@ range, health, and how well it does against each kind of enemy.
 | Stone Golem | Big and armoured; smashes buildings; freeze it, then strike |
 | Colossus | The boss: resists a little of everything; costs the Heart 10 |
 
-Waves are in `config/waves.js`. Enemy health grows 36% a wave, and after
-wave 15 the waves repeat from wave 10 and keep growing.
+Waves are in `config/waves.js`. Enemy health grows 30% a wave. Wave 15,
+the final battle, is fought alone: the next waves wait until it is won.
+After it the waves repeat from wave 10 and keep growing.
 
 ## Code
 

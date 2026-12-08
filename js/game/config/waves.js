@@ -28,6 +28,6 @@ export const WAVES = Object.freeze([
 /** The wave that, once beaten, wins the game (play goes on after it). */
 export const FINAL_WAVE = WAVES.length;
 /** Every wave's enemies have this much more health than the wave before's, as a fraction of their own. */
-export const HP_GROWTH = 0.36;
+export const HP_GROWTH = 0.3;
 /** After the written waves, which ones come round again. */
 export const ENDLESS_FROM = 10;

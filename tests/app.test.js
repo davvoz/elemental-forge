@@ -7,6 +7,7 @@ import { messagesFor } from '../js/game/app/messages.js';
 import { hintFor } from '../js/game/app/hints.js';
 import { towerCost } from '../js/game/sim/commands.js';
 import { siteKind } from '../js/game/sim/world.js';
+import { FINAL_WAVE } from '../js/game/config/waves.js';
 
 /**
  * The app driven the way a player drives it: presses on the widgets it lays
@@ -377,7 +378,7 @@ test('the codex has a page of enemies: weaknesses, and who smashes buildings', (
     pressWidget(app, byAction('codexPage', { page: 'enemies' }));
     assert.equal(app.ui.codexPage, 'enemies');
     const golem = enemyCard('golem');
-    assert.deepEqual(golem.threats.map((r) => r.text), ['Smashes buildings within 1.3 tiles (10 damage every 2.0 s).']);
+    assert.deepEqual(golem.threats.map((r) => r.text), ['Smashes buildings within 1.3 tiles (8 damage every 2.0 s).']);
     assert.match(golem.hp, /At the Heart: -4/);
     assert.equal(enemyCard('slime').threats.length, 0);
     const colossus = enemyCard('colossus');
@@ -393,4 +394,26 @@ test('a fallen building names what brought it down', () => {
     assert.equal(text('golem'), 'A tower fell! Its materials are lost. Brought down by: Stone Golem.');
     assert.equal(text('fire'), 'A tower fell! Its materials are lost. Brought down by: fire.');
     assert.equal(text(null), 'A tower fell! Its materials are lost.');
+});
+
+test('the final battle is fought alone: later waves wait until it is won', () => {
+    const { app } = makeApp();
+    app.newGame();
+    app.state.heart.hp = app.state.heart.maxHp = 1e9;
+    app.state.wave.number = FINAL_WAVE - 1;
+    app.state.wave.timer = 0;
+    app.update(1 / 60);
+    assert.equal(app.state.wave.number, FINAL_WAVE);
+    app.state.enemies.push({ id: 999, type: 'colossus', wave: FINAL_WAVE, hp: 1e9, maxHp: 1e9, s: 0, x: 0, y: 0, status: {}, smashTimer: 0 });
+    const timer = app.state.wave.timer;
+    for (let i = 0; i < 60 * 120; i++) app.update(1 / 60);
+    assert.equal(app.state.wave.number, FINAL_WAVE, 'no wave after the last while it is fought');
+    assert.equal(app.state.wave.timer, timer);
+    app.state.enemies = [];
+    app.state.wave.spawns = [];
+    app.update(1 / 60);
+    assert.equal(app.state.won, true);
+    pressWidget(app, byAction('keepGoing'));
+    for (let i = 0; i < 60 * (timer + 1); i++) app.update(1 / 60);
+    assert.equal(app.state.wave.number, FINAL_WAVE + 1, 'once won, the endless waves come');
 });

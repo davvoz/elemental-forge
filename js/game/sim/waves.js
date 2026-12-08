@@ -72,9 +72,17 @@ function finalCleared(state) {
     return !state.wave.spawns.some((g) => early(g.wave)) && !state.enemies.some((e) => early(e.wave));
 }
 
+/**
+ * The waves after the last written one wait until it is beaten: the final
+ * battle is fought alone. @param {import('./world.js').State} state
+ */
+export function holdingWaves(state) {
+    return !state.won && state.wave.number >= FINAL_WAVE;
+}
+
 /** @param {import('./world.js').State} state @param {number} dt @param {object[]} events */
 export function updateWaves(state, dt, events) {
-    state.wave.timer -= dt;
+    if (!holdingWaves(state)) state.wave.timer -= dt;
     if (state.wave.timer <= 0) startWave(state, events);
     updateSpawns(state, dt, events);
     if (!state.won && state.wave.number >= FINAL_WAVE && finalCleared(state)) {

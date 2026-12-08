@@ -45,7 +45,11 @@ npm run serve        # http://localhost:8080
 
 Any static server works too: it is one `index.html`, plain ES modules and
 one canvas, with all the art drawn in code. The layout is landscape,
-1280×720, scaled to fit.
+1280×720, scaled to fit. A longer screen (a phone's) gets a wider world
+instead of black bars, up to 1760×720: the valley takes the width added.
+On a phone the game goes full screen at the first touch (a switch in the
+settings turns it off; an iPhone's Safari has no full screen) and asks to
+be turned when held upright.
 
 Controls: tap or click everything. Keys: **F** forge, **C** codex,
 **S** speed (1x/2x), **N** call the next wave early (earns Essence for the time saved),
@@ -188,6 +192,14 @@ How the pieces fit:
   draws that list over the screen's view (`render/screens/`), and
   `App.press` hit-tests the same list. Rects come from `app/layout.js` (the
   game) and `app/menuLayout.js` (the menus).
+- Rects are laid out for 1280 wide. On a wider world each part keeps to a
+  side (`ANCHOR` in `app/layout.js`): a screen's `anchor` (the middle when
+  not given), or a widget's own (`pin()`). `app/widgets.js` moves the
+  widgets, the renderer moves the screen's view by the same amount, and
+  views move their parts that keep elsewhere (the game's column, its
+  panel) with `shiftedBy`. Backgrounds fill the whole canvas with
+  `fillScreen`. The valley is `app.map` (`mapArea`), wider by the width
+  added.
 - The look is a refined cartoon, set in two places: `config/palette.js`
   (muted colours, `GLASS` for the dark matte panels, `TEXT` for the words'
   colours, `BUTTON_COLOURS`) and `render/ink.js` (`INK_WEIGHT`, how thick
@@ -232,7 +244,9 @@ Anything new that has a name also needs its words in every file of
   line in each `index.js`; open it with the `go` action or
   `app.openScreen(id)`. `tests/screens.test.js` checks that every screen
   has a view and that no screen's widgets leave the screen or cover each
-  other, in every language: add the new one to its `visitAll`.
+  other, in every language and at both widths: add the new one to its
+  `visitAll`. A menu stays in the middle of a wide screen by itself; give
+  a part that must hug an edge its `anchor`.
 - **A language**: copy `text/en.js`, translate it (including `pair` and
   `graded`, which build material names in that language's word order), and
   add it to `LANGUAGES` in `text/i18n.js`.

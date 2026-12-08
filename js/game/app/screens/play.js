@@ -2,10 +2,10 @@ import { EARLY_PER_ESSENCE } from '../../config/tuning.js';
 import { forgeSlots, towerCost } from '../../sim/commands.js';
 import { costOf } from '../../sim/stock.js';
 import { materialName, t } from '../../text/i18n.js';
-import { button, gated, icon } from '../controls.js';
+import { button, gated, icon, pin } from '../controls.js';
 import { describe, shortfallText } from '../describe.js';
 import {
-    NOTICE, NOTICE_CLOSE_ALL, PANEL, PAUSE_BAR, SIDE, STORE_PAGE, TOWER_SLOT_Y, TURN_LEFT, TURN_RIGHT, bottomButtons, slotRects, storeCell,
+    ANCHOR, NOTICE, NOTICE_CLOSE_ALL, PANEL, PAUSE_BAR, SIDE, STORE_PAGE, TOWER_SLOT_Y, TURN_LEFT, TURN_RIGHT, bottomButtons, slotRects, storeCell,
 } from '../layout.js';
 import { inSlots, placeInForge, placeInTower, storeOrder } from '../uiState.js';
 
@@ -13,6 +13,8 @@ import { inSlots, placeInForge, placeInTower, storeOrder } from '../uiState.js';
  * The game: the column on the right (the wave, the forge, the stores, what
  * is selected), the panel open over the valley, and over the valley itself
  * the turning buttons, the waiting message and the pause's strip.
+ * On a wide screen the column keeps to the right, the turning buttons to the
+ * left, and the rest to the valley's middle.
  */
 
 /** The header: the wave's call, the forge, the codex, the speed, the pause. */
@@ -135,7 +137,7 @@ function towerWidgets(app) {
 
 /** Over the valley: the buttons that turn it, the oldest message waiting to be closed (a press anywhere on it closes it), and the pause's strip. */
 function valleyWidgets(app) {
-    const list = [icon('turnLeft', TURN_LEFT, 'turnLeft', { type: 'turn', delta: -1 }), icon('turnRight', TURN_RIGHT, 'turnRight', { type: 'turn', delta: 1 })];
+    const list = [];
     const [first] = app.ui.notices;
     if (first) list.push({ id: 'notice', kind: 'notice', rect: NOTICE, notice: first, action: { type: 'closeNotice' } });
     if (app.ui.notices.length > 1) {
@@ -145,17 +147,21 @@ function valleyWidgets(app) {
         const [menu, resume] = bottomButtons(PAUSE_BAR, [110, 140], 44, 8);
         list.push(button('menu', menu, t('button.menu'), { type: 'menu' }), button('resume', resume, t('button.resume'), { type: 'resume' }, 'primary'));
     }
-    return list;
+    return [icon('turnLeft', TURN_LEFT, 'turnLeft', { type: 'turn', delta: -1 }), icon('turnRight', TURN_RIGHT, 'turnRight', { type: 'turn', delta: 1 }), ...pin(list, ANCHOR.middle)];
+}
+
+/** The open panel's, over the valley's middle. */
+function panelWidgets(app) {
+    if (app.ui.panel === 'forge') return pin(forgeWidgets(app), ANCHOR.middle);
+    if (app.ui.panel === 'tower') return pin(towerWidgets(app), ANCHOR.middle);
+    if (app.ui.panel === 'codex') return pin(codexWidgets(app), ANCHOR.middle);
+    return valleyWidgets(app);
 }
 
 /** The widgets of the game's screen, the topmost last. */
 function widgets(app) {
-    const list = [...headerWidgets(app), ...storeWidgets(app)];
-    if (app.ui.panel === 'forge') list.push(...forgeWidgets(app));
-    else if (app.ui.panel === 'tower') list.push(...towerWidgets(app));
-    else if (app.ui.panel === 'codex') list.push(...codexWidgets(app));
-    else list.push(...valleyWidgets(app));
-    if (app.ui.panel !== 'forge' && app.ui.panel !== 'tower') list.push(...infoWidgets(app));
+    const list = [...pin(headerWidgets(app), ANCHOR.right), ...pin(storeWidgets(app), ANCHOR.right), ...panelWidgets(app)];
+    if (app.ui.panel !== 'forge' && app.ui.panel !== 'tower') list.push(...pin(infoWidgets(app), ANCHOR.right));
     return list;
 }
 
@@ -179,4 +185,4 @@ const keys = () => ({
 });
 
 /** @type {import('./index.js').Screen} */
-export const PLAY = Object.freeze({ widgets, back, keys });
+export const PLAY = Object.freeze({ anchor: ANCHOR.left, widgets, back, keys });

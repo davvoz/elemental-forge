@@ -25,6 +25,7 @@
  * @property {{text: string, colour: string, count: number}} [notice]
  * @property {string} [world] a world card's world
  * @property {'won'|'open'|'locked'|'soon'} [status] how that world stands
+ * @property {number} [anchor] the side it keeps to in a wider world (layout.js ANCHOR), when not its screen's
  */
 
 /** @returns {Widget} */
@@ -45,4 +46,9 @@ export const iconButton = (id, rect, { label, icon: name, detail, action, style 
 /** Widgets moved by an offset (a panel drawn somewhere else). @param {Widget[]} widgets @returns {Widget[]} */
 export function shifted(widgets, { x, y }) {
     return widgets.map((w) => ({ ...w, rect: { ...w.rect, x: w.rect.x + x, y: w.rect.y + y } }));
+}
+
+/** Widgets that keep to a side of a wider world (layout.js ANCHOR). @param {Widget[]} widgets @returns {Widget[]} */
+export function pin(widgets, anchor) {
+    return widgets.map((w) => ({ ...w, anchor }));
 }

@@ -219,6 +219,9 @@ export const IT = {
         'reason.nothingToTakeDown': 'Niente da smantellare.',
         'reason.gameOver': 'La partita è finita.',
         'reason.missing': 'Da procurare: {cost}',
+        'reason.noFullscreen': 'Questo browser non permette lo schermo intero.',
+        'rotate.title': 'Gira il telefono',
+        'rotate.text': 'Si gioca in orizzontale.',
         'reason.allInSlots': '{name}: quello che hai è già tutto negli slot.',
 
         'forge.title': 'La Forgia',
@@ -318,6 +321,8 @@ export const IT = {
         'settings.volumeSub': 'Quanto sono forti gli effetti.',
         'settings.language': 'Lingua',
         'settings.languageSub': 'Tutte le parole del gioco.',
+        'settings.fullscreen': 'Schermo intero',
+        'settings.fullscreenSub': 'Sul telefono, al primo tocco.',
         'settings.hints': 'Suggerimenti',
         'settings.hintsSub': 'Il prossimo passo, per chi inizia.',
         'settings.progress': 'Progressi',

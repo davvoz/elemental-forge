@@ -105,11 +105,12 @@ export function drawIconButton(ctx, rect, name, { enabled = true, hover = false 
 }
 
 /** A switch: a track, gold when on, with its knob at that end and the word for its state at the other. */
-export function drawToggle(ctx, font, rect, { on, hover = false, words }) {
+export function drawToggle(ctx, font, rect, { on, hover = false, enabled = true, words }) {
     const { x, w, h } = rect;
-    const y = rect.y - (hover ? 1 : 0);
+    const y = rect.y - (hover && enabled ? 1 : 0);
     const r = h / 2;
     ctx.save();
+    if (!enabled) ctx.globalAlpha = 0.4;
     ctx.fillStyle = on ? BUTTON_COLOURS.primary.face : 'rgba(255, 255, 255, 0.12)';
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, r);
@@ -125,9 +126,17 @@ export function drawToggle(ctx, font, rect, { on, hover = false, words }) {
     ctx.beginPath();
     ctx.arc(knob, y + r, r - 5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
     const word = on ? words.on : words.off;
     font.draw(ctx, word, on ? x + (w - 2 * r) / 2 + 4 : x + 2 * r + (w - 2 * r) / 2 - 4, y + r - 7, { size: 14, color: on ? INK : '#ffffff', align: 'center', outline: null });
+    ctx.restore();
+}
+
+/** Draws moved `dx` to the right (a part keeping to its side of a wide screen). */
+export function shiftedBy(ctx, dx, draw) {
+    ctx.save();
+    ctx.translate(dx, 0);
+    draw();
+    ctx.restore();
 }
 
 /** A coloured pill with a word. Returns its width. */

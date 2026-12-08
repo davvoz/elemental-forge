@@ -4,13 +4,13 @@ import { rowControl, settingsRow } from '../menuLayout.js';
 import { backButton } from './common.js';
 
 /**
- * The settings, a row each: the sound, its volume, the language, the hints
- * for a new player, and wiping the progress (asked first). Kept with the
- * settings' slot by the app.
+ * The settings, a row each: the sound, its volume, the language, the full
+ * screen (greyed where there is none), the hints for a new player, and
+ * wiping the progress (asked first). Kept with the settings' slot by the app.
  */
 
 /** The rows, in order: their words are settings.<row> and settings.<row>Sub. */
-export const SETTINGS_ROWS = Object.freeze(['sound', 'volume', 'language', 'hints', 'progress']);
+export const SETTINGS_ROWS = Object.freeze(['sound', 'volume', 'language', 'fullscreen', 'hints', 'progress']);
 
 /** Where the volume's value sits, between its buttons. */
 export const VOLUME_VALUE_W = 92;
@@ -36,12 +36,19 @@ function languageWidgets(app) {
     });
 }
 
+/** Where the browser cannot (an iPhone), the switch greys and says so. */
+function fullscreenWidget(app) {
+    const widget = toggle('fullscreen', rowControl(row('fullscreen'), 84, 42), app.canFullscreen && app.settings.fullscreen, { type: 'fullscreen' });
+    return app.canFullscreen ? widget : { ...widget, enabled: false, why: t('reason.noFullscreen') };
+}
+
 function widgets(app) {
     return [
         backButton(),
         toggle('sound', rowControl(row('sound'), 84, 42), app.settings.sound, { type: 'sound' }),
         ...volumeWidgets(app),
         ...languageWidgets(app),
+        fullscreenWidget(app),
         toggle('hints', rowControl(row('hints'), 84, 42), app.settings.hints, { type: 'hints' }),
         button('reset', rowControl(row('progress'), 230), t('button.resetProgress'), { type: 'ask', ask: 'reset', then: { type: 'resetProgress' } }, 'danger'),
     ];

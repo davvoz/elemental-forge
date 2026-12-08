@@ -1,8 +1,9 @@
 /**
- * Fits a world (e.g. 960 x 540, or 540 tall for a phone held upright) inside the canvas, whole, centred,
- * with bars on the spare sides. Draws in world units, converts presses back
- * to world points, and tells which world rectangle is safe for the HUD
- * (inside notches and rounded corners).
+ * Fits a world (e.g. 1280 x 720) inside the canvas, whole, centred, clear
+ * of notches and rounded corners (the safe area), with bars on the spare
+ * sides. Given a `maxWidth`, a longer screen gets a wider world (as tall,
+ * up to that wide) instead of bars: `world` tells how wide it came out.
+ * Draws in world units and converts presses back to world points.
  */
 const MAX_PIXEL_RATIO = 2;
 
@@ -17,21 +18,24 @@ export class Viewport {
     scale = 1;
     offsetX = 0;
     offsetY = 0;
+    /** the world as laid out: its least width, its height */
+    #base;
+    #maxWidth;
     #world;
-    #insets = NO_INSETS;
 
-    /** @param {{width: number, height: number}} world */
-    constructor(world) {
+    /**
+     * @param {{width: number, height: number}} world
+     * @param {{maxWidth?: number}} [options] how wide the world may grow on a long screen (no wider: bars)
+     */
+    constructor(world, { maxWidth = world.width } = {}) {
+        this.#base = world;
+        this.#maxWidth = Math.max(world.width, maxWidth);
         this.#world = world;
     }
 
+    /** The world as fitted: as tall as given, as wide as the screen's shape allows. */
     get world() {
         return this.#world;
-    }
-
-    /** Changes the world's size (landscape or portrait); takes effect at the next fit. */
-    useWorld(world) {
-        this.#world = world;
     }
 
     /**
@@ -39,13 +43,21 @@ export class Viewport {
      * @param {Insets} [insets] safe area, CSS pixels
      */
     fit(cssWidth, cssHeight, pixelRatio, insets = NO_INSETS) {
-        this.pixelRatio = Math.min(MAX_PIXEL_RATIO, Math.max(1, pixelRatio || 1));
-        this.width = Math.max(1, Math.round(cssWidth * this.pixelRatio));
-        this.height = Math.max(1, Math.round(cssHeight * this.pixelRatio));
-        this.scale = Math.min(this.width / this.#world.width, this.height / this.#world.height);
-        this.offsetX = (this.width - this.#world.width * this.scale) / 2;
-        this.offsetY = (this.height - this.#world.height * this.scale) / 2;
-        this.#insets = insets;
+        const ratio = Math.min(MAX_PIXEL_RATIO, Math.max(1, pixelRatio || 1));
+        this.pixelRatio = ratio;
+        this.width = Math.max(1, Math.round(cssWidth * ratio));
+        this.height = Math.max(1, Math.round(cssHeight * ratio));
+        // the safe box: the canvas less what a notch or a corner covers
+        const left = insets.left * ratio;
+        const top = insets.top * ratio;
+        const boxW = Math.max(1, this.width - left - insets.right * ratio);
+        const boxH = Math.max(1, this.height - top - insets.bottom * ratio);
+        const { height } = this.#base;
+        const width = Math.min(this.#maxWidth, Math.max(this.#base.width, Math.floor((height * boxW) / boxH)));
+        this.#world = { width, height };
+        this.scale = Math.min(boxW / width, boxH / height);
+        this.offsetX = left + (boxW - width * this.scale) / 2;
+        this.offsetY = top + (boxH - height * this.scale) / 2;
     }
 
     /** Sets a context to draw in world coordinates. @param {CanvasRenderingContext2D} ctx */
@@ -59,19 +71,6 @@ export class Viewport {
             x: (cssX * this.pixelRatio - this.offsetX) / this.scale,
             y: (cssY * this.pixelRatio - this.offsetY) / this.scale,
         };
-    }
-
-    /**
-     * The part of the world the HUD may use: the whole world, minus whatever
-     * a notch covers (the bars are outside the world already).
-     */
-    get safe() {
-        const toWorld = (cssPixels, barPixels) => Math.max(0, (cssPixels * this.pixelRatio - barPixels) / this.scale);
-        const left = toWorld(this.#insets.left, this.offsetX);
-        const right = toWorld(this.#insets.right, this.offsetX);
-        const top = toWorld(this.#insets.top, this.offsetY);
-        const bottom = toWorld(this.#insets.bottom, this.offsetY);
-        return { left, top, right: this.#world.width - right, bottom: this.#world.height - bottom };
     }
 
     /** How many device pixels one world unit takes: text below ~12 px on screen is unreadable. */

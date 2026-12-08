@@ -1,12 +1,13 @@
 import { GLASS, PALETTE, TEXT } from '../config/palette.js';
-import { WORLD } from '../app/layout.js';
 import { SCREENS } from '../app/screens/index.js';
-import { layerWidgets, visibleLayers } from '../app/widgets.js';
+import { layerWidgets, screenShift, visibleLayers } from '../app/widgets.js';
 import { drawNotice, drawStoreCell, drawToasts } from './Hud.js';
 import { drawMaterial } from './MaterialArt.js';
 import { materialName, t } from '../text/i18n.js';
 import { drawWorldCard } from './screens/worlds.js';
 import { VIEWS } from './screens/index.js';
+import { fillScreen } from './screens/menuKit.js';
+import { drawRotate } from './screens/rotate.js';
 import { drawButton, drawIconButton, drawToggle } from './ui.js';
 import { WorldView } from './WorldView.js';
 
@@ -14,7 +15,9 @@ import { WorldView } from './WorldView.js';
  * Draws a frame: the screens that show (the front one, and those it stands
  * over), each by its view (render/screens/) with its widgets over it (the
  * same list presses are read against), then the answers to presses over
- * all. A screen coming in eases in. Reads the app, never changes it.
+ * all. A screen coming in eases in. On a wide screen each screen's drawing
+ * moves to the side it keeps to, as its widgets do. A phone held upright
+ * sees only a request to turn it. Reads the app, never changes it.
  */
 export class Renderer {
     #canvas;
@@ -47,12 +50,16 @@ export class Renderer {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.fillStyle = '#1c1426';
         ctx.fillRect(0, 0, this.#canvas.width, this.#canvas.height);
+        if (app.portrait) {
+            drawRotate(ctx, this.#scene.fonts, time);
+            return;
+        }
         this.#viewport.apply(ctx);
         const layers = visibleLayers(app);
         for (const layer of layers) this.#drawLayer(ctx, app, layer, time);
         const front = layers.at(-1).entry.id;
-        drawToasts(ctx, this.#scene.fonts.body, app, front === 'play' ? null : WORLD.width / 2);
-        this.#ease(ctx, app, front);
+        drawToasts(ctx, this.#scene.fonts.body, app, front === 'play');
+        this.#ease(app, front);
     }
 
     /** A screen and its widgets; one that is not in front does not light up under the pointer. */
@@ -60,18 +67,20 @@ export class Renderer {
         const fade = front && SCREENS[entry.id].over ? app.ui.nav.fade : 0;
         ctx.save();
         if (fade > 0) ctx.globalAlpha = 1 - fade * fade;
+        ctx.save();
+        ctx.translate(screenShift(app, entry), 0);
         VIEWS[entry.id](ctx, this.#scene, app, entry, time);
+        ctx.restore();
         const widgets = front ? app.widgets() : layerWidgets(app, entry);
         for (const widget of widgets) this.#drawWidget(ctx, app, widget, front && app.ui.hoverWidget === widget.id);
         ctx.restore();
     }
 
     /** A whole screen just come in rises out of the dark. */
-    #ease(ctx, app, front) {
+    #ease(app, front) {
         const { fade } = app.ui.nav;
         if (fade <= 0 || SCREENS[front].over) return;
-        ctx.fillStyle = `rgba(28, 20, 38, ${fade * fade})`;
-        ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+        fillScreen(this.#ctx, `rgba(28, 20, 38, ${fade * fade})`);
     }
 
     #drawWidget(ctx, app, widget, hover) {
@@ -79,7 +88,7 @@ export class Renderer {
         switch (widget.kind) {
             case 'button': drawButton(ctx, body, widget.rect, { label: widget.label, style: widget.style, enabled: widget.enabled, hover, icon: widget.icon, detail: widget.detail }); break;
             case 'icon': drawIconButton(ctx, widget.rect, widget.icon, { enabled: widget.enabled, hover }); break;
-            case 'toggle': drawToggle(ctx, body, widget.rect, { on: widget.on, hover, words: { on: t('settings.on'), off: t('settings.off') } }); break;
+            case 'toggle': drawToggle(ctx, body, widget.rect, { on: widget.on, hover, enabled: widget.enabled, words: { on: t('settings.on'), off: t('settings.off') } }); break;
             case 'material': drawStoreCell(ctx, body, widget, app, hover); break;
             case 'slot': this.#drawSlot(ctx, app, widget, hover); break;
             case 'notice': drawNotice(ctx, body, widget, hover); break;

@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { WORLD } from '../js/game/app/layout.js';
+import { App } from '../js/game/app/App.js';
+import { MAX_WIDTH, PANEL, SIDE, WORLD } from '../js/game/app/layout.js';
 import { close, createNav, open, restart, root, settle, shows, top } from '../js/game/app/nav.js';
 import { SCREENS } from '../js/game/app/screens/index.js';
 import { HOWTO_PAGES } from '../js/game/app/screens/howto.js';
 import { visibleLayers } from '../js/game/app/widgets.js';
 import { VIEWS } from '../js/game/render/screens/index.js';
 import { LANGUAGES, setLanguage } from '../js/game/text/i18n.js';
-import { byAction, makeApp, memorySlot, pressWidget } from './support/drive.js';
+import { byAction, centre, makeApp, memorySlot, pressWidget } from './support/drive.js';
 
 /**
  * The screens and the way between them: the stack (app/nav.js), the home,
@@ -63,22 +64,104 @@ function visitAll(app) {
 
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-test('on every screen, in every language, the widgets sit on the screen and (off the game) never cover each other', () => {
+/** Every widget of a screen inside a world `width` wide, and (off the game) none covering another. */
+function checkPlaced(where, screen, widgets, width) {
+    for (const w of widgets) {
+        const { x, y, w: ww, h } = w.rect;
+        assert.ok(x >= 0 && y >= 0 && x + ww <= width && y + h <= WORLD.height, `${where}: ${w.id} on the screen`);
+    }
+    if (screen === 'play') return;
+    widgets.forEach((a, i) => widgets.slice(i + 1).forEach((b) => assert.ok(!overlap(a.rect, b.rect), `${where}: ${a.id} and ${b.id} apart`)));
+}
+
+test('on every screen, in every language, on a 16:9 screen and the longest, the widgets sit on the screen and (off the game) never cover each other', () => {
     for (const code of Object.keys(LANGUAGES)) {
-        setLanguage(code);
-        const { app } = makeApp(allSlots());
-        const seen = visitAll(app);
-        assert.deepEqual(Object.keys(seen).sort(), Object.keys(SCREENS).sort(), 'every screen visited');
-        for (const [screen, widgets] of Object.entries(seen)) {
-            for (const w of widgets) {
-                const { x, y, w: width, h } = w.rect;
-                assert.ok(x >= 0 && y >= 0 && x + width <= WORLD.width && y + h <= WORLD.height, `${code} ${screen}: ${w.id} on the screen`);
-            }
-            if (screen === 'play') continue;
-            widgets.forEach((a, i) => widgets.slice(i + 1).forEach((b) => assert.ok(!overlap(a.rect, b.rect), `${code} ${screen}: ${a.id} and ${b.id} apart`)));
+        for (const width of [WORLD.width, MAX_WIDTH]) {
+            setLanguage(code);
+            const { app } = makeApp(allSlots());
+            app.resize(width);
+            const seen = visitAll(app);
+            assert.deepEqual(Object.keys(seen).sort(), Object.keys(SCREENS).sort(), 'every screen visited');
+            for (const [screen, widgets] of Object.entries(seen)) checkPlaced(`${code} ${width} ${screen}`, screen, widgets, width);
         }
     }
     setLanguage('en');
+});
+
+test('a long screen: the column keeps to the right, the turning buttons to the left, the panel to the valley\'s middle, and the valley widens', () => {
+    const { app } = makeApp(allSlots());
+    app.newGame('valley');
+    const byId = (id) => app.widgets().find((w) => w.id === id);
+    const pressTile = (x, y) => {
+        app.ui.selection = null;
+        app.press(app.iso.toScreen(x, y));
+        return app.ui.selection;
+    };
+    const { heart } = app.grid;
+    const narrow = { pause: byId('pause').rect, turn: byId('turnLeft').rect, picked: pressTile(heart.x + 1, heart.y) };
+    assert.ok(narrow.picked, 'something is picked on a 16:9 screen');
+    app.resize(MAX_WIDTH);
+    const spare = MAX_WIDTH - WORLD.width;
+    assert.equal(byId('pause').rect.x, narrow.pause.x + spare, 'the column moved to the right edge');
+    assert.ok(byId('pause').rect.x + byId('pause').rect.w <= MAX_WIDTH - (WORLD.width - SIDE.header.x - SIDE.header.w), 'with the same margin');
+    assert.deepEqual(byId('turnLeft').rect, narrow.turn, 'the turning buttons stay on the left');
+    assert.equal(app.map.w, 936 + spare, 'the valley takes the width added');
+    assert.equal(app.map.cx, 468 + spare / 2, 'its field in its middle');
+    pressWidget(app, byAction('openForge'));
+    const close = byId('close').rect;
+    assert.equal(close.x, PANEL.x + PANEL.w - 58 + spare / 2, 'the panel sits in the valley\'s middle');
+    app.back();
+    assert.deepEqual(pressTile(heart.x + 1, heart.y), narrow.picked, 'a press on the wider valley finds the same tile');
+});
+
+test('the menus keep to the middle of a long screen, the way back to the left, the language to the right', () => {
+    const { app } = makeApp(allSlots());
+    const narrow = app.widgets().find((w) => w.id === 'language').rect;
+    app.resize(MAX_WIDTH);
+    const spare = MAX_WIDTH - WORLD.width;
+    assert.equal(app.widgets().find((w) => w.id === 'language').rect.x, narrow.x + spare);
+    assert.equal(app.widgets().find((w) => w.id === 'play').rect.x, 76, 'the home\'s menu stays left');
+    app.openScreen('settings');
+    const back = app.widgets().find((w) => w.id === 'back');
+    assert.equal(back.rect.x, 32, 'the way back, top left');
+    const sound = app.widgets().find((w) => w.id === 'sound');
+    app.resize(WORLD.width);
+    assert.equal(sound.rect.x, app.widgets().find((w) => w.id === 'sound').rect.x + spare / 2, 'the settings in the middle');
+});
+
+test('a phone held upright: the game waits, presses do nothing, until it is turned', () => {
+    const { app } = makeApp(allSlots());
+    app.newGame('valley');
+    const time = app.state.tick;
+    app.resize(WORLD.width, true);
+    assert.ok(app.halted);
+    for (let i = 0; i < 30; i++) app.update(1 / 60);
+    assert.equal(app.state.tick, time, 'the world waited');
+    app.press(centre(app.widgets().find(byAction('openForge')).rect));
+    assert.equal(app.ui.panel, null, 'presses wait too');
+    app.resize(WORLD.width, false);
+    app.update(1 / 60);
+    assert.ok(app.state.tick > time, 'turned, it goes on');
+});
+
+test('the full screen: a switch in the settings, kept; greyed and saying why where the browser has none', () => {
+    const calls = [];
+    const slots = allSlots();
+    const parts = (can) => ({ effects: { add() {}, update() {} }, audio: { play() {}, setMuted() {} }, display: { canFullscreen: can, setFullscreen: (on) => calls.push(on) } });
+    const app = new App(parts(true), slots, { touch: true });
+    assert.equal(app.settings.fullscreen, true, 'on at first on a phone');
+    app.openScreen('settings');
+    pressWidget(app, (w) => w.id === 'fullscreen');
+    assert.deepEqual(calls, [false]);
+    assert.equal(slots.settingsSlot.value.fullscreen, false, 'kept');
+    assert.equal(new App(parts(true), slots).settings.fullscreen, false, 'after a reload too');
+    const none = new App(parts(false), allSlots());
+    none.openScreen('settings');
+    const toggle = none.widgets().find((w) => w.id === 'fullscreen');
+    assert.equal(toggle.enabled, false);
+    none.press(centre(toggle.rect));
+    assert.deepEqual(calls, [false], 'nothing asked of the browser');
+    assert.ok(none.ui.toasts.some((t) => t.text.length > 0), 'it says why');
 });
 
 test('the home: continue where the game was left, or a new one; Enter presses the main button', () => {

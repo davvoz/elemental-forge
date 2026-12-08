@@ -2,7 +2,6 @@ import { ENEMIES } from '../config/enemies.js';
 import { INK, PALETTE } from '../config/palette.js';
 import { gridFor } from '../sim/grid.js';
 import { claims, inTerritory, siteKind } from '../sim/world.js';
-import { MAP } from '../app/layout.js';
 import { inked, makeCanvas } from './ink.js';
 import { drawMaterial } from './MaterialArt.js';
 import { drawEnemy, drawExtractor, drawOutpost, drawTower } from './SpriteArt.js';
@@ -23,7 +22,8 @@ export class WorldView {
     draw(ctx, app, effects, font, time) {
         const { state, iso } = app;
         const grid = gridFor(state.mapId);
-        ctx.drawImage(this.#groundFor(state, iso, grid, app.ui.angle), MAP.x, MAP.y);
+        const { map } = app;
+        ctx.drawImage(this.#groundFor(state, iso, grid, app.ui.angle, map), map.x, map.y);
         this.#drawMarks(ctx, app);
         this.#drawSprites(ctx, app, grid, time);
         this.#drawBeams(ctx, app);
@@ -31,13 +31,14 @@ export class WorldView {
         effects.draw(ctx, iso, font);
     }
 
-    #groundFor(state, iso, grid, angle) {
-        const key = `${angle}|${JSON.stringify(claims(state))}`;
+    /** The ground's picture, as big as the valley (wider on a long screen). */
+    #groundFor(state, iso, grid, angle, map) {
+        const key = `${angle}|${map.w}x${map.h}|${JSON.stringify(claims(state))}`;
         if (this.#ground && key === this.#groundKey) return this.#ground;
         this.#groundKey = key;
-        this.#ground ??= makeCanvas(MAP.w, MAP.h);
+        if (this.#ground?.width !== map.w || this.#ground?.height !== map.h) this.#ground = makeCanvas(map.w, map.h);
         const g = this.#ground.getContext('2d');
-        g.clearRect(0, 0, MAP.w, MAP.h);
+        g.clearRect(0, 0, map.w, map.h);
         drawGround(g, iso, grid, (x, y) => inTerritory(state, x, y));
         return this.#ground;
     }

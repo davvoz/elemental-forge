@@ -12,13 +12,28 @@ import { drawPanel, wrapLines } from '../ui.js';
  * @typedef {import('../../app/layout.js').Rect} Rect
  */
 
-/** The sky, top to bottom. */
+/**
+ * Paints the whole canvas, past the world's edges (the bars beside it, a
+ * notch), whatever the drawing's offset. `paint` is made for the canvas'
+ * own pixels: a colour, or `(ctx, width, height) => gradient`.
+ */
+export function fillScreen(ctx, paint) {
+    const { width, height } = ctx.canvas;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = typeof paint === 'function' ? paint(ctx, width, height) : paint;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+}
+
+/** The sky, top to bottom, over the whole screen. */
 export function drawSky(ctx) {
-    const sky = ctx.createLinearGradient(0, 0, 0, WORLD.height);
-    sky.addColorStop(0, PALETTE.skyTop);
-    sky.addColorStop(1, PALETTE.skyBottom);
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+    fillScreen(ctx, (c, width, height) => {
+        const sky = c.createLinearGradient(0, 0, 0, height);
+        sky.addColorStop(0, PALETTE.skyTop);
+        sky.addColorStop(1, PALETTE.skyBottom);
+        return sky;
+    });
 }
 
 /**
@@ -32,13 +47,11 @@ export function drawBackdrop(ctx, scene, app, time, { shift = 172, scale = 1, ve
     ctx.save();
     ctx.translate(MAP.cx + shift + Math.sin(time * 0.13) * 10, MAP.cy + Math.sin(time * 0.09) * 6);
     ctx.scale(scale, scale);
-    ctx.translate(-MAP.cx, -MAP.cy);
+    // the land stands where the game puts it (the valley's middle, on a wide screen too)
+    ctx.translate(-app.map.cx, -app.map.cy);
     scene.world.draw(ctx, app, scene.effects, scene.fonts.body, time);
     ctx.restore();
-    if (veil > 0) {
-        ctx.fillStyle = `rgba(16, 12, 24, ${veil})`;
-        ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-    }
+    if (veil > 0) fillScreen(ctx, `rgba(16, 12, 24, ${veil})`);
 }
 
 /** A menu's heading across the top, and the line under it. */
@@ -49,8 +62,7 @@ export function drawTopTitle(ctx, fonts, title, sub = null) {
 
 /** The veil under a dialog: the screen beneath stays, darker. */
 export function drawScrim(ctx, alpha = 0.66) {
-    ctx.fillStyle = `rgba(10, 8, 18, ${alpha})`;
-    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+    fillScreen(ctx, `rgba(10, 8, 18, ${alpha})`);
 }
 
 /** A dialog: its box and its heading. @param {Rect} rect */

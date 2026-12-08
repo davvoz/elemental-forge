@@ -230,6 +230,9 @@ export const EN = {
         'reason.nothingToTakeDown': 'Nothing to take down.',
         'reason.gameOver': 'The game is over.',
         'reason.missing': 'Still needed: {cost}',
+        'reason.noFullscreen': 'This browser does not allow full screen.',
+        'rotate.title': 'Turn your phone',
+        'rotate.text': 'The game is played sideways.',
         'reason.allInSlots': '{name}: all you have is already in the slots.',
 
         // the forge
@@ -333,6 +336,8 @@ export const EN = {
         'settings.volumeSub': 'How loud the effects are.',
         'settings.language': 'Language',
         'settings.languageSub': 'Every word of the game.',
+        'settings.fullscreen': 'Full screen',
+        'settings.fullscreenSub': 'On a phone, at the first touch.',
         'settings.hints': 'Hints',
         'settings.hintsSub': 'The next step, for a new player.',
         'settings.progress': 'Progress',

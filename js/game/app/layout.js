@@ -3,12 +3,33 @@
  * 1280 x 720 world, landscape). Pure numbers: the renderer draws in these
  * rectangles and the app reads presses against the same ones.
  *
+ * A longer screen (a phone's) gets a wider world, up to MAX_WIDTH, never a
+ * taller one: the parts are laid out for 1280 and each keeps to its side of
+ * the wider world (ANCHOR), the valley taking the width in between.
+ *
  * @typedef {{x: number, y: number, w: number, h: number}} Rect
  */
 export const WORLD = Object.freeze({ width: 1280, height: 720 });
 
+/** The widest the world grows (a 2.44:1 screen); past it, bars at the sides. */
+export const MAX_WIDTH = 1760;
+
+/** Which side a part keeps to as the world widens: it moves by this share of the width added. */
+export const ANCHOR = Object.freeze({ left: 0, middle: 0.5, right: 1 });
+
+/** How far a part keeping to `anchor` moves in a world `width` wide. */
+export function pinned(width, anchor) {
+    return Math.max(0, width - WORLD.width) * anchor;
+}
+
 /** The valley: the field's middle sits at (cx, cy). */
 export const MAP = Object.freeze({ x: 0, y: 0, w: 936, h: 720, cx: 468, cy: 352 });
+
+/** The valley in a world `width` wide: as wide as the width added, its field still in its middle. @returns {typeof MAP} */
+export function mapArea(width) {
+    const spare = pinned(width, 1);
+    return { ...MAP, w: MAP.w + spare, cx: MAP.cx + spare / 2 };
+}
 
 /** The column on the right. */
 export const SIDE = Object.freeze({

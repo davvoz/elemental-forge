@@ -120,6 +120,7 @@ const ACTIONS = {
     sound: (app) => app.toggleSound(),
     volume: (app, { delta }) => app.changeVolume(delta),
     hints: (app) => app.toggleHints(),
+    fullscreen: (app) => app.toggleFullscreen(),
     language: (app, { code }) => app.switchLanguage(code),
     resetProgress: (app) => app.resetProgress(),
 };

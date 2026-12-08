@@ -1,16 +1,20 @@
-import { MAP } from '../../app/layout.js';
+import { ANCHOR, pinned } from '../../app/layout.js';
 import { drawHud } from '../Hud.js';
 import { drawOpenPanel } from '../Panels.js';
+import { shiftedBy } from '../ui.js';
 import { drawSky } from './menuKit.js';
 
-/** The game: the sky, the valley, a red edge when the Heart is hit, the column on the right, the open panel. */
+/**
+ * The game: the sky, the valley, a red edge when the Heart is hit, the
+ * column on the right, the open panel (in the valley's middle).
+ */
 
-function drawHeartFlash(ctx, flash) {
+function drawHeartFlash(ctx, map, flash) {
     if (flash <= 0) return;
     ctx.save();
     ctx.strokeStyle = `rgba(255, 70, 90, ${flash * 0.7})`;
     ctx.lineWidth = 24;
-    ctx.strokeRect(MAP.x, MAP.y, MAP.w, MAP.h);
+    ctx.strokeRect(map.x, map.y, map.w, map.h);
     ctx.restore();
 }
 
@@ -19,7 +23,7 @@ export const PLAY_VIEW = (ctx, scene, app, entry, time) => {
     const body = scene.fonts.body;
     drawSky(ctx);
     scene.world.draw(ctx, app, scene.effects, body, time);
-    drawHeartFlash(ctx, scene.effects.heartFlash);
+    drawHeartFlash(ctx, app.map, scene.effects.heartFlash);
     drawHud(ctx, body, app, time);
-    drawOpenPanel(ctx, body, app);
+    shiftedBy(ctx, pinned(app.width, ANCHOR.middle), () => drawOpenPanel(ctx, body, app));
 };

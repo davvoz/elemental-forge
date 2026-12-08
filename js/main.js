@@ -2,7 +2,7 @@ import { Synth } from './audio/Synth.js';
 import { GameLoop } from './core/GameLoop.js';
 import { SaveSlot } from './core/SaveSlot.js';
 import { App } from './game/app/App.js';
-import { WORLD } from './game/app/layout.js';
+import { MAX_WIDTH, WORLD } from './game/app/layout.js';
 import { SOUNDS } from './game/config/sounds.js';
 import { TICK_RATE } from './game/config/tuning.js';
 import { Effects } from './game/render/Effects.js';
@@ -10,6 +10,7 @@ import { Renderer } from './game/render/Renderer.js';
 import { pickLanguage } from './game/text/i18n.js';
 import { guardPage, Pointer } from './input/Pointer.js';
 import { Font, loadFace } from './render/Font.js';
+import { Fullscreen } from './render/Fullscreen.js';
 import { readSafeArea, Viewport } from './render/Viewport.js';
 
 /** Composition root: the only place that knows the concrete classes. */
@@ -43,7 +44,10 @@ async function main() {
         title: new Font({ stack: TITLE_STACK, outline: null, weight: 400, minSize: 9 }),
         body: new Font({ stack: BODY_STACK, outline: null, weight: 800, minSize: 8 }),
     };
-    const viewport = new Viewport(WORLD);
+    const viewport = new Viewport(WORLD, { maxWidth: MAX_WIDTH });
+    const touch = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
+    const fullscreen = new Fullscreen(document);
+    const display = { canFullscreen: fullscreen.supported, setFullscreen: (on) => fullscreen.set(on) };
     const effects = new Effects();
     const pointer = new Pointer(canvas);
     const audio = createAudio(pointer);
@@ -54,11 +58,19 @@ async function main() {
     };
     const query = new URLSearchParams(location.search);
     // ?allworlds: every world open, to try them without winning the one before
-    const app = new App({ effects, audio }, slots, { language: pickLanguage(navigator.languages ?? [navigator.language]), openAll: query.has('allworlds') });
+    const app = new App({ effects, audio, display }, slots, {
+        language: pickLanguage(navigator.languages ?? [navigator.language]), openAll: query.has('allworlds'), touch,
+    });
+    // a phone goes (back) to the full screen at a touch lifted: browsers allow it only then
+    document.addEventListener('pointerup', (event) => {
+        if (touch && event.pointerType !== 'mouse' && app.settings.fullscreen) fullscreen.enter();
+    }, { capture: true });
     const renderer = new Renderer(canvas, viewport, fonts, effects);
 
     const fit = () => {
-        viewport.fit(canvas.clientWidth, canvas.clientHeight, globalThis.devicePixelRatio, readSafeArea(document));
+        const [width, height] = [canvas.clientWidth, canvas.clientHeight];
+        viewport.fit(width, height, globalThis.devicePixelRatio, readSafeArea(document));
+        app.resize(viewport.world.width, touch && height > width);
         renderer.resize();
     };
     new ResizeObserver(fit).observe(canvas);

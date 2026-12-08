@@ -7,7 +7,7 @@ import { step } from '../sim/simulation.js';
 import { gridFor } from '../sim/grid.js';
 import { buildingAt, createWorld } from '../sim/world.js';
 import { perform } from './actions.js';
-import { MAP, inside } from './layout.js';
+import { WORLD, inside, mapArea } from './layout.js';
 import { cueFor, messagesFor } from './messages.js';
 import { close, open, restart, root, settle, top } from './nav.js';
 import { SCREENS } from './screens/index.js';
@@ -22,9 +22,11 @@ import { DEFAULT_LANGUAGE, nextLanguage, setLanguage, t, worldName } from '../te
  * and the sound, and keeps the game saved.
  *
  * Its parts come from js/main.js: `effects` (what to draw for the events),
- * `audio` (`play(name)`), the saved slots (the game, the settings, and the
- * progress kept across worlds), and the language to start in when the
- * settings name none (the browser's).
+ * `audio` (`play(name)`), `display` (the full screen, where there is one),
+ * the saved slots (the game, the settings, and the progress kept across
+ * worlds), and the language to start in when the settings name none (the
+ * browser's). main.js also says how wide the world is on this screen
+ * (`resize`) and whether a phone is held upright.
  */
 const TOAST_LIFE = 5;
 const MAX_TOASTS = 4;
@@ -39,6 +41,9 @@ const VOLUME_STEPS = 10;
 /** How fast the view turns: a quarter in this many seconds. */
 const TURN_TIME = 0.3;
 
+/** No full screen to go to (the tests, a browser without one). */
+const NO_DISPLAY = Object.freeze({ canFullscreen: false, setFullscreen() {} });
+
 /** A slot that keeps its value only while the app runs (when none is given). */
 function memorySlot() {
     let value = null;
@@ -51,8 +56,13 @@ export class App {
     ui = createUi();
     iso = new Iso();
     time = 0;
+    /** How wide the world is on this screen (layout.js: 1280 up to MAX_WIDTH). */
+    width = WORLD.width;
+    /** A phone held upright: the game waits until it is turned. */
+    portrait = false;
     #effects;
     #audio;
+    #display;
     #gameSlot;
     #settingsSlot;
     #progressSlot;
@@ -60,21 +70,23 @@ export class App {
     #cuesThisTick = 0;
 
     /**
-     * @param {{effects: {add: Function, update: Function}, audio: {play: Function, setMuted: Function, setVolume?: Function}}} parts
+     * @param {{effects: {add: Function, update: Function}, audio: {play: Function, setMuted: Function, setVolume?: Function}, display?: Display}} parts
      * @param {{gameSlot: Slot, settingsSlot: Slot, progressSlot?: Slot}} slots
-     * @param {{language?: string, openAll?: boolean}} [options] `openAll`: every world playable, to try them (nothing is saved as won)
+     * @param {{language?: string, openAll?: boolean, touch?: boolean}} [options] `openAll`: every world playable, to try them (nothing is saved as won); `touch`: a phone or a tablet (full screen at first)
      * @typedef {{load: Function, save: Function}} Slot
+     * @typedef {{canFullscreen: boolean, setFullscreen: (on: boolean) => void}} Display
      */
-    constructor({ effects, audio }, { gameSlot, settingsSlot, progressSlot = memorySlot() }, { language = DEFAULT_LANGUAGE, openAll = false } = {}) {
+    constructor({ effects, audio, display = NO_DISPLAY }, { gameSlot, settingsSlot, progressSlot = memorySlot() }, { language = DEFAULT_LANGUAGE, openAll = false, touch = false } = {}) {
         this.openAll = openAll;
         this.#effects = effects;
         this.#audio = audio;
+        this.#display = display;
         this.#gameSlot = gameSlot;
         this.#settingsSlot = settingsSlot;
         this.#progressSlot = progressSlot;
         /** @type {import('../sim/progress.js').Progress} */
         this.progress = progressFromSave(progressSlot.load());
-        this.settings = { sound: true, volume: 0.8, hints: true, language, ...(settingsSlot.load() ?? {}) };
+        this.settings = { sound: true, volume: 0.8, hints: true, fullscreen: touch, language, ...(settingsSlot.load() ?? {}) };
         this.settings.language = setLanguage(this.settings.language);
         this.#audio.setMuted(!this.settings.sound);
         this.#audio.setVolume?.(this.settings.volume);
@@ -92,6 +104,26 @@ export class App {
         return gridFor(this.state.mapId);
     }
 
+    /** The valley on this screen (wider on a long one). */
+    get map() {
+        return mapArea(this.width);
+    }
+
+    /** Can this screen go full screen (a phone's browser, most computers'; not an iPhone's)? */
+    get canFullscreen() {
+        return this.#display.canFullscreen;
+    }
+
+    /**
+     * The screen changed: the world's width (from the screen's shape), and
+     * whether a phone is held upright.
+     */
+    resize(width, portrait = false) {
+        this.width = width;
+        this.portrait = portrait;
+        this.#placeView();
+    }
+
     /** The screen in front (app/screens/): the home, the game, the pause... */
     get screen() {
         return top(this.ui.nav).id;
@@ -99,7 +131,7 @@ export class App {
 
     /** Is the world stopped? Anything over the game, or paused: paused, the player still forges and builds. */
     get halted() {
-        return this.screen !== 'play' || this.ui.paused;
+        return this.screen !== 'play' || this.ui.paused || this.portrait;
     }
 
     widgets() {
@@ -245,6 +277,13 @@ export class App {
         this.#settingsSlot.save(this.settings);
     }
 
+    /** The full screen, on or off now; on, a touch goes back to it whenever it is left. */
+    toggleFullscreen() {
+        this.settings.fullscreen = !this.settings.fullscreen;
+        this.#display.setFullscreen(this.settings.fullscreen);
+        this.#settingsSlot.save(this.settings);
+    }
+
     /** Everything found and won, and the game left off, gone: a fresh start at the home. */
     resetProgress() {
         this.progress = createProgress();
@@ -279,6 +318,7 @@ export class App {
 
     /** @param {{x: number, y: number}} point world units */
     press(point) {
+        if (this.portrait) return;
         const widget = this.widgetAt(point);
         if (widget) {
             if (widget.enabled !== false) perform(this, widget.action);
@@ -288,7 +328,7 @@ export class App {
             }
             return;
         }
-        if (this.screen !== 'play' || !inside(MAP, point)) return;
+        if (this.screen !== 'play' || !inside(this.map, point)) return;
         if (this.ui.panel) {
             this.ui.panel = null;
             return;
@@ -303,7 +343,7 @@ export class App {
             return;
         }
         this.ui.hoverWidget = this.widgetAt(point)?.id ?? null;
-        const tile = this.screen === 'play' && inside(MAP, point) && !this.ui.panel ? this.iso.toTile(point.x, point.y) : null;
+        const tile = this.screen === 'play' && inside(this.map, point) && !this.ui.panel ? this.iso.toTile(point.x, point.y) : null;
         this.ui.hoverTile = tile && this.#onMap(tile) ? tile : null;
     }
 
@@ -344,7 +384,8 @@ export class App {
     }
 
     #placeView() {
-        this.iso.place({ cx: MAP.cx, cy: MAP.cy, width: this.grid.width, height: this.grid.height, angle: this.ui.angle });
+        const { cx, cy } = this.map;
+        this.iso.place({ cx, cy, width: this.grid.width, height: this.grid.height, angle: this.ui.angle });
     }
 
     #onMap(tile) {

@@ -1,3 +1,4 @@
+import { pinned } from '../../app/layout.js';
 import { HOME } from '../../app/menuLayout.js';
 import { WORLDS } from '../../config/worlds.js';
 import { BASE_MATERIALS } from '../../config/materials.js';
@@ -12,13 +13,18 @@ import { drawBackdrop, drawStatTiles } from './menuKit.js';
 /**
  * The home: the land on the right, drifting; on the left, darker, the
  * game's name over a row of the raw materials, what it is about, the menu
- * (widgets), and what has been won and found so far.
+ * (widgets), and what has been won and found so far. On a wide screen the
+ * words keep to the left and the land moves into the width added.
  */
+
+/** The land's middle, right of the menu: how far it moves into a wider screen, as a share of the width added. */
+const LAND_SHIFT = 330;
+const LAND_SPREAD = 0.7;
 
 const RAW = baseMaterials().filter((m) => BASE_MATERIALS.find((b) => b.id === m.id)?.node);
 
 /** The left side darkens, so the words read over the land. */
-function drawShade(ctx) {
+function drawShade(ctx, width) {
     const shade = ctx.createLinearGradient(0, 0, 820, 0);
     shade.addColorStop(0, 'rgba(16, 12, 24, 0.92)');
     shade.addColorStop(0.5, 'rgba(16, 12, 24, 0.6)');
@@ -29,7 +35,7 @@ function drawShade(ctx) {
     floor.addColorStop(0, 'rgba(16, 12, 24, 0)');
     floor.addColorStop(1, 'rgba(16, 12, 24, 0.55)');
     ctx.fillStyle = floor;
-    ctx.fillRect(0, 560, 1280, 160);
+    ctx.fillRect(0, 560, width, 160);
 }
 
 /** Words with a dark shadow under them and a fine ink edge. */
@@ -61,8 +67,8 @@ function drawProgress(ctx, fonts, app) {
 
 /** @type {import('./index.js').View} */
 export const HOME_VIEW = (ctx, scene, app, entry, time) => {
-    drawBackdrop(ctx, scene, app, time, { shift: 330, scale: 0.94, veil: 0.12 });
-    drawShade(ctx);
+    drawBackdrop(ctx, scene, app, time, { shift: LAND_SHIFT + pinned(app.width, LAND_SPREAD), scale: 0.94, veil: 0.12 });
+    drawShade(ctx, app.width);
     drawLogo(ctx, scene.fonts);
     drawProgress(ctx, scene.fonts, app);
 };

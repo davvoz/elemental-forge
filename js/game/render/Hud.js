@@ -2,17 +2,18 @@ import { GLASS, PALETTE, TEXT } from '../config/palette.js';
 import { describe } from '../app/describe.js';
 import { hintFor } from '../app/hints.js';
 import { finalWave, holdingWaves } from '../sim/waves.js';
-import { MAP, NOTICE, NOTICE_CLOSE_ALL, PAUSE_BAR, SIDE, TURN_RIGHT } from '../app/layout.js';
+import { ANCHOR, NOTICE, NOTICE_CLOSE_ALL, PAUSE_BAR, SIDE, TURN_RIGHT, pinned } from '../app/layout.js';
 import { drawEnemyIcon } from './SpriteArt.js';
 import { drawMaterial } from './MaterialArt.js';
 import { drawTower } from './SpriteArt.js';
-import { drawBar, drawChips, drawHeartIcon, drawPanel, drawPropertyBars, wrapLines } from './ui.js';
+import { drawBar, drawChips, drawHeartIcon, drawPanel, drawPropertyBars, shiftedBy, wrapLines } from './ui.js';
 import { t } from '../text/i18n.js';
 
 /**
  * The column on the right (the Heart and the waves, the stores, what is
  * selected), the messages over the valley, the hint and the pause's strip
- * under it.
+ * under it. On a wide screen the column keeps to the right, the messages and
+ * the strip to the valley's middle, and the hint stretches along the valley.
  */
 
 const clock = (seconds) => {
@@ -152,11 +153,11 @@ export function drawNotice(ctx, font, widget, hover) {
 
 /**
  * The answers to a press, fading: in the game over the open panel, or under
- * the waiting message; on a menu at the top of the screen, about `centre`.
+ * the waiting message, in the valley's middle; on a menu at the top, in the
+ * screen's middle.
  */
-export function drawToasts(ctx, font, app, centre = null) {
-    const inGame = centre === null;
-    const cx = inGame ? MAP.w / 2 : centre;
+export function drawToasts(ctx, font, app, inGame) {
+    const cx = inGame ? app.map.w / 2 : app.width / 2;
     let y = inGame && app.ui.notices.length > 0 && !app.ui.panel ? NOTICE.y + NOTICE.h + 8 : 14;
     for (const toast of app.ui.toasts) {
         const alpha = Math.min(1, (5 - toast.age) * 2, toast.age * 6);
@@ -174,14 +175,15 @@ export function drawToasts(ctx, font, app, centre = null) {
 
 /** The strip a hint has under the valley: right of the turning arrows. */
 const HINT_LEFT = TURN_RIGHT.x + TURN_RIGHT.w + 10;
-const HINT_RIGHT = MAP.w - 14;
 
 function drawHint(ctx, font, app) {
     const hint = hintFor(app.state, app.ui);
     if (!hint || app.settings.hints === false) return;
-    const w = Math.min(font.measure(ctx, hint, 14) + 36, HINT_RIGHT - HINT_LEFT);
-    const cx = (HINT_LEFT + HINT_RIGHT) / 2;
-    const y = MAP.h - 46;
+    const { map } = app;
+    const right = map.w - 14;
+    const w = Math.min(font.measure(ctx, hint, 14) + 36, right - HINT_LEFT);
+    const cx = (HINT_LEFT + right) / 2;
+    const y = map.h - 46;
     drawPanel(ctx, { x: cx - w / 2, y, w, h: 32 }, { fill: PALETTE.gold, radius: 14 });
     font.draw(ctx, hint, cx, y + 9, { size: 14, color: PALETTE.ink, align: 'center', outline: null, maxWidth: w - 24 });
 }
@@ -196,9 +198,11 @@ function drawPauseBar(ctx, font, app) {
 }
 
 export function drawHud(ctx, font, app, time) {
-    drawHeader(ctx, font, app);
-    drawStores(ctx, font, app);
-    drawInfo(ctx, font, app, time);
+    shiftedBy(ctx, pinned(app.width, ANCHOR.right), () => {
+        drawHeader(ctx, font, app);
+        drawStores(ctx, font, app);
+        drawInfo(ctx, font, app, time);
+    });
     drawHint(ctx, font, app);
-    drawPauseBar(ctx, font, app);
+    shiftedBy(ctx, pinned(app.width, ANCHOR.middle), () => drawPauseBar(ctx, font, app));
 }

@@ -10,7 +10,7 @@ import { drawGround, drawGroundCircle, drawHeart, drawNode, drawPortal, drawTile
 
 /**
  * The valley on screen: the ground (a picture made again only when the
- * held land changes), then everything standing on it from the far end to
+ * held land or the view's turn changes), then everything standing on it from the far end to
  * the near, then what flies, the beams and the effects.
  */
 const ENEMY_SCALE = 40;
@@ -23,7 +23,7 @@ export class WorldView {
     draw(ctx, app, effects, font, time) {
         const { state, iso } = app;
         const grid = gridFor(state.mapId);
-        ctx.drawImage(this.#groundFor(state, iso, grid), MAP.x, MAP.y);
+        ctx.drawImage(this.#groundFor(state, iso, grid, app.ui.angle), MAP.x, MAP.y);
         this.#drawMarks(ctx, app);
         this.#drawSprites(ctx, app, grid, time);
         this.#drawBeams(ctx, app);
@@ -31,8 +31,8 @@ export class WorldView {
         effects.draw(ctx, iso, font);
     }
 
-    #groundFor(state, iso, grid) {
-        const key = JSON.stringify(claims(state));
+    #groundFor(state, iso, grid, angle) {
+        const key = `${angle}|${JSON.stringify(claims(state))}`;
         if (this.#ground && key === this.#groundKey) return this.#ground;
         this.#groundKey = key;
         this.#ground ??= makeCanvas(MAP.w, MAP.h);

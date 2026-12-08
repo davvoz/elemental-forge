@@ -30,6 +30,7 @@ one canvas, with all the art drawn in code. The layout is landscape,
 
 Controls: tap or click everything. Keys: **F** forge, **C** codex,
 **S** speed (1x/2x), **N** call the next wave early (earns Essence for the time saved),
+**Q**/**E** turn the valley (or the round arrows in its corner),
 **Space** pause, **Esc** back (with nothing open: the menu).
 
 The pause stops the world, not the player: enemies, waves and extractors

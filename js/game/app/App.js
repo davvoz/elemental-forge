@@ -28,6 +28,9 @@ const MAX_NOTICES = 12;
 const SAVE_EVERY = 10;
 const PICK_RADIUS = 22;
 const MAX_CUES_A_TICK = 3;
+const QUARTER = Math.PI / 2;
+/** How fast the view turns: a quarter in this many seconds. */
+const TURN_TIME = 0.3;
 
 export class App {
     /** @type {import('../sim/world.js').State} */
@@ -58,7 +61,9 @@ export class App {
         const saved = fromSave(gameSlot.load());
         this.hasSave = Boolean(saved && !saved.outcome);
         this.state = this.hasSave ? saved : createWorld({ seed: Date.now() >>> 0 });
-        this.iso.place({ cx: MAP.cx, cy: MAP.cy, width: this.grid.width, height: this.grid.height });
+        this.ui.turn = this.settings.turn ?? 0;
+        this.ui.angle = this.ui.turn * QUARTER;
+        this.#placeView();
     }
 
     get grid() {
@@ -86,6 +91,7 @@ export class App {
         for (const toast of this.ui.toasts) toast.age += dt;
         this.ui.toasts = this.ui.toasts.filter((t) => t.age < TOAST_LIFE);
         this.#effects.update(dt);
+        this.#easeTurn(dt);
         if (this.halted) return;
         for (let i = 0; i < this.ui.speed; i++) this.take(step(this.state));
         this.#dropStaleSelection();
@@ -140,7 +146,8 @@ export class App {
 
     newGame() {
         this.state = createWorld({ seed: (Date.now() ^ (this.time * 1000)) >>> 0 });
-        this.ui = { ...createUi(), screen: 'play', speed: this.ui.speed };
+        const { speed, turn, angle } = this.ui;
+        this.ui = { ...createUi(), screen: 'play', speed, turn, angle };
         this.hasSave = true;
         this.save();
         this.say(t('msg.start'), '#ffcf3f');
@@ -153,6 +160,13 @@ export class App {
     toggleSound() {
         this.settings.sound = !this.settings.sound;
         this.#audio.setMuted(!this.settings.sound);
+        this.#settingsSlot.save(this.settings);
+    }
+
+    /** Turns the valley a quarter (1 clockwise, -1 the other way); the view is kept with the settings. */
+    turnView(delta) {
+        this.ui.turn += delta;
+        this.settings.turn = ((this.ui.turn % 4) + 4) % 4;
         this.#settingsSlot.save(this.settings);
     }
 
@@ -217,8 +231,24 @@ export class App {
             KeyC: () => perform(this, { type: 'openCodex' }),
             KeyS: () => perform(this, { type: 'speed' }),
             KeyN: () => perform(this, { type: 'callWave' }),
+            KeyQ: () => perform(this, { type: 'turn', delta: -1 }),
+            KeyE: () => perform(this, { type: 'turn', delta: 1 }),
         };
         keys[code]?.();
+    }
+
+    /** The view moves towards the turn asked for, at a steady pace; paused or not, as it is only the view. */
+    #easeTurn(dt) {
+        const target = this.ui.turn * QUARTER;
+        const gap = target - this.ui.angle;
+        if (gap === 0) return;
+        const step = (QUARTER / TURN_TIME) * dt;
+        this.ui.angle = Math.abs(gap) <= step ? target : this.ui.angle + Math.sign(gap) * step;
+        this.#placeView();
+    }
+
+    #placeView() {
+        this.iso.place({ cx: MAP.cx, cy: MAP.cy, width: this.grid.width, height: this.grid.height, angle: this.ui.angle });
     }
 
     #onMap(tile) {

@@ -124,7 +124,7 @@ export const IT = {
         'help.look': 'Tocca qualunque cosa nella valle per sapere cos\'è.',
         'help.forge': 'Mescola i materiali alla Forgia: ogni proprietà che hanno può reagire con le altre.',
         'help.towers': 'Costruisci torri con tre materiali qualsiasi: struttura, meccanismo, nucleo.',
-        'help.keys': 'Tasti: F forgia, C codex, S velocità, N ondata, Spazio pausa, Esc menu.',
+        'help.keys': 'Tasti: F forgia, C codex, S velocità, N ondata, Q/E ruota la valle, Spazio pausa, Esc menu.',
 
         'info.mechanism': 'Meccanismo: {name}',
         'info.core': 'Nucleo: {kinds}',

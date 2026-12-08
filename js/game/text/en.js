@@ -131,7 +131,7 @@ export const EN = {
         'help.look': 'Tap anything in the valley to see what it is.',
         'help.forge': 'Mix materials at the Forge: every property they carry can react with the others.',
         'help.towers': 'Build towers from any three: structure, mechanism, core.',
-        'help.keys': 'Keys: F forge, C codex, S speed, N next wave, Space pause, Esc menu.',
+        'help.keys': 'Keys: F forge, C codex, S speed, N next wave, Q/E turn the valley, Space pause, Esc menu.',
 
         // what the selected thing is
         'info.mechanism': 'Mechanism: {name}',

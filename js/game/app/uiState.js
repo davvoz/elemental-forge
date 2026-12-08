@@ -17,6 +17,8 @@
  * @property {number} storePage
  * @property {number} speed 1 or 2
  * @property {boolean} paused the world waits; the player can still forge and build
+ * @property {number} turn the valley's quarter turns the view is heading for (any whole number: the way it went is kept)
+ * @property {number} angle how far the view is turned now (radians), easing towards `turn`
  * @property {{text: string, colour: string, count: number}[]} notices what happened, oldest first, until the player closes them
  * @property {{text: string, colour: string, age: number}[]} toasts the answers to a press (why not), gone in a few seconds
  * @property {{x: number, y: number}|null} hoverTile
@@ -38,6 +40,8 @@ export function createUi() {
         storePage: 0,
         speed: 1,
         paused: false,
+        turn: 0,
+        angle: 0,
         notices: [],
         toasts: [],
         hoverTile: null,

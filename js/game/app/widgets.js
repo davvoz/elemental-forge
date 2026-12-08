@@ -4,7 +4,7 @@ import { costOf } from '../sim/stock.js';
 import { materialName, t } from '../text/i18n.js';
 import { describe, shortfallText } from './describe.js';
 import {
-    CARD, NOTICE, NOTICE_CLOSE_ALL, PANEL, PAUSE_BAR, SIDE, STORE_PAGE, TOWER_SLOT_Y, bottomButtons, slotRects, storeCell,
+    CARD, NOTICE, NOTICE_CLOSE_ALL, PANEL, PAUSE_BAR, SIDE, STORE_PAGE, TOWER_SLOT_Y, TURN_LEFT, TURN_RIGHT, bottomButtons, slotRects, storeCell,
 } from './layout.js';
 import { inSlots, placeInForge, placeInTower, storeOrder } from './uiState.js';
 
@@ -174,9 +174,9 @@ function overlayWidgets(app) {
     return null;
 }
 
-/** Over the valley: the oldest message waiting to be closed (a press anywhere on it closes it), and the pause's strip. */
+/** Over the valley: the buttons that turn it, the oldest message waiting to be closed (a press anywhere on it closes it), and the pause's strip. */
 function valleyWidgets(app) {
-    const list = [];
+    const list = [icon('turnLeft', TURN_LEFT, 'turnLeft', { type: 'turn', delta: -1 }), icon('turnRight', TURN_RIGHT, 'turnRight', { type: 'turn', delta: 1 })];
     const [first] = app.ui.notices;
     if (first) list.push({ id: 'notice', kind: 'notice', rect: NOTICE, notice: first, action: { type: 'closeNotice' } });
     if (app.ui.notices.length > 1) {

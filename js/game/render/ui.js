@@ -52,7 +52,24 @@ export function drawButton(ctx, font, rect, { label, style = 'secondary', enable
     ctx.restore();
 }
 
-/** A small round-ish icon button (pause, play, close, arrows). */
+/** A round arrow about (0, 0), turning clockwise; mirrored for the other way. */
+function turnArrow(ctx, s) {
+    const end = Math.PI * 0.35;
+    ctx.arc(0, 0, s, -Math.PI * 0.95, end);
+    ctx.stroke();
+    const tip = { x: Math.cos(end) * s, y: Math.sin(end) * s };
+    const along = { x: -Math.sin(end), y: Math.cos(end) };
+    const out = { x: Math.cos(end), y: Math.sin(end) };
+    const k = s * 0.6;
+    ctx.beginPath();
+    ctx.moveTo(tip.x + along.x * k * 0.6, tip.y + along.y * k * 0.6);
+    ctx.lineTo(tip.x - along.x * k * 0.5 + out.x * k, tip.y - along.y * k * 0.5 + out.y * k);
+    ctx.lineTo(tip.x - along.x * k * 0.5 - out.x * k, tip.y - along.y * k * 0.5 - out.y * k);
+    ctx.closePath();
+    ctx.fill();
+}
+
+/** A small round-ish icon button (pause, play, close, arrows, turns). */
 export function drawIconButton(ctx, rect, name, { enabled = true, hover = false } = {}) {
     const colours = enabled ? BUTTON_COLOURS.secondary : BUTTON_COLOURS.disabled;
     const y = rect.y - (hover && enabled ? 1 : 0);
@@ -77,6 +94,11 @@ export function drawIconButton(ctx, rect, name, { enabled = true, hover = false 
         ctx.lineTo(cx - s * 0.7, cy + s);
         ctx.closePath();
         ctx.fill();
+    } else if (name === 'turnLeft' || name === 'turnRight') {
+        ctx.translate(cx, cy);
+        ctx.scale(name === 'turnLeft' ? -1 : 1, 1);
+        ctx.lineWidth = 3.5;
+        turnArrow(ctx, s * 1.1);
     } else if (name === 'close') {
         ctx.moveTo(cx - s, cy - s);
         ctx.lineTo(cx + s, cy + s);

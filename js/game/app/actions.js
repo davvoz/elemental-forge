@@ -92,6 +92,7 @@ const ACTIONS = {
     },
     callWave: (app) => command(app, (events) => callWave(app.state, events)),
     speed: (app) => { app.ui.speed = app.ui.speed === 1 ? 2 : 1; },
+    turn: (app, { delta }) => app.turnView(delta),
     pause: (app) => { app.ui.paused = !app.ui.paused; },
     resume: (app) => {
         app.ui.paused = false;

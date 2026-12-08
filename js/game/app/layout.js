@@ -27,6 +27,10 @@ export const NOTICE = Object.freeze({ x: 108, y: 10, w: 720, h: 84 });
 /** Its 'close all' button, when more are waiting. */
 export const NOTICE_CLOSE_ALL = Object.freeze({ x: NOTICE.x + NOTICE.w - 214, y: NOTICE.y + 21, w: 150, h: 42 });
 
+/** The buttons that turn the valley, in its bottom left corner. */
+export const TURN_LEFT = Object.freeze({ x: 14, y: 662, w: 46, h: 46 });
+export const TURN_RIGHT = Object.freeze({ x: 66, y: 662, w: 46, h: 46 });
+
 /** The strip at the bottom of the valley while the game is paused. */
 export const PAUSE_BAR = Object.freeze({ x: 148, y: 650, w: 640, h: 60 });
 

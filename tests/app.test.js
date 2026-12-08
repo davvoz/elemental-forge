@@ -309,3 +309,28 @@ test('what goes in a slot comes off the stores shown; with none left a material 
     pressWidget(app, byAction('material', { id: 'wood', into: 'forge' }));
     assert.equal(cell('wood').count, wood - 2);
 });
+
+test('the valley turns a quarter at a time, eases there, still picks the right tile, and stays turned', () => {
+    const { app, slots } = makeApp();
+    app.newGame();
+    const site = firstSite(app);
+    const before = app.iso.toScreen(site.x, site.y);
+    pressWidget(app, byAction('turn', { delta: 1 }));
+    assert.equal(app.ui.turn, 1);
+    app.update(1 / 60);
+    assert.ok(app.ui.angle > 0 && app.ui.angle < Math.PI / 2, 'on its way');
+    for (let i = 0; i < 60; i++) app.update(1 / 60);
+    assert.equal(app.ui.angle, Math.PI / 2);
+    const after = app.iso.toScreen(site.x, site.y);
+    assert.notDeepEqual(after, before);
+    app.press(after);
+    assert.deepEqual(app.ui.selection, { kind: 'tile', x: site.x, y: site.y });
+    app.key('KeyQ');
+    app.key('KeyQ');
+    assert.equal(app.ui.turn, -1);
+    assert.equal(slots.settingsSlot.value.turn, 3);
+    const { app: again } = makeApp(slots);
+    assert.equal(again.ui.angle, (3 * Math.PI) / 2, 'the view is kept');
+    again.newGame();
+    assert.equal(again.ui.turn, 3, 'a new game keeps the view');
+});

@@ -88,7 +88,14 @@ test('building a tower: tap a free tile, open the tower panel, pick three, build
     assert.deepEqual(app.ui.selection, { kind: 'tile', x: site.x, y: site.y });
     pressWidget(app, byAction('openTower'));
     assert.equal(app.ui.panel, 'tower');
-    for (const id of ['stone', 'wood', 'fire']) pressWidget(app, byAction('material', { id, into: 'tower' }));
+    pressWidget(app, byAction('material', { id: 'stone', into: 'tower' }));
+    pressWidget(app, byAction('material', { id: 'wood', into: 'tower' }));
+    assert.deepEqual(app.ui.towerSlots, ['wood', null, null], 'the chosen slot stays chosen');
+    assert.equal(app.ui.activeSlot, 0);
+    ['stone', 'wood', 'fire'].forEach((id, index) => {
+        pressWidget(app, byAction('towerSlot', { index }));
+        pressWidget(app, byAction('material', { id, into: 'tower' }));
+    });
     assert.deepEqual(app.ui.towerSlots, ['stone', 'wood', 'fire']);
     pressWidget(app, byAction('buildTower'));
     assert.equal(app.ui.panel, null);
@@ -154,7 +161,7 @@ test('paused, the world waits but the player still forges and builds', () => {
     app.press(app.iso.toScreen(site.x, site.y));
     assert.deepEqual(app.ui.selection, { kind: 'tile', x: site.x, y: site.y }, 'the valley answers presses');
     pressWidget(app, byAction('openTower'));
-    for (const id of ['stone', 'wood', 'fire']) pressWidget(app, byAction('material', { id, into: 'tower' }));
+    app.ui.towerSlots = ['stone', 'wood', 'fire'];
     pressWidget(app, byAction('buildTower'));
     assert.equal(app.state.buildings.filter((b) => b.kind === 'tower').length, 1);
     assert.ok(app.ui.paused, 'still paused');

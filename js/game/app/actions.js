@@ -16,11 +16,9 @@ function putInForge(app, id) {
     slots[free >= 0 ? free : count - 1] = id;
 }
 
+/** Into the chosen slot, which stays chosen: trying one material after another there takes one tap each. */
 function putInTower(app, id) {
-    const slots = app.ui.towerSlots;
-    slots[app.ui.activeSlot] = id;
-    const next = slots.indexOf(null);
-    app.ui.activeSlot = next >= 0 ? next : app.ui.activeSlot;
+    app.ui.towerSlots[app.ui.activeSlot] = id;
 }
 
 function pickMaterial(app, { id, into }) {

@@ -95,23 +95,33 @@ const ACTIONS = {
     speed: (app) => { app.ui.speed = app.ui.speed === 1 ? 2 : 1; },
     turn: (app, { delta }) => app.turnView(delta),
     pause: (app) => { app.ui.paused = !app.ui.paused; },
-    resume: (app) => {
-        app.ui.paused = false;
-        if (app.ui.panel === 'menu') app.ui.panel = null;
-    },
-    menu: (app) => { app.ui.panel = 'menu'; },
+    resume: (app) => app.resume(),
+    menu: (app) => app.openScreen('pause'),
     close: (app) => { app.ui.panel = null; },
     closeNotice: (app) => { app.ui.notices.shift(); },
     closeNotices: (app) => { app.ui.notices = []; },
     page: (app, { delta }) => { app.ui.storePage = Math.max(0, app.ui.storePage + delta); },
+    // the screens
+    go: (app, { screen }) => app.openScreen(screen),
+    back: (app) => app.back(),
+    home: (app) => app.goHome(),
+    worlds: (app) => app.goWorlds(),
     continue: (app) => app.continueGame(),
     newGame: (app) => app.newGame(),
-    worlds: (app) => { app.ui.screen = 'worlds'; },
     startWorld: (app, { id }) => app.newGame(id),
-    back: (app) => app.back(),
-    keepGoing: (app) => { app.ui.victorySeen = true; },
+    keepGoing: (app) => app.closeScreen(),
+    ask: (app, { ask, then }) => app.openScreen('confirm', { ask, then }),
+    confirm: (app, { then }) => {
+        app.closeScreen();
+        perform(app, then);
+    },
+    howtoPage: (app, { page }) => { app.ui.howtoPage = page; },
+    // the settings
     sound: (app) => app.toggleSound(),
-    language: (app) => app.switchLanguage(),
+    volume: (app, { delta }) => app.changeVolume(delta),
+    hints: (app) => app.toggleHints(),
+    language: (app, { code }) => app.switchLanguage(code),
+    resetProgress: (app) => app.resetProgress(),
 };
 
 /** @param {App} app @param {{type: string}} action */

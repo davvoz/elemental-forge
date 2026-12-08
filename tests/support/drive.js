@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { App } from '../../js/game/app/App.js';
+
+/**
+ * The app driven the way a player drives it: presses on the widgets it lays
+ * out and on the valley, keys, and time passing. Effects and sound are
+ * stand-ins; the saved slots live in memory.
+ */
+
+export function memorySlot(value = null) {
+    return { value, load() { return this.value; }, save(v) { this.value = v; } };
+}
+
+export function makeApp(slots = { gameSlot: memorySlot(), settingsSlot: memorySlot() }, options = {}) {
+    const played = [];
+    const volumes = [];
+    const parts = {
+        effects: { add() {}, update() {} },
+        audio: { play: (name) => played.push(name), setMuted() {}, setVolume: (level) => volumes.push(level) },
+    };
+    const app = new App(parts, slots, options);
+    return { app, played, volumes, slots };
+}
+
+export function centre(rect) {
+    return { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+}
+
+/** Presses the widget that matches, through its place on screen. */
+export function pressWidget(app, match) {
+    const widget = app.widgets().find(match);
+    assert.ok(widget, 'the widget is on screen');
+    assert.equal(app.widgetAt(centre(widget.rect))?.id, widget.id, `${widget.id} is not covered by another widget`);
+    app.press(centre(widget.rect));
+}
+
+export const byAction = (type, extra = {}) => (w) => w.action?.type === type && Object.entries(extra).every(([k, v]) => w.action[k] === v);

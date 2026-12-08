@@ -25,8 +25,16 @@ Play is free: no accounts, no leaderboard. The game saves itself in the
 browser (localStorage) every few seconds, and when the tab is hidden. The
 progress across worlds (worlds won, the Codex) is kept in a slot of its own.
 
-It speaks English and Italian. It starts in the browser's language, and the
-button under the title card and the menu switches it; the choice is kept.
+It speaks English and Italian. It starts in the browser's language; the
+button at the top of the home and the settings switch it, and the choice is
+kept.
+
+The game opens on the **home**: continue the game left off, start a new one
+(choose a world), the Codex of everything found so far, how to play (six
+illustrated pages), and the settings (sound, volume, language, hints, wiping
+the progress). In a game, the **pause** stands over the valley: resume, the
+settings, how to play, restart the world, or back to the home. Restarting
+and wiping ask first. A won or lost game ends on a box with its numbers.
 
 ## Run it
 
@@ -42,7 +50,9 @@ one canvas, with all the art drawn in code. The layout is landscape,
 Controls: tap or click everything. Keys: **F** forge, **C** codex,
 **S** speed (1x/2x), **N** call the next wave early (earns Essence for the time saved),
 **Q**/**E** turn the valley (or the round arrows in its corner),
-**Space** pause, **Esc** back (with nothing open: the menu).
+**Space** pause, **Esc** back (with nothing open: the pause menu). On the
+menus, **Enter** presses the main button and the arrows turn the pages of
+how to play.
 
 The pause stops the world, not the player: enemies, waves and extractors
 wait, while the forge, the stores and building all still work. Messages
@@ -151,11 +161,14 @@ js/
                          i18n.js (t(), names of things, the current language)
     sim/                 the game's rules: pure and deterministic, plain JSON
                          state, no DOM, no clock, no Math.random
-    app/                 the screen's logic: UI state, widgets as data,
-                         actions, descriptions, messages, hints
+    app/                 the screen's logic: UI state, the stack of screens
+                         (nav.js), widgets as data, actions, descriptions,
+                         messages, hints
+      screens/           one module a screen: its widgets, its back, its keys
     render/              canvas drawing only: iso projection, tiles,
-                         sprites, effects, HUD, panels
-tests/                   node --test: alchemy, tower specs, sim, app, text, balance bots
+                         sprites, effects, HUD, panels, icons
+      screens/           one view a screen: everything but its widgets
+tests/                   node --test: alchemy, tower specs, sim, app, screens, text, balance bots
 tools/                   serve, headless screenshots, alchemy matrix, balance runs
 ```
 
@@ -164,9 +177,17 @@ How the pieces fit:
 - `sim/simulation.js` `step(state)` advances one tick and returns events.
   The app turns events into messages and sounds; the renderer turns them
   into effects.
-- The app never draws: `app/widgets.js` lists each button with its rect
-  and action, the renderer draws that list, and `App.press` hit-tests the
-  same list.
+- Where the player is, is a stack of screens (`app/nav.js`): the home or
+  the game at the bottom, menus and dialogs over them. A screen marked
+  `over` (the pause, the end of a game, a question) leaves the one beneath
+  drawn and waiting under a veil. Back closes the front screen, unless it
+  has its own step back (the game closes its panel first, then opens the
+  pause). The world runs only while the game is in front.
+- The app never draws: each screen in `app/screens/` lists its buttons with
+  their rects and actions (built with `app/controls.js`), the renderer
+  draws that list over the screen's view (`render/screens/`), and
+  `App.press` hit-tests the same list. Rects come from `app/layout.js` (the
+  game) and `app/menuLayout.js` (the menus).
 - The look is a refined cartoon, set in two places: `config/palette.js`
   (muted colours, `GLASS` for the dark matte panels, `TEXT` for the words'
   colours, `BUTTON_COLOURS`) and `render/ink.js` (`INK_WEIGHT`, how thick
@@ -205,7 +226,13 @@ Anything new that has a name also needs its words in every file of
   path; `look` tints its grass), its waves, and an entry in
   `config/worlds.js` (with `after`: the world that opens it), then its
   words under `worlds` in every text file. Its card's picture is in
-  `EMBLEMS` in `render/Panels.js`.
+  `EMBLEMS` in `render/screens/worlds.js`.
+- **A screen**: a module in `app/screens/` (its widgets, and `over`,
+  `back`, `keys` when it needs them), a view in `render/screens/`, and a
+  line in each `index.js`; open it with the `go` action or
+  `app.openScreen(id)`. `tests/screens.test.js` checks that every screen
+  has a view and that no screen's widgets leave the screen or cover each
+  other, in every language: add the new one to its `visitAll`.
 - **A language**: copy `text/en.js`, translate it (including `pair` and
   `graded`, which build material names in that language's word order), and
   add it to `LANGUAGES` in `text/i18n.js`.

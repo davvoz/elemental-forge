@@ -1,7 +1,7 @@
 import { TEXT } from '../config/palette.js';
 import { Iso } from '../render/iso.js';
 import { ENEMIES } from '../config/enemies.js';
-import { knownFrom, openedBy, progressFromSave, recordGame } from '../sim/progress.js';
+import { createProgress, knownFrom, openedBy, progressFromSave, recordGame } from '../sim/progress.js';
 import { fromSave, toSave } from '../sim/save.js';
 import { step } from '../sim/simulation.js';
 import { gridFor } from '../sim/grid.js';
@@ -9,6 +9,8 @@ import { buildingAt, createWorld } from '../sim/world.js';
 import { perform } from './actions.js';
 import { MAP, inside } from './layout.js';
 import { cueFor, messagesFor } from './messages.js';
+import { close, open, restart, root, settle, top } from './nav.js';
+import { SCREENS } from './screens/index.js';
 import { createUi } from './uiState.js';
 import { buildWidgets } from './widgets.js';
 import { DEFAULT_LANGUAGE, nextLanguage, setLanguage, t, worldName } from '../text/i18n.js';
@@ -32,6 +34,8 @@ const SAVE_EVERY = 10;
 const PICK_RADIUS = 22;
 const MAX_CUES_A_TICK = 3;
 const QUARTER = Math.PI / 2;
+/** The effects' volume, in tenths. */
+const VOLUME_STEPS = 10;
 /** How fast the view turns: a quarter in this many seconds. */
 const TURN_TIME = 0.3;
 
@@ -56,7 +60,7 @@ export class App {
     #cuesThisTick = 0;
 
     /**
-     * @param {{effects: {add: Function, update: Function}, audio: {play: Function, setMuted: Function}}} parts
+     * @param {{effects: {add: Function, update: Function}, audio: {play: Function, setMuted: Function, setVolume?: Function}}} parts
      * @param {{gameSlot: Slot, settingsSlot: Slot, progressSlot?: Slot}} slots
      * @param {{language?: string, openAll?: boolean}} [options] `openAll`: every world playable, to try them (nothing is saved as won)
      * @typedef {{load: Function, save: Function}} Slot
@@ -70,9 +74,10 @@ export class App {
         this.#progressSlot = progressSlot;
         /** @type {import('../sim/progress.js').Progress} */
         this.progress = progressFromSave(progressSlot.load());
-        this.settings = { sound: true, language, ...(settingsSlot.load() ?? {}) };
+        this.settings = { sound: true, volume: 0.8, hints: true, language, ...(settingsSlot.load() ?? {}) };
         this.settings.language = setLanguage(this.settings.language);
         this.#audio.setMuted(!this.settings.sound);
+        this.#audio.setVolume?.(this.settings.volume);
         const saved = fromSave(gameSlot.load());
         this.hasSave = Boolean(saved && !saved.outcome);
         // a game from before the progress was kept brings its discoveries in
@@ -87,14 +92,14 @@ export class App {
         return gridFor(this.state.mapId);
     }
 
-    /** Is a card over everything (the title, the menu, the end)? Then only its buttons answer. */
-    get carded() {
-        return this.ui.screen !== 'play' || this.ui.panel === 'menu' || Boolean(this.state.outcome) || (this.state.won && !this.ui.victorySeen);
+    /** The screen in front (app/screens/): the home, the game, the pause... */
+    get screen() {
+        return top(this.ui.nav).id;
     }
 
-    /** Is the world stopped? Under a card, or paused: paused, the player still forges and builds. */
+    /** Is the world stopped? Anything over the game, or paused: paused, the player still forges and builds. */
     get halted() {
-        return this.carded || this.ui.paused;
+        return this.screen !== 'play' || this.ui.paused;
     }
 
     widgets() {
@@ -105,6 +110,7 @@ export class App {
     update(dt) {
         this.time += dt;
         this.#cuesThisTick = 0;
+        settle(this.ui.nav, dt);
         for (const toast of this.ui.toasts) toast.age += dt;
         this.ui.toasts = this.ui.toasts.filter((t) => t.age < TOAST_LIFE);
         this.#effects.update(dt);
@@ -125,6 +131,8 @@ export class App {
             for (const m of messagesFor(this.state, event)) this.say(m.text, m.colour);
             if (event.type === 'wave' || event.type === 'defeat' || event.type === 'victory') this.save();
             if (event.type === 'victory') this.#announceOpened();
+            if (event.type === 'defeat') this.hasSave = false;
+            if (event.type === 'victory' || event.type === 'defeat') this.openScreen(event.type);
         }
     }
 
@@ -140,9 +148,9 @@ export class App {
     }
 
     /** Why a press did nothing: a red line that goes by itself, as it answers what the player just did. */
-    warn(text) {
+    warn(text, colour = TEXT.bad) {
         if (this.ui.toasts.some((t) => t.text === text && t.age < 1)) return;
-        this.ui.toasts.push({ text, colour: TEXT.bad, age: 0 });
+        this.ui.toasts.push({ text, colour, age: 0 });
         if (this.ui.toasts.length > MAX_TOASTS) this.ui.toasts.shift();
     }
 
@@ -172,21 +180,81 @@ export class App {
     /** A new game in a world (the one being played, unless named), knowing all found so far. */
     newGame(worldId = this.state.worldId) {
         this.state = createWorld({ seed: (Date.now() ^ (this.time * 1000)) >>> 0, worldId, known: knownFrom(this.progress) });
-        const { speed, turn, angle } = this.ui;
-        this.ui = { ...createUi(), screen: 'play', speed, turn, angle };
+        const { speed, turn, angle, howtoPage } = this.ui;
+        this.ui = { ...createUi('play'), speed, turn, angle, howtoPage };
         this.hasSave = true;
         this.save();
         this.say(t('msg.start'), TEXT.gold);
     }
 
+    /** Back to the game left off. */
     continueGame() {
-        this.ui.screen = 'play';
+        restart(this.ui.nav, 'play');
+    }
+
+    /** A screen in front of this one. @param {string} id @param {Record<string, any>} [params] */
+    openScreen(id, params) {
+        open(this.ui.nav, id, params);
+    }
+
+    /** Back to the screen beneath; false when there is none. */
+    closeScreen() {
+        return close(this.ui.nav);
+    }
+
+    /** Out of the pause, back to the game (and out of the soft pause too). */
+    resume() {
+        if (this.screen === 'pause') this.closeScreen();
+        this.ui.paused = false;
+        return true;
+    }
+
+    /** To the home, the game kept where it is. */
+    goHome() {
+        if (this.hasSave) this.save();
+        restart(this.ui.nav, 'home');
+    }
+
+    /** To the choice of world: over the home, whichever screen it is asked from. */
+    goWorlds() {
+        if (root(this.ui.nav) === 'home') this.openScreen('worlds');
+        else {
+            if (this.hasSave) this.save();
+            restart(this.ui.nav, 'home', 'worlds');
+        }
     }
 
     toggleSound() {
         this.settings.sound = !this.settings.sound;
         this.#audio.setMuted(!this.settings.sound);
         this.#settingsSlot.save(this.settings);
+    }
+
+    /** The effects' volume a tenth up (1) or down (-1). */
+    changeVolume(delta) {
+        const level = Math.min(VOLUME_STEPS, Math.max(0, Math.round(this.settings.volume * VOLUME_STEPS) + delta));
+        this.settings.volume = level / VOLUME_STEPS;
+        this.#audio.setVolume?.(this.settings.volume);
+        this.#settingsSlot.save(this.settings);
+        this.cue('tap');
+    }
+
+    /** The hints for a new player, under the valley: on or off. */
+    toggleHints() {
+        this.settings.hints = !this.settings.hints;
+        this.#settingsSlot.save(this.settings);
+    }
+
+    /** Everything found and won, and the game left off, gone: a fresh start at the home. */
+    resetProgress() {
+        this.progress = createProgress();
+        this.#progressSlot.save(this.progress);
+        this.#gameSlot.save(null);
+        this.hasSave = false;
+        this.state = createWorld({ seed: (Date.now() ^ (this.time * 1000)) >>> 0, known: knownFrom(this.progress) });
+        this.#placeView();
+        restart(this.ui.nav, 'home');
+        this.warn(t('msg.progressReset'), TEXT.good);
     }
 
     /** Turns the valley a quarter (1 clockwise, -1 the other way); the view is kept with the settings. */
@@ -196,9 +264,9 @@ export class App {
         this.#settingsSlot.save(this.settings);
     }
 
-    /** On to the next language; the choice is kept with the settings. */
-    switchLanguage() {
-        this.settings.language = setLanguage(nextLanguage(this.settings.language));
+    /** To a language (the next one, unless named); the choice is kept with the settings. */
+    switchLanguage(code = nextLanguage(this.settings.language)) {
+        this.settings.language = setLanguage(code);
         this.#settingsSlot.save(this.settings);
     }
 
@@ -220,7 +288,7 @@ export class App {
             }
             return;
         }
-        if (this.carded || !inside(MAP, point)) return;
+        if (this.screen !== 'play' || !inside(MAP, point)) return;
         if (this.ui.panel) {
             this.ui.panel = null;
             return;
@@ -235,33 +303,34 @@ export class App {
             return;
         }
         this.ui.hoverWidget = this.widgetAt(point)?.id ?? null;
-        const tile = inside(MAP, point) && !this.ui.panel ? this.iso.toTile(point.x, point.y) : null;
+        const tile = this.screen === 'play' && inside(MAP, point) && !this.ui.panel ? this.iso.toTile(point.x, point.y) : null;
         this.ui.hoverTile = tile && this.#onMap(tile) ? tile : null;
     }
 
-    /** One step back: close what is open, drop the selection, or open the menu. */
+    /** One step back: the front screen's own (the game's closes what is open first), or to the screen beneath. */
     back() {
-        if (this.ui.screen === 'worlds') this.ui.screen = 'title';
-        if (this.ui.screen !== 'play') return;
-        if (this.ui.panel) this.ui.panel = null;
-        else if (this.ui.selection) this.ui.selection = null;
-        else this.ui.panel = 'menu';
-        this.cue('back');
+        const entry = top(this.ui.nav);
+        const own = SCREENS[entry.id].back;
+        const took = own ? own(this, entry) : this.closeScreen();
+        if (took) this.cue('back');
     }
 
-    /** @param {string} code KeyboardEvent.code */
+    /**
+     * A key: the front screen's, if it has one for it; Enter presses a menu's
+     * main button (never in the game, where it could build by mistake).
+     * @param {string} code KeyboardEvent.code
+     */
     key(code) {
-        if (this.ui.screen !== 'play' || this.state.outcome) return;
-        const keys = {
-            Space: () => perform(this, { type: this.ui.panel === 'menu' ? 'resume' : 'pause' }),
-            KeyF: () => perform(this, { type: 'openForge' }),
-            KeyC: () => perform(this, { type: 'openCodex' }),
-            KeyS: () => perform(this, { type: 'speed' }),
-            KeyN: () => perform(this, { type: 'callWave' }),
-            KeyQ: () => perform(this, { type: 'turn', delta: -1 }),
-            KeyE: () => perform(this, { type: 'turn', delta: 1 }),
-        };
-        keys[code]?.();
+        const entry = top(this.ui.nav);
+        const action = SCREENS[entry.id].keys?.(this, entry)[code];
+        if (action) perform(this, action);
+        else if ((code === 'Enter' || code === 'NumpadEnter') && entry.id !== 'play') this.#pressMain();
+    }
+
+    /** The one main (primary) button of the front screen, when there is just one. */
+    #pressMain() {
+        const main = this.widgets().filter((w) => w.style === 'primary' && w.enabled !== false && w.kind === 'button');
+        if (main.length === 1) perform(this, main[0].action);
     }
 
     /** The view moves towards the turn asked for, at a steady pace; paused or not, as it is only the view. */

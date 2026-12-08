@@ -3,8 +3,7 @@ import { DAMAGE_COLOURS, PALETTE, TEXT } from '../config/palette.js';
 import { PROPERTIES } from '../config/properties.js';
 import { REACTIONS } from '../config/reactions.js';
 import { costChips, effectChips, enemyCard, frameText, shortfallText, splitText } from '../app/describe.js';
-import { CARD, PANEL, TOWER_SLOT_Y, WORLD, WORLD_CARD, slotRects } from '../app/layout.js';
-import { worldOf } from '../config/worlds.js';
+import { PANEL, TOWER_SLOT_Y, slotRects } from '../app/layout.js';
 import { forgeSlots, towerCost } from '../sim/commands.js';
 import { costOf } from '../sim/stock.js';
 import { previewForge } from '../sim/codex.js';
@@ -12,17 +11,15 @@ import { matchups } from '../sim/matchup.js';
 import { coreOf, dps, mechanismOf, structureOf, towerSpec } from '../sim/towerSpec.js';
 import { drawGlyph, drawMaterial } from './MaterialArt.js';
 import { drawEnemyIcon } from './SpriteArt.js';
-import { mixColour } from './colour.js';
-import { blob } from './ink.js';
-import { drawChips, drawHeartIcon, drawPanel, drawPropertyBars, wrapLines } from './ui.js';
+import { drawChips, drawPanel, drawPropertyBars, wrapLines } from './ui.js';
 import {
-    auraName, damageName, fmt, materialName, mechanismName, mechanismText, propertyName, propertyText, reactionName, reactionText, t, worldName, worldWords,
+    auraName, damageName, fmt, materialName, mechanismName, mechanismText, propertyName, propertyText, reactionName, reactionText, t,
 } from '../text/i18n.js';
 
 /**
- * The big panels over the valley (the forge, the tower, the codex) and the
- * cards in the middle (the title, the menu, the end). The pressable parts
- * are drawn from the widgets; these draw everything around them.
+ * The big panels over the valley (the forge, the tower, the codex). The
+ * pressable parts are drawn from the widgets; these draw everything around
+ * them.
  */
 const VIOLET = TEXT.reaction;
 
@@ -31,7 +28,8 @@ function title(ctx, font, text, sub) {
     if (sub) font.draw(ctx, sub, PANEL.x + 26, PANEL.y + 56, { size: 13, color: TEXT.soft, outline: null, maxWidth: PANEL.w - 110 });
 }
 
-function paragraph(ctx, font, text, x, y, width, colour = TEXT.body, size = 13) {
+/** Words wrapped within a width; returns the y under them. */
+export function paragraph(ctx, font, text, x, y, width, colour = TEXT.body, size = 13) {
     let yy = y;
     for (const line of wrapLines(ctx, font, text, size, width)) {
         font.draw(ctx, line, x, yy, { size, color: colour, outline: null });
@@ -200,12 +198,16 @@ function drawMatchups(ctx, font, spec, y) {
     });
 }
 
-function drawCodex(ctx, font, app) {
+/**
+ * The codex: what was found (this game's, or every game's from the home),
+ * or the enemies.
+ * @param {{reactions: string[], materials: string[]}} codex
+ */
+function drawCodex(ctx, font, app, codex = app.state.codex) {
     if (app.ui.codexPage === 'enemies') {
         drawEnemyPage(ctx, font, app.time ?? 0);
         return;
     }
-    const { codex } = app.state;
     title(ctx, font, t('codex.title'), t('codex.sub', { found: codex.reactions.length, total: REACTIONS.length, made: codex.materials.length }));
     const top = PANEL.y + 92;
     const x = PANEL.x + 30;
@@ -275,131 +277,16 @@ function codexEntry(ctx, font, entry, x, y, width) {
     font.draw(ctx, entry.text, x, y + 19, { size: 10, color: TEXT.body, outline: null, maxWidth: width });
 }
 
-/** A card in the middle: the heading in the title's letters, the lines in the body's. */
-function card(ctx, { font, titleFont }, heading, lines, colour = PALETTE.gold) {
-    ctx.save();
-    ctx.fillStyle = 'rgba(16, 12, 24, 0.55)';
-    ctx.fillRect(0, 0, 1280, 720);
-    ctx.restore();
-    drawPanel(ctx, CARD, { radius: 20 });
-    titleFont.draw(ctx, heading, CARD.x + CARD.w / 2, CARD.y + 28, { size: 30, color: colour, align: 'center', maxWidth: CARD.w - 40 });
-    let y = CARD.y + 84;
-    for (const line of lines) y = paragraph(ctx, font, line, CARD.x + 40, y, CARD.w - 80, TEXT.body, 14) + 4;
-}
-
-/** The card in the middle, if one is up. */
-export function drawCard(ctx, font, titleFont, app) {
-    const { state, ui } = app;
-    const fonts = { font, titleFont };
-    if (ui.screen === 'title') {
-        card(ctx, fonts, 'ELEMENTAL FORGE', [t('card.title1'), t('card.title2')]);
-        return;
-    }
-    if (ui.screen === 'worlds') {
-        drawWorldsBackdrop(ctx, font, titleFont);
-        return;
-    }
-    if (state.outcome === 'lost') {
-        const lines = [
-            t('card.lost1', { n: state.wave.number }),
-            t('card.lost2', { kills: state.stats.kills, materials: state.codex.materials.length, reactions: state.codex.reactions.length }),
-        ];
-        card(ctx, fonts, t('card.lostTitle'), lines, TEXT.bad);
-        return;
-    }
-    if (state.won && !ui.victorySeen) {
-        card(ctx, fonts, t('card.wonTitle'), [worldWords(state.worldId).won]);
-        return;
-    }
-    if (ui.panel === 'menu') card(ctx, fonts, t('card.paused'), []);
-}
-
-/** Behind the world cards: the valley dimmed, the heading, and what carries over. */
-function drawWorldsBackdrop(ctx, font, titleFont) {
-    ctx.save();
-    ctx.fillStyle = 'rgba(16, 12, 24, 0.78)';
-    ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-    ctx.restore();
-    titleFont.draw(ctx, t('worlds.title'), WORLD.width / 2, WORLD_CARD.y - 112, { size: 40, color: PALETTE.gold, align: 'center' });
-    font.draw(ctx, t('worlds.sub'), WORLD.width / 2, WORLD_CARD.y - 54, { size: 15, color: TEXT.soft, align: 'center', outline: null });
-}
-
-const STATUS_COLOURS = Object.freeze({ won: TEXT.good, open: PALETTE.gold, locked: TEXT.muted, soon: TEXT.muted });
-
-/**
- * A world's card: its colour, name, what it is and what it brings, and how
- * it stands (won, open, closed until another is won, coming soon).
- * @param {import('../app/widgets.js').Widget} widget
- */
-export function drawWorldCard(ctx, font, widget, hover) {
-    const { x, w, h } = widget.rect;
-    const playable = widget.enabled !== false;
-    const y = widget.rect.y - (hover && playable ? 4 : 0);
-    const world = worldOf(widget.world);
-    const words = worldWords(widget.world);
-    ctx.save();
-    if (!playable) ctx.globalAlpha = 0.6;
-    drawPanel(ctx, { x, y, w, h }, { radius: 20 });
-    const banner = ctx.createLinearGradient(0, y + 14, 0, y + 134);
-    banner.addColorStop(0, mixColour(world.colour, '#ffffff', 0.14));
-    banner.addColorStop(1, world.colour);
-    ctx.fillStyle = banner;
-    ctx.beginPath();
-    ctx.roundRect(x + 14, y + 14, w - 28, 120, 12);
-    ctx.fill();
-    drawWorldEmblem(ctx, widget.world, x + w / 2, y + 74);
-    font.draw(ctx, worldName(widget.world), x + 22, y + 150, { size: 20, color: '#ffffff', maxWidth: w - 44 });
-    paragraph(ctx, font, words.text, x + 22, y + 184, w - 44, TEXT.body, 13);
-    font.draw(ctx, words.twist, x + 22, y + h - 92, { size: 13, color: PALETTE.gold, outline: null, maxWidth: w - 44 });
-    const status = widget.status === 'locked' ? widget.why : t(`worlds.${widget.status}`);
-    font.draw(ctx, status, x + 22, y + h - 48, { size: 14, color: STATUS_COLOURS[widget.status], maxWidth: w - 44 });
-    ctx.restore();
-}
-
-/**
- * Each world's little picture on its card: a patch of land, its portals and
- * the way from them to the Heart (two ways meet in the marsh). Offsets from
- * the banner's middle.
- */
-const EMBLEMS = Object.freeze({
-    valley: { portals: [[-58, -20]], join: [-4, 6], heart: [54, 20] },
-    marsh: { portals: [[-70, -2], [-12, -32]], join: [8, 6], heart: [58, 22] },
-});
-
-function drawWorldEmblem(ctx, id, cx, cy) {
-    const emblem = EMBLEMS[id] ?? EMBLEMS.valley;
-    const at = ([dx, dy]) => ({ x: cx + dx, y: cy + dy });
-    ctx.save();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
-    ctx.beginPath();
-    ctx.moveTo(cx - 104, cy);
-    ctx.lineTo(cx, cy - 46);
-    ctx.lineTo(cx + 104, cy);
-    ctx.lineTo(cx, cy + 46);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 244, 220, 0.85)';
-    ctx.lineWidth = 7;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    const join = at(emblem.join);
-    const heart = at(emblem.heart);
-    ctx.beginPath();
-    for (const portal of emblem.portals.map(at)) {
-        ctx.moveTo(portal.x, portal.y);
-        ctx.lineTo(join.x, join.y);
-    }
-    ctx.lineTo(heart.x, heart.y);
-    ctx.stroke();
-    ctx.restore();
-    for (const portal of emblem.portals.map(at)) blob(ctx, portal.x, portal.y - 10, 9, 14, PALETTE.portal, { line: 2.5, shade: PALETTE.portalShade });
-    drawHeartIcon(ctx, heart.x, heart.y - 6, 11);
-}
-
 /** The open panel, if any. */
 export function drawOpenPanel(ctx, font, app) {
     const draw = { forge: drawForge, tower: drawTowerPanel, codex: drawCodex }[app.ui.panel];
     if (!draw) return;
     drawPanel(ctx, PANEL, { radius: 20 });
     draw(ctx, font, app);
+}
+
+/** The codex's panel with a codex of its own (every game's, from the home). @param {{reactions: string[], materials: string[]}} codex */
+export function drawCodexPanel(ctx, font, app, codex) {
+    drawPanel(ctx, PANEL, { radius: 20 });
+    drawCodex(ctx, font, app, codex);
 }

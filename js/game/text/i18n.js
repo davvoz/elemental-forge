@@ -93,3 +93,6 @@ export function materialName(material) {
     const numeral = material.numeral ?? 0;
     return namingText(material.naming) + (NUMERALS[numeral] ?? ` ${numeral + 1}`);
 }
+
+/** A language's name in itself ("Italiano", "English"), so anyone can find their own. */
+export const languageName = (code) => (LANGUAGES[code] ?? EN).name;

@@ -115,6 +115,8 @@ export const GLASS = Object.freeze({
 /** Buttons: face, lip (the darker bottom edge, also the outline) and text. */
 export const BUTTON_COLOURS = Object.freeze({
     primary: { face: '#eec455', lip: '#bf912f', text: INK },
+    // the chosen one of a row (a tab, a language): looks like the main button, but Enter leaves it be
+    chosen: { face: '#eec455', lip: '#bf912f', text: INK },
     secondary: { face: '#efe7da', lip: '#bdae96', text: INK },
     danger: { face: '#d65f5f', lip: '#9e403e', text: '#ffffff' },
     forge: { face: '#ec9150', lip: '#b5612a', text: INK },

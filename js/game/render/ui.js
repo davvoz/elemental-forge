@@ -4,6 +4,7 @@ import { ranked } from '../sim/alchemy.js';
 import { drawGlyph } from './MaterialArt.js';
 import { propertyName } from '../text/i18n.js';
 import { mixColour } from './colour.js';
+import { drawIcon } from './icons.js';
 import { blob, box } from './ink.js';
 
 /**
@@ -62,31 +63,36 @@ function drawKey(ctx, { x, y, w, h }, colours, raised) {
     ctx.restore();
 }
 
-/** A button: shadow, lip, face, label. */
-export function drawButton(ctx, font, rect, { label, style = 'secondary', enabled = true, hover = false }) {
+/** A button: shadow, lip, face, label; with an icon before the label, and a smaller second line, when it has them. */
+export function drawButton(ctx, font, rect, { label, style = 'secondary', enabled = true, hover = false, icon = null, detail = null }) {
     const colours = enabled ? BUTTON_COLOURS[style] : BUTTON_COLOURS.disabled;
     const y = rect.y - (hover && enabled ? 1 : 0);
     const { x, w, h } = rect;
     drawKey(ctx, { x, y, w, h }, colours, enabled);
+    if (icon) {
+        drawLabelled(ctx, font, { x, y, w, h }, { label, icon, detail, colour: colours.text });
+        return;
+    }
     const size = Math.round(Math.min(18, (h - LIP) * 0.38));
     font.draw(ctx, label, x + w / 2, y + (h - LIP) / 2 - size / 2, { size, color: colours.text, align: 'center', outline: null, maxWidth: w - 16 });
 }
 
-/** A round arrow about (0, 0), turning clockwise; mirrored for the other way. */
-function turnArrow(ctx, s) {
-    const end = Math.PI * 0.35;
-    ctx.arc(0, 0, s, -Math.PI * 0.95, end);
-    ctx.stroke();
-    const tip = { x: Math.cos(end) * s, y: Math.sin(end) * s };
-    const along = { x: -Math.sin(end), y: Math.cos(end) };
-    const out = { x: Math.cos(end), y: Math.sin(end) };
-    const k = s * 0.6;
-    ctx.beginPath();
-    ctx.moveTo(tip.x + along.x * k * 0.6, tip.y + along.y * k * 0.6);
-    ctx.lineTo(tip.x - along.x * k * 0.5 + out.x * k, tip.y - along.y * k * 0.5 + out.y * k);
-    ctx.lineTo(tip.x - along.x * k * 0.5 - out.x * k, tip.y - along.y * k * 0.5 - out.y * k);
-    ctx.closePath();
-    ctx.fill();
+/** A menu button's face: the icon on the left, the words after it, the second line under them. */
+function drawLabelled(ctx, font, { x, y, w, h }, { label, icon, detail, colour }) {
+    const face = h - LIP;
+    const s = Math.min(11, face * 0.2);
+    drawIcon(ctx, icon, x + 20 + s, y + face / 2, s, colour, 2.5);
+    const left = x + 32 + 2 * s;
+    const size = Math.round(Math.min(19, face * 0.36));
+    if (!detail) {
+        font.draw(ctx, label, left, y + face / 2 - size / 2, { size, color: colour, outline: null, maxWidth: x + w - left - 14 });
+        return;
+    }
+    font.draw(ctx, label, left, y + face / 2 - size + 1, { size, color: colour, outline: null, maxWidth: x + w - left - 14 });
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    font.draw(ctx, detail, left, y + face / 2 + 4, { size: 12, color: colour, outline: null, maxWidth: x + w - left - 14 });
+    ctx.restore();
 }
 
 /** A small round-ish icon button (pause, play, close, arrows, turns). */
@@ -94,44 +100,34 @@ export function drawIconButton(ctx, rect, name, { enabled = true, hover = false 
     const colours = enabled ? BUTTON_COLOURS.secondary : BUTTON_COLOURS.disabled;
     const y = rect.y - (hover && enabled ? 1 : 0);
     drawKey(ctx, { x: rect.x, y, w: rect.w, h: rect.h }, colours, enabled);
-    const cx = rect.x + rect.w / 2;
-    const cy = y + (rect.h - LIP) / 2;
     const s = Math.min(rect.w, rect.h) * 0.22;
+    drawIcon(ctx, name, rect.x + rect.w / 2, y + (rect.h - LIP) / 2, s, colours.text);
+}
+
+/** A switch: a track, gold when on, with its knob at that end and the word for its state at the other. */
+export function drawToggle(ctx, font, rect, { on, hover = false, words }) {
+    const { x, w, h } = rect;
+    const y = rect.y - (hover ? 1 : 0);
+    const r = h / 2;
     ctx.save();
-    ctx.fillStyle = colours.text;
-    ctx.strokeStyle = colours.text;
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
+    ctx.fillStyle = on ? BUTTON_COLOURS.primary.face : 'rgba(255, 255, 255, 0.12)';
     ctx.beginPath();
-    if (name === 'pause') {
-        ctx.roundRect(cx - s, cy - s, s * 0.7, s * 2, 2);
-        ctx.roundRect(cx + s * 0.3, cy - s, s * 0.7, s * 2, 2);
-        ctx.fill();
-    } else if (name === 'play') {
-        ctx.moveTo(cx - s * 0.7, cy - s);
-        ctx.lineTo(cx + s, cy);
-        ctx.lineTo(cx - s * 0.7, cy + s);
-        ctx.closePath();
-        ctx.fill();
-    } else if (name === 'turnLeft' || name === 'turnRight') {
-        ctx.translate(cx, cy);
-        ctx.scale(name === 'turnLeft' ? -1 : 1, 1);
-        ctx.lineWidth = 2.5;
-        turnArrow(ctx, s * 1.1);
-    } else if (name === 'close') {
-        ctx.moveTo(cx - s, cy - s);
-        ctx.lineTo(cx + s, cy + s);
-        ctx.moveTo(cx + s, cy - s);
-        ctx.lineTo(cx - s, cy + s);
-        ctx.stroke();
-    } else {
-        const d = name === 'left' ? -1 : 1;
-        ctx.moveTo(cx - d * s * 0.5, cy - s);
-        ctx.lineTo(cx + d * s * 0.6, cy);
-        ctx.lineTo(cx - d * s * 0.5, cy + s);
-        ctx.stroke();
-    }
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fill();
+    ctx.strokeStyle = on ? BUTTON_COLOURS.primary.lip : 'rgba(255, 255, 255, 0.18)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    const knob = on ? x + w - r : x + r;
+    ctx.shadowColor = 'rgba(6, 4, 14, 0.35)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = BUTTON_COLOURS.secondary.face;
+    ctx.beginPath();
+    ctx.arc(knob, y + r, r - 5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
+    const word = on ? words.on : words.off;
+    font.draw(ctx, word, on ? x + (w - 2 * r) / 2 + 4 : x + 2 * r + (w - 2 * r) / 2 - 4, y + r - 7, { size: 14, color: on ? INK : '#ffffff', align: 'center', outline: null });
 }
 
 /** A coloured pill with a word. Returns its width. */

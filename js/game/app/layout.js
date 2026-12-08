@@ -19,8 +19,6 @@ export const SIDE = Object.freeze({
 
 /** The big panels (forge, tower, codex) over the valley. */
 export const PANEL = Object.freeze({ x: 36, y: 36, w: 864, h: 648 });
-/** Small cards in the middle (the menu, the title, the end). */
-export const CARD = Object.freeze({ x: 228, y: 170, w: 480, h: 380 });
 
 /** The message at the top of the valley, waiting to be closed. */
 export const NOTICE = Object.freeze({ x: 108, y: 10, w: 720, h: 84 });
@@ -72,9 +70,8 @@ export function inside(rect, p) {
     return p.x >= rect.x && p.x <= rect.x + rect.w && p.y >= rect.y && p.y <= rect.y + rect.h;
 }
 
-/** The choice of world: its cards in a row across the screen, and the way back. */
-export const WORLD_CARD = Object.freeze({ w: 320, h: 360, gap: 28, y: 176 });
-export const WORLDS_BACK = Object.freeze({ x: 40, y: 640, w: 180, h: 50 });
+/** The choice of world: its cards in a row across the screen. */
+const WORLD_CARD = Object.freeze({ w: 320, h: 360, gap: 28, y: 176 });
 
 /** The card of the `i`th of `n` worlds. @returns {Rect} */
 export function worldCardRect(i, n) {

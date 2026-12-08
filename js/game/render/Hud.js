@@ -150,9 +150,14 @@ export function drawNotice(ctx, font, widget, hover) {
     ctx.restore();
 }
 
-/** The answers to a press, fading: over the open panel, or under the waiting message. */
-export function drawToasts(ctx, font, app) {
-    let y = app.ui.notices.length > 0 && !app.ui.panel ? NOTICE.y + NOTICE.h + 8 : 14;
+/**
+ * The answers to a press, fading: in the game over the open panel, or under
+ * the waiting message; on a menu at the top of the screen, about `centre`.
+ */
+export function drawToasts(ctx, font, app, centre = null) {
+    const inGame = centre === null;
+    const cx = inGame ? MAP.w / 2 : centre;
+    let y = inGame && app.ui.notices.length > 0 && !app.ui.panel ? NOTICE.y + NOTICE.h + 8 : 14;
     for (const toast of app.ui.toasts) {
         const alpha = Math.min(1, (5 - toast.age) * 2, toast.age * 6);
         const lines = wrapLines(ctx, font, toast.text, 14, 620);
@@ -160,8 +165,8 @@ export function drawToasts(ctx, font, app) {
         const h = 8 + lines.length * TOAST_LINE;
         ctx.save();
         ctx.globalAlpha = Math.max(0, alpha);
-        drawPanel(ctx, { x: MAP.w / 2 - w / 2, y, w, h }, { radius: 12 });
-        lines.forEach((line, i) => font.draw(ctx, line, MAP.w / 2, y + 7 + i * TOAST_LINE, { size: 14, color: toast.colour, align: 'center' }));
+        drawPanel(ctx, { x: cx - w / 2, y, w, h }, { radius: 12 });
+        lines.forEach((line, i) => font.draw(ctx, line, cx, y + 7 + i * TOAST_LINE, { size: 14, color: toast.colour, align: 'center' }));
         ctx.restore();
         y += h + 6;
     }
@@ -173,7 +178,7 @@ const HINT_RIGHT = MAP.w - 14;
 
 function drawHint(ctx, font, app) {
     const hint = hintFor(app.state, app.ui);
-    if (!hint || app.ui.screen !== 'play') return;
+    if (!hint || app.settings.hints === false) return;
     const w = Math.min(font.measure(ctx, hint, 14) + 36, HINT_RIGHT - HINT_LEFT);
     const cx = (HINT_LEFT + HINT_RIGHT) / 2;
     const y = MAP.h - 46;
@@ -183,7 +188,7 @@ function drawHint(ctx, font, app) {
 
 /** Paused, with nothing open: what a pause means, under the valley (its buttons are widgets). */
 function drawPauseBar(ctx, font, app) {
-    if (!app.ui.paused || app.ui.panel || app.ui.screen !== 'play') return;
+    if (!app.ui.paused || app.ui.panel) return;
     const { x, y, w, h } = PAUSE_BAR;
     drawPanel(ctx, { x, y, w, h });
     font.draw(ctx, t('card.paused'), x + 18, y + 10, { size: 17, color: PALETTE.gold });

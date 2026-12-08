@@ -27,6 +27,7 @@ function createAudio(pointer) {
     return {
         play: (name) => synth.play(SOUNDS[name]),
         setMuted: (muted) => synth.setUserMuted(muted),
+        setVolume: (level) => synth.setVolumes({ effects: level }),
     };
 }
 

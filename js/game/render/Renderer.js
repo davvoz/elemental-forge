@@ -1,24 +1,27 @@
 import { GLASS, PALETTE, TEXT } from '../config/palette.js';
-import { MAP, WORLD } from '../app/layout.js';
-import { drawHud, drawNotice, drawStoreCell, drawToasts } from './Hud.js';
+import { WORLD } from '../app/layout.js';
+import { SCREENS } from '../app/screens/index.js';
+import { layerWidgets, visibleLayers } from '../app/widgets.js';
+import { drawNotice, drawStoreCell, drawToasts } from './Hud.js';
 import { drawMaterial } from './MaterialArt.js';
-import { materialName } from '../text/i18n.js';
-import { drawCard, drawOpenPanel, drawWorldCard } from './Panels.js';
-import { drawButton, drawIconButton } from './ui.js';
+import { materialName, t } from '../text/i18n.js';
+import { drawWorldCard } from './screens/worlds.js';
+import { VIEWS } from './screens/index.js';
+import { drawButton, drawIconButton, drawToggle } from './ui.js';
 import { WorldView } from './WorldView.js';
 
 /**
- * Draws a frame: the sky, the valley, the column on the right, the open
- * panel, the widgets (from app.widgets(), the same list presses are read
- * against) and any card over it all. Reads the app, never changes it.
+ * Draws a frame: the screens that show (the front one, and those it stands
+ * over), each by its view (render/screens/) with its widgets over it (the
+ * same list presses are read against), then the answers to presses over
+ * all. A screen coming in eases in. Reads the app, never changes it.
  */
 export class Renderer {
     #canvas;
     #ctx;
     #viewport;
-    #fonts;
-    #effects;
-    #world = new WorldView();
+    /** @type {import('./screens/index.js').Scene} */
+    #scene;
 
     /**
      * @param {HTMLCanvasElement} canvas
@@ -30,8 +33,7 @@ export class Renderer {
         this.#canvas = canvas;
         this.#ctx = canvas.getContext('2d');
         this.#viewport = viewport;
-        this.#fonts = fonts;
-        this.#effects = effects;
+        this.#scene = { fonts, effects, world: new WorldView() };
     }
 
     resize() {
@@ -46,41 +48,38 @@ export class Renderer {
         ctx.fillStyle = '#1c1426';
         ctx.fillRect(0, 0, this.#canvas.width, this.#canvas.height);
         this.#viewport.apply(ctx);
-        this.#drawSky(ctx);
-        const body = this.#fonts.body;
-        this.#world.draw(ctx, app, this.#effects, body, time);
-        this.#drawHeartFlash(ctx);
-        drawHud(ctx, body, app, time);
-        drawOpenPanel(ctx, body, app);
-        drawToasts(ctx, body, app);
-        drawCard(ctx, body, this.#fonts.title, app);
-        for (const widget of app.widgets()) this.#drawWidget(ctx, app, widget, time);
+        const layers = visibleLayers(app);
+        for (const layer of layers) this.#drawLayer(ctx, app, layer, time);
+        const front = layers.at(-1).entry.id;
+        drawToasts(ctx, this.#scene.fonts.body, app, front === 'play' ? null : WORLD.width / 2);
+        this.#ease(ctx, app, front);
     }
 
-    #drawSky(ctx) {
-        const sky = ctx.createLinearGradient(0, 0, 0, WORLD.height);
-        sky.addColorStop(0, PALETTE.skyTop);
-        sky.addColorStop(1, PALETTE.skyBottom);
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-    }
-
-    #drawHeartFlash(ctx) {
-        const flash = this.#effects.heartFlash;
-        if (flash <= 0) return;
+    /** A screen and its widgets; one that is not in front does not light up under the pointer. */
+    #drawLayer(ctx, app, { entry, front }, time) {
+        const fade = front && SCREENS[entry.id].over ? app.ui.nav.fade : 0;
         ctx.save();
-        ctx.strokeStyle = `rgba(255, 70, 90, ${flash * 0.7})`;
-        ctx.lineWidth = 24;
-        ctx.strokeRect(MAP.x, MAP.y, MAP.w, MAP.h);
+        if (fade > 0) ctx.globalAlpha = 1 - fade * fade;
+        VIEWS[entry.id](ctx, this.#scene, app, entry, time);
+        const widgets = front ? app.widgets() : layerWidgets(app, entry);
+        for (const widget of widgets) this.#drawWidget(ctx, app, widget, front && app.ui.hoverWidget === widget.id);
         ctx.restore();
     }
 
-    #drawWidget(ctx, app, widget) {
-        const hover = app.ui.hoverWidget === widget.id;
-        const body = this.#fonts.body;
+    /** A whole screen just come in rises out of the dark. */
+    #ease(ctx, app, front) {
+        const { fade } = app.ui.nav;
+        if (fade <= 0 || SCREENS[front].over) return;
+        ctx.fillStyle = `rgba(28, 20, 38, ${fade * fade})`;
+        ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+    }
+
+    #drawWidget(ctx, app, widget, hover) {
+        const body = this.#scene.fonts.body;
         switch (widget.kind) {
-            case 'button': drawButton(ctx, body, widget.rect, { label: widget.label, style: widget.style, enabled: widget.enabled, hover }); break;
+            case 'button': drawButton(ctx, body, widget.rect, { label: widget.label, style: widget.style, enabled: widget.enabled, hover, icon: widget.icon, detail: widget.detail }); break;
             case 'icon': drawIconButton(ctx, widget.rect, widget.icon, { enabled: widget.enabled, hover }); break;
+            case 'toggle': drawToggle(ctx, body, widget.rect, { on: widget.on, hover, words: { on: t('settings.on'), off: t('settings.off') } }); break;
             case 'material': drawStoreCell(ctx, body, widget, app, hover); break;
             case 'slot': this.#drawSlot(ctx, app, widget, hover); break;
             case 'notice': drawNotice(ctx, body, widget, hover); break;
@@ -91,7 +90,7 @@ export class Renderer {
 
     #drawSlot(ctx, app, widget, hover) {
         const { rect } = widget;
-        const body = this.#fonts.body;
+        const body = this.#scene.fonts.body;
         ctx.save();
         ctx.fillStyle = hover ? GLASS.wellHover : GLASS.well;
         ctx.strokeStyle = widget.selected ? PALETTE.gold : 'rgba(255,255,255,0.32)';

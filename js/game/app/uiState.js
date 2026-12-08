@@ -1,3 +1,5 @@
+import { createNav } from './nav.js';
+
 /**
  * What the screen is doing, apart from the world: which panel is open, what
  * is selected, what sits in the forge's and the tower's slots, the speed,
@@ -6,8 +8,8 @@
  * @typedef {null | {kind: 'tile', x: number, y: number} | {kind: 'building', id: number}
  *   | {kind: 'enemy', id: number} | {kind: 'material', id: string}} Selection
  * @typedef {Object} UiState
- * @property {'title'|'worlds'|'play'} screen the title card, the choice of world, or the game
- * @property {null|'forge'|'tower'|'codex'|'menu'} panel
+ * @property {import('./nav.js').Nav} nav the screens, the one in front last (app/nav.js)
+ * @property {null|'forge'|'tower'|'codex'} panel the game's panel open over the valley
  * @property {Selection} selection
  * @property {(string|null)[]} forgeSlots
  * @property {(string|null)[]} towerSlots
@@ -24,13 +26,13 @@
  * @property {{text: string, colour: string, age: number}[]} toasts the answers to a press (why not), gone in a few seconds
  * @property {{x: number, y: number}|null} hoverTile
  * @property {string|null} hoverWidget
- * @property {boolean} victorySeen the victory card was shown
+ * @property {number} howtoPage the page of "how to play" open
  */
 
 /** @returns {UiState} */
-export function createUi() {
+export function createUi(screen = 'home') {
     return {
-        screen: 'title',
+        nav: createNav(screen),
         panel: null,
         selection: null,
         forgeSlots: [null, null, null],
@@ -48,7 +50,7 @@ export function createUi() {
         toasts: [],
         hoverTile: null,
         hoverWidget: null,
-        victorySeen: false,
+        howtoPage: 0,
     };
 }
 

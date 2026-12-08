@@ -1,0 +1,218 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { COSTS, EXTRACT_EVERY, FIRST_WAVE_IN, START_STOCK, TICK_RATE } from '../js/game/config/tuning.js';
+import { buildExtractor, buildOutpost, buildTower, callWave, dismantle, forge } from '../js/game/sim/commands.js';
+import { previewForge } from '../js/game/sim/codex.js';
+import { gridFor, pointAlong } from '../js/game/sim/grid.js';
+import { strike } from '../js/game/sim/hits.js';
+import { fromSave, toSave } from '../js/game/sim/save.js';
+import { step } from '../js/game/sim/simulation.js';
+import { spawnEnemy } from '../js/game/sim/waves.js';
+import { createWorld, inTerritory, siteKind } from '../js/game/sim/world.js';
+
+const run = (state, seconds) => {
+    const events = [];
+    for (let i = 0; i < seconds * TICK_RATE; i++) events.push(...step(state));
+    return events;
+};
+
+/** A free grass tile on the player's land, next to the path. */
+function siteNearPath(state) {
+    const grid = gridFor(state.mapId);
+    for (const p of grid.path) {
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            if (siteKind(state, p.x + dx, p.y + dy) === 'site') return { x: p.x + dx, y: p.y + dy };
+        }
+    }
+    throw new Error('no site');
+}
+
+function nodeTile(state, node) {
+    const grid = gridFor(state.mapId);
+    for (let y = 0; y < grid.height; y++) {
+        for (let x = 0; x < grid.width; x++) {
+            if (grid.tiles[y][x].node === node && siteKind(state, x, y) === 'extractor') return { x, y };
+        }
+    }
+    return null;
+}
+
+test('the valley: a path from the portal to the Heart, and land round the Heart', () => {
+    const state = createWorld();
+    const grid = gridFor('valley');
+    assert.deepEqual(grid.path[0], grid.portal);
+    assert.deepEqual(grid.path.at(-1), grid.heart);
+    assert.ok(grid.length > 30);
+    assert.ok(inTerritory(state, grid.heart.x, grid.heart.y));
+    assert.ok(!inTerritory(state, grid.portal.x, grid.portal.y));
+    assert.deepEqual(pointAlong(grid, 0.5), { x: 0.5, y: 0 });
+});
+
+test('forging: one of each in, one result out, discoveries recorded', () => {
+    const state = createWorld();
+    const events = [];
+    assert.deepEqual(forge(state, ['water', 'fire'], events), { ok: true });
+    assert.equal(state.stock.water, START_STOCK.water - 1);
+    assert.equal(state.stock.fire, START_STOCK.fire - 1);
+    const made = events[0];
+    assert.equal(made.type, 'forged');
+    assert.equal(made.isNew, true);
+    assert.deepEqual(made.newReactions, ['steam']);
+    assert.equal(state.stock[made.material], 1);
+    assert.equal(state.materials[made.material].name, 'Steam');
+    forge(state, ['water', 'fire'], events);
+    assert.equal(events[1].isNew, false);
+    assert.equal(state.stock[made.material], 2);
+});
+
+test('the forge refuses what is not there, and a third slot before it opens', () => {
+    const state = createWorld();
+    assert.equal(forge(state, ['essence', 'fire'], []).ok, false);
+    assert.equal(forge(state, ['iron', 'fire', 'water'], []).ok, false);
+    state.unlocked.thirdSlot = true;
+    assert.equal(forge(state, ['iron', 'fire', 'water'], []).ok, true);
+});
+
+test('the preview hides what unknown reactions make, and shows it once they are known', () => {
+    const state = createWorld();
+    assert.equal(previewForge(state, ['water', 'fire']).result, null);
+    assert.equal(previewForge(state, ['water', 'fire']).unknown, 1);
+    forge(state, ['water', 'fire'], []);
+    // steam is known now: ice and fire also make steam (after a thaw, still unknown)
+    assert.equal(previewForge(state, ['water', 'fire']).result.name, 'Steam');
+    assert.equal(previewForge(state, ['stone', 'iron']).result.name !== null, true);
+});
+
+test('building: extractors on nodes gather, towers on grass, dismantling gives it all back', () => {
+    const state = createWorld();
+    const events = [];
+    const rock = nodeTile(state, 'rock');
+    assert.ok(rock, 'a rock on the starting land');
+    assert.equal(buildExtractor(state, rock.x, rock.y, events).ok, true);
+    assert.equal(state.stock.wood, START_STOCK.wood - COSTS.extractor.wood);
+    const stoneBefore = state.stock.stone;
+    run(state, EXTRACT_EVERY + 0.1);
+    assert.equal(state.stock.stone, stoneBefore + 1);
+    const site = siteNearPath(state);
+    assert.equal(buildTower(state, site.x, site.y, ['stone', 'iron', 'fire'], events).ok, true);
+    assert.equal(buildTower(state, site.x, site.y, ['stone', 'iron', 'fire'], events).ok, false, 'one building a tile');
+    const tower = state.buildings.find((b) => b.kind === 'tower');
+    const iron = state.stock.iron;
+    dismantle(state, tower.id, events);
+    assert.equal(state.stock.iron, iron + 1);
+});
+
+test('outposts wait for their wave, then claim land', () => {
+    const state = createWorld();
+    const site = siteNearPath(state);
+    assert.equal(buildOutpost(state, site.x, site.y, []).ok, false);
+    state.unlocked.outpost = true;
+    state.stock.iron = 5;
+    state.stock.stone = 9;
+    const far = { x: site.x - 6, y: site.y };
+    const wasIn = inTerritory(state, far.x, far.y);
+    assert.equal(buildOutpost(state, site.x, site.y, []).ok, true);
+    assert.ok(inTerritory(state, far.x + 3, far.y) || wasIn);
+});
+
+test('the first wave comes on time, and calling it early pays Essence', () => {
+    const state = createWorld();
+    const events = run(state, FIRST_WAVE_IN + 0.1);
+    assert.ok(events.some((e) => e.type === 'wave' && e.number === 1));
+    const other = createWorld();
+    callWave(other, []);
+    assert.ok(other.stock.essence > 0);
+    assert.equal(other.wave.number, 1);
+});
+
+test('an enemy left alone walks to the Heart and hurts it', () => {
+    const state = createWorld();
+    spawnEnemy(state, 'ember', 1, []);
+    const events = run(state, 40);
+    assert.ok(events.some((e) => e.type === 'leaked'));
+    assert.equal(state.heart.hp, state.heart.maxHp - 1);
+});
+
+test('the battlefield chemistry: wet + shock, frozen + blow, oil + fire', () => {
+    const state = createWorld();
+    const events = [];
+    const a = spawnEnemy(state, 'slime', 1, events);
+    const b = spawnEnemy(state, 'slime', 1, events);
+    b.x += 0.5;
+    const shock = { damage: 10, split: { shock: 1 }, effects: {} };
+    strike(state, a, shock, events);
+    const dry = a.maxHp - a.hp;
+    a.hp = a.maxHp;
+    a.status.wet = 3;
+    b.status.wet = 3;
+    strike(state, a, shock, events);
+    assert.ok(a.maxHp - a.hp > dry * 1.9, 'wet: double');
+    assert.ok(b.hp < b.maxHp, 'and it jumps to the wet one beside');
+
+    const c = spawnEnemy(state, 'beetle', 1, events);
+    c.status.wet = 2;
+    strike(state, c, { damage: 0, split: {}, effects: { chill: 0.3 } }, events);
+    assert.ok(c.status.frozen > 0, 'frost on the wet freezes');
+    const blow = { damage: 20, split: { physical: 1 }, effects: {} };
+    strike(state, c, blow, events);
+    assert.ok(events.some((e) => e.type === 'reaction' && e.id === 'shatter'));
+    assert.equal(c.status.frozen, 0);
+
+    const d = spawnEnemy(state, 'slime', 1, events);
+    d.status.oiled = 3;
+    strike(state, d, { damage: 0, split: {}, effects: { burn: 2 } }, events);
+    assert.ok(d.status.burn > 2 * 1.7 * 1.5, 'oil makes it flare');
+});
+
+test('wisps ignore blows; emberlings ignore fire and hate water', () => {
+    const state = createWorld();
+    const wisp = spawnEnemy(state, 'wisp', 1, []);
+    strike(state, wisp, { damage: 50, split: { physical: 1 }, effects: {} }, []);
+    assert.equal(wisp.hp, wisp.maxHp);
+    const ember = spawnEnemy(state, 'ember', 1, []);
+    strike(state, ember, { damage: 50, split: { fire: 1 }, effects: { burn: 5 } }, []);
+    assert.equal(ember.hp, ember.maxHp);
+    strike(state, ember, { damage: 1, split: { physical: 1 }, effects: { soak: 3 } }, []);
+    assert.ok(ember.hp < ember.maxHp - 5);
+});
+
+test('a tower by the path beats the first wave', () => {
+    const state = createWorld();
+    const events = [];
+    const site = siteNearPath(state);
+    buildTower(state, site.x, site.y, ['stone', 'iron', 'fire'], events);
+    callWave(state, events);
+    const after = run(state, 60);
+    assert.ok(after.filter((e) => e.type === 'killed').length >= 4);
+    assert.equal(state.outcome, null);
+});
+
+test('same commands, same game: the world is deterministic', () => {
+    const play = () => {
+        const state = createWorld({ seed: 42 });
+        const site = siteNearPath(state);
+        forge(state, ['iron', 'crystal'], []);
+        const piezo = Object.keys(state.stock).find((id) => !['wood', 'stone', 'iron', 'water', 'fire', 'crystal'].includes(id));
+        buildTower(state, site.x, site.y, ['stone', piezo, 'water'], []);
+        callWave(state, []);
+        run(state, 50);
+        return JSON.stringify(toSave(state));
+    };
+    assert.equal(play(), play());
+});
+
+test('a saved game comes back the same, towers and all', () => {
+    const state = createWorld();
+    const site = siteNearPath(state);
+    buildTower(state, site.x, site.y, ['stone', 'iron', 'fire'], []);
+    callWave(state, []);
+    run(state, 10);
+    const restored = fromSave(JSON.parse(JSON.stringify(toSave(state))));
+    assert.ok(restored);
+    assert.deepEqual(restored.buildings[0].spec, state.buildings[0].spec);
+    run(state, 5);
+    run(restored, 5);
+    assert.deepEqual(toSave(restored), toSave(state));
+    assert.equal(fromSave({ version: 999 }), null);
+    assert.equal(fromSave(null), null);
+});

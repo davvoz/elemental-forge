@@ -33,7 +33,8 @@ function smash(state, enemy, dt, events) {
     if (!target) return;
     enemy.smashTimer = 1 / attack.rate;
     target.hp -= attack.damage;
-    events.push({ type: 'smash', id: enemy.id, building: target.id, x: target.x, y: target.y });
+    target.hitBy = enemy.type;
+    events.push({ type: 'smash', id: enemy.id, enemy: enemy.type, building: target.id, x: target.x, y: target.y, from: { x: enemy.x, y: enemy.y }, damage: attack.damage });
 }
 
 /** A hot enemy sets the oily towers beside it alight. */
@@ -43,6 +44,7 @@ function setAlight(state, enemy, events) {
         if (b.kind !== 'tower' || !b.spec.flammable || b.burning > 0) continue;
         if (Math.hypot(b.x - enemy.x, b.y - enemy.y) > IGNITE_RANGE) continue;
         b.burning = BUILDING_FIRE.seconds;
+        b.hitBy = 'fire';
         events.push({ type: 'ignited', building: b.id, x: b.x, y: b.y });
     }
 }

@@ -240,3 +240,25 @@ test('a save from before the translations (English names) comes back named the s
     assert.deepEqual(restored.materials, state.materials);
     assert.deepEqual(toSave(restored), toSave(state));
 });
+
+test('a golem by a tower smashes it, and the tower that falls says who brought it down', () => {
+    const state = createWorld({ seed: 7 });
+    const site = siteNearPath(state);
+    assert.equal(buildTower(state, site.x, site.y, ['stone', 'stone', 'fire'], []).ok, true);
+    const tower = state.buildings.find((b) => b.kind === 'tower');
+    tower.hp = 5;
+    const golem = spawnEnemy(state, 'golem', 1, []);
+    const grid = gridFor(state.mapId);
+    const along = grid.path.findIndex((p) => Math.abs(p.x - site.x) + Math.abs(p.y - site.y) === 1);
+    golem.s = grid.along[along];
+    Object.assign(golem, pointAlong(grid, golem.s));
+    const events = run(state, 0.1);
+    const smash = events.find((e) => e.type === 'smash');
+    assert.ok(smash, 'the golem struck');
+    assert.equal(smash.enemy, 'golem');
+    assert.equal(smash.building, tower.id);
+    assert.equal(smash.damage, 10);
+    assert.ok(Math.hypot(smash.from.x - site.x, smash.from.y - site.y) <= 1.3, 'the blow comes from the golem, beside the tower');
+    const fell = events.find((e) => e.type === 'destroyed');
+    assert.deepEqual([fell.id, fell.by], [tower.id, 'golem']);
+});

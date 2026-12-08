@@ -64,7 +64,10 @@ export class Effects {
         built: (e) => this.#push({ kind: 'dust', x: e.x, y: e.y, life: 0.45 }),
         dismantled: (e) => this.#push({ kind: 'dust', x: e.x, y: e.y, life: 0.45 }),
         destroyed: (e) => this.#push({ kind: 'dust', x: e.x, y: e.y, life: 0.8 }),
-        smash: (e) => this.#push({ kind: 'dust', x: e.x, y: e.y, life: 0.3 }),
+        smash: (e) => {
+            this.#push({ kind: 'dust', x: e.x, y: e.y, life: 0.3 });
+            this.#push({ kind: 'slam', x: e.x, y: e.y, from: e.from, damage: e.damage, life: 0.9 });
+        },
         leaked: () => this.#push({ kind: 'flash', x: 0, y: 0, life: 0.5 }),
     };
 
@@ -182,6 +185,7 @@ export class Effects {
             drawMaterial(ctx, item.material, p.x, p.y - 50 - k * 18, 14);
             ctx.restore();
         },
+        slam: (ctx, iso, item, font) => drawSlam(ctx, iso, item, font),
         dust: (ctx, iso, item) => {
             const p = iso.toScreen(item.x, item.y);
             const k = item.age / item.life;
@@ -196,6 +200,65 @@ export class Effects {
             ctx.restore();
         },
     };
+}
+
+const SLAM_RED = '#ff4a3d';
+const SLAM_SWING = 0.35;
+
+/**
+ * An enemy hitting a building: a swipe from the enemy to it (while the blow
+ * lands), a burst on the building, and the damage rising from it.
+ */
+function drawSlam(ctx, iso, item, font) {
+    const to = iso.toScreen(item.x, item.y);
+    const k = item.age / item.life;
+    ctx.save();
+    drawTileMark(ctx, iso, item.x, item.y, 1 - k);
+    if (item.from && item.age < SLAM_SWING) {
+        const from = iso.toScreen(item.from.x, item.from.y);
+        ctx.globalAlpha = 1 - item.age / SLAM_SWING;
+        ctx.lineCap = 'round';
+        for (const [colour, width] of [[INK, 9], [SLAM_RED, 5]]) {
+            ctx.strokeStyle = colour;
+            ctx.lineWidth = width;
+            ctx.beginPath();
+            ctx.moveTo(from.x, from.y - 22);
+            ctx.quadraticCurveTo((from.x + to.x) / 2, Math.min(from.y, to.y) - 52, to.x, to.y - 26);
+            ctx.stroke();
+        }
+    }
+    ctx.globalAlpha = Math.max(0, 1 - k * 1.6);
+    ctx.fillStyle = SLAM_RED;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+        const r = (i % 2 ? 7 : 16) * (0.7 + k);
+        const a = (i / 16) * Math.PI * 2;
+        ctx.lineTo(to.x + Math.cos(a) * r, to.y - 26 + Math.sin(a) * r * 0.7);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.globalAlpha = 1 - k * k;
+    if (item.damage) font.draw(ctx, `-${item.damage}`, to.x + 30, to.y - 50 - k * 20, { size: 16, color: SLAM_RED, align: 'center' });
+    ctx.restore();
+}
+
+/** The struck building's tile, ringed in red. */
+function drawTileMark(ctx, iso, x, y, alpha) {
+    const corners = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([dx, dy]) => iso.toScreen(x + dx, y + dy));
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(255, 74, 61, 0.35)';
+    ctx.strokeStyle = SLAM_RED;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    corners.forEach((c, i) => (i === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y)));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
 }
 
 /** A jagged bolt through points, the same jags for the whole of its life. */

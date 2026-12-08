@@ -15,6 +15,7 @@
  * @property {number} activeSlot the tower slot the next material goes into
  * @property {object|null} lastForge what the forge made last
  * @property {number} storePage
+ * @property {'lore'|'enemies'} codexPage the codex's page: what was found, or the enemies
  * @property {number} speed 1 or 2
  * @property {boolean} paused the world waits; the player can still forge and build
  * @property {number} turn the valley's quarter turns the view is heading for (any whole number: the way it went is kept)
@@ -38,6 +39,7 @@ export function createUi() {
         activeSlot: 0,
         lastForge: null,
         storePage: 0,
+        codexPage: 'lore',
         speed: 1,
         paused: false,
         turn: 0,

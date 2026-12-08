@@ -1,5 +1,7 @@
 import { ENEMIES } from '../config/enemies.js';
+import { HP_GROWTH } from '../config/waves.js';
 import { BASE_MATERIALS } from '../config/materials.js';
+import { DAMAGE_TYPES } from '../config/towers.js';
 import { COSTS, EXTRACT_EVERY, FRAME } from '../config/tuning.js';
 import { ranked } from '../sim/alchemy.js';
 import { frameCost } from '../sim/commands.js';
@@ -106,16 +108,60 @@ function resistChip(type, r) {
     return r > 1 ? { text: t('info.weak', { type: name }), colour: '#6be070' } : { text: t('info.resists', { type: name }), colour: '#ff8a8a' };
 }
 
+/**
+ * An enemy kind's weaknesses, resistances and armour, as chips. With no
+ * weakness, the kinds of damage it takes in full stand in for one.
+ */
+function resistChips(type) {
+    const kind = ENEMIES[type];
+    const list = Object.entries(kind.resist).map(([damage, r]) => resistChip(damage, r));
+    if (!Object.values(kind.resist).some((r) => r > 1)) {
+        const open = DAMAGE_TYPES.filter((damage) => !(damage in kind.resist)).map(damageName);
+        if (open.length) list.unshift({ text: t('info.noResist', { types: open.join(', ') }), colour: '#6be070' });
+    }
+    if (kind.armor) list.push({ text: t('info.armour', { n: kind.armor }), colour: '#bcc4cf' });
+    return list;
+}
+
+const THREAT_RED = '#ff8a8a';
+
+/** How an enemy that smashes buildings does it, or null. */
+function smashRow(type) {
+    const attack = ENEMIES[type].smash;
+    if (!attack) return null;
+    return text(t('threat.smash', { r: fmt(attack.range, 1), d: attack.damage, s: fmt(1 / attack.rate, 1) }), THREAT_RED);
+}
+
+/** What an enemy kind does besides walking to the Heart: smash buildings, fly over roots. */
+function threats(type) {
+    const kind = ENEMIES[type];
+    const out = [smashRow(type)].filter(Boolean);
+    if (kind.flying) out.push(text(t('threat.flying'), '#cfe3ff'));
+    return out;
+}
+
+/**
+ * An enemy kind for the codex: what it is, its health and how it grows,
+ * its weaknesses, and its threats.
+ * @returns {{type: string, name: string, text: string, hp: string, chips: {text: string, colour: string}[], threats: Row[]}}
+ */
+export function enemyCard(type) {
+    const kind = ENEMIES[type];
+    return {
+        type, name: enemyName(type), text: enemyText(type),
+        hp: t('codex.enemyHp', { hp: kind.hp, g: Math.round(HP_GROWTH * 100), n: kind.leak }),
+        chips: resistChips(type), threats: threats(type),
+    };
+}
+
 function describeEnemy(state, id) {
     const enemy = state.enemies.find((e) => e.id === id);
     if (!enemy) return null;
-    const kind = ENEMIES[enemy.type];
-    const chips = Object.entries(kind.resist).map(([type, r]) => resistChip(type, r));
-    if (kind.armor) chips.push({ text: t('info.armour', { n: kind.armor }), colour: '#bcc4cf' });
+    const smash = [smashRow(enemy.type)].filter(Boolean);
     return {
         title: enemyName(enemy.type),
         icon: { enemy: enemy.type },
-        rows: [text(health(enemy.hp, enemy.maxHp)), text(enemyText(enemy.type)), { type: 'chips', chips }],
+        rows: [text(health(enemy.hp, enemy.maxHp)), text(enemyText(enemy.type)), chips(resistChips(enemy.type)), ...smash],
         buttons: [],
     };
 }

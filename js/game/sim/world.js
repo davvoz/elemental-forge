@@ -15,6 +15,7 @@ import { gridFor, tileAt } from './grid.js';
  * @property {number} hp
  * @property {number} maxHp
  * @property {number} burning seconds of fire left
+ * @property {string} [hitBy] what hurt it last: an enemy's type, or 'fire'
  * @property {string} [material] an extractor's material
  * @property {number} [timer] an extractor's seconds to the next unit
  * @property {string[]} [materials] a tower's structure, mechanism and core

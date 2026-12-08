@@ -3,7 +3,7 @@ import { PALETTE } from '../config/palette.js';
 import { PROPERTIES } from '../config/properties.js';
 import { REACTIONS } from '../config/reactions.js';
 import { DAMAGE_COLOURS } from '../config/palette.js';
-import { costChips, effectChips, frameText, shortfallText, splitText } from '../app/describe.js';
+import { costChips, effectChips, enemyCard, frameText, shortfallText, splitText } from '../app/describe.js';
 import { CARD, PANEL, TOWER_SLOT_Y, slotRects } from '../app/layout.js';
 import { forgeSlots, towerCost } from '../sim/commands.js';
 import { costOf } from '../sim/stock.js';
@@ -199,6 +199,10 @@ function drawMatchups(ctx, font, spec, y) {
 }
 
 function drawCodex(ctx, font, app) {
+    if (app.ui.codexPage === 'enemies') {
+        drawEnemyPage(ctx, font, app.time ?? 0);
+        return;
+    }
     const { codex } = app.state;
     title(ctx, font, t('codex.title'), t('codex.sub', { found: codex.reactions.length, total: REACTIONS.length, made: codex.materials.length }));
     const top = PANEL.y + 92;
@@ -223,6 +227,45 @@ function drawCodex(ctx, font, app) {
 }
 
 const CODEX_ROW = 39;
+const ENEMY_COLUMNS = 2;
+const ENEMY_CELL = Object.freeze({ w: 404, h: 184 });
+
+/** The codex's enemies: each with its weaknesses and what it does to the valley. */
+function drawEnemyPage(ctx, font, time) {
+    title(ctx, font, t('codex.title'), t('codex.enemiesSub'));
+    Object.keys(ENEMIES).forEach((type, i) => {
+        const x = PANEL.x + 30 + (i % ENEMY_COLUMNS) * (ENEMY_CELL.w + 16);
+        const y = PANEL.y + 90 + Math.floor(i / ENEMY_COLUMNS) * ENEMY_CELL.h;
+        drawEnemyEntry(ctx, font, enemyCard(type), x, y, time);
+    });
+}
+
+function drawEnemyEntry(ctx, font, card, x, y, time) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.beginPath();
+    ctx.roundRect(x - 8, y - 6, ENEMY_CELL.w, ENEMY_CELL.h - 10, 12);
+    ctx.fill();
+    ctx.restore();
+    drawEnemyIcon(ctx, card.type, x + 20, y + 30, 16, time);
+    const tx = x + 48;
+    const width = ENEMY_CELL.w - 64;
+    font.draw(ctx, card.name, tx, y, { size: 15, color: PALETTE.gold, maxWidth: width });
+    font.draw(ctx, card.hp, tx, y + 21, { size: 11, color: '#d8c8e8', outline: null, maxWidth: width });
+    let yy = lines(ctx, font, card.text, tx, y + 38, width, '#e8dcef');
+    yy += 3 + drawChips(ctx, font, card.chips, tx, yy + 2, width, 10);
+    for (const row of card.threats) yy = lines(ctx, font, row.text, tx, yy, width, row.colour ?? '#e8dcef');
+}
+
+/** Small words wrapped within a width; returns the y under them. */
+function lines(ctx, font, words, x, y, width, colour) {
+    let yy = y;
+    for (const line of wrapLines(ctx, font, words, 11, width)) {
+        font.draw(ctx, line, x, yy, { size: 11, color: colour, outline: null });
+        yy += 15;
+    }
+    return yy;
+}
 
 /** A codex line: the name, with its one-line description underneath. */
 function codexEntry(ctx, font, entry, x, y, width) {

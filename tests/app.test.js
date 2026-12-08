@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { App } from '../js/game/app/App.js';
 import { perform } from '../js/game/app/actions.js';
-import { costChips, describe, frameText } from '../js/game/app/describe.js';
+import { costChips, describe, enemyCard, frameText } from '../js/game/app/describe.js';
+import { messagesFor } from '../js/game/app/messages.js';
 import { hintFor } from '../js/game/app/hints.js';
 import { towerCost } from '../js/game/sim/commands.js';
 import { siteKind } from '../js/game/sim/world.js';
@@ -367,4 +368,29 @@ test('the extractor and outpost prices show item by item, and their buttons grey
     app.state.stock = { stone: 4, wood: 3, iron: 0 };
     assert.deepEqual(chipTexts(describe(app.state, app.ui.selection)), [['4 Stone', '3 Wood', '2 Iron (you have 0)']]);
     assert.equal(app.widgets().find(byAction('outpost')).why, 'Still needed: 2 Iron');
+});
+
+test('the codex has a page of enemies: weaknesses, and who smashes buildings', () => {
+    const { app } = makeApp();
+    app.newGame();
+    pressWidget(app, byAction('openCodex'));
+    pressWidget(app, byAction('codexPage', { page: 'enemies' }));
+    assert.equal(app.ui.codexPage, 'enemies');
+    const golem = enemyCard('golem');
+    assert.deepEqual(golem.threats.map((r) => r.text), ['Smashes buildings within 1.3 tiles (10 damage every 2.0 s).']);
+    assert.match(golem.hp, /At the Heart: -4/);
+    assert.equal(enemyCard('slime').threats.length, 0);
+    const colossus = enemyCard('colossus');
+    assert.equal(colossus.chips[0].text, 'Takes full: arcane', 'with no weakness, what it takes in full shows instead');
+    pressWidget(app, byAction('codexPage', { page: 'lore' }));
+    assert.equal(app.ui.codexPage, 'lore');
+});
+
+test('a fallen building names what brought it down', () => {
+    const { app } = makeApp();
+    app.newGame();
+    const text = (by) => messagesFor(app.state, { type: 'destroyed', kind: 'tower', id: 1, x: 0, y: 0, by })[0].text;
+    assert.equal(text('golem'), 'A tower fell! Its materials are lost. Brought down by: Stone Golem.');
+    assert.equal(text('fire'), 'A tower fell! Its materials are lost. Brought down by: fire.');
+    assert.equal(text(null), 'A tower fell! Its materials are lost.');
 });

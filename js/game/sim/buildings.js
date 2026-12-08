@@ -21,13 +21,14 @@ export function updateBuildings(state, dt, events) {
         if (b.kind === 'extractor') gather(state, b, dt, events);
         if (b.burning > 0) {
             b.hp -= BUILDING_FIRE.dps * dt;
+            b.hitBy = 'fire';
             b.burning = Math.max(0, b.burning - dt);
         }
         if (b.kind === 'tower' && b.spec.regen > 0) b.hp = Math.min(b.maxHp, b.hp + b.spec.regen * dt);
     }
     if (!state.buildings.some((b) => b.hp <= 0)) return;
     for (const b of state.buildings) {
-        if (b.hp <= 0) events.push({ type: 'destroyed', id: b.id, kind: b.kind, x: b.x, y: b.y });
+        if (b.hp <= 0) events.push({ type: 'destroyed', id: b.id, kind: b.kind, x: b.x, y: b.y, by: b.hitBy ?? null });
     }
     state.buildings = state.buildings.filter((b) => b.hp > 0);
 }

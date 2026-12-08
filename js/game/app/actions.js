@@ -78,6 +78,7 @@ const ACTIONS = {
     fuse: (app, { times }) => fuse(app, times),
     openForge: (app) => { app.ui.panel = app.ui.panel === 'forge' ? null : 'forge'; },
     openCodex: (app) => { app.ui.panel = app.ui.panel === 'codex' ? null : 'codex'; },
+    codexPage: (app, { page }) => { app.ui.codexPage = page; },
     openTower,
     towerSlot,
     clearTower: (app) => {

@@ -50,8 +50,11 @@ greyed button, pressed, says what it lacks.
    mechanism and core. Each tower frame costs more stone than the last.
    Taking a tower down gives back its materials but not the frame.
 4. **Defend.** Towers aim at the enemy furthest along the path. Golems and
-   the Colossus smash buildings near the path. From wave 3, Outposts claim
-   more land.
+   the Colossus smash buildings near the path: each blow swipes red from the
+   enemy to the building, rings its tile and shows the damage, and a fallen
+   building's message names what brought it down. The Codex's Enemies page
+   lists every enemy's weaknesses, resistances and threats. From wave 3,
+   Outposts claim more land.
 
 ### Properties (12)
 

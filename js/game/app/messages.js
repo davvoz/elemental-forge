@@ -19,7 +19,7 @@ export function messagesFor(state, event) {
         case 'unlocked': return [{ text: unlockText(event.id), colour: GOLD }];
         case 'called': return event.bonus > 0 ? [{ text: t('msg.called', { n: event.bonus }), colour: VIOLET }] : [];
         case 'leaked': return [{ text: t('msg.leaked'), colour: RED }];
-        case 'destroyed': return [{ text: t(FELL[event.kind] ?? 'msg.towerFell'), colour: RED }];
+        case 'destroyed': return [{ text: fellText(event), colour: RED }];
         case 'ignited': return [{ text: t('msg.ignited'), colour: '#ff9a3c' }];
         case 'victory': return [{ text: t('msg.victory'), colour: GOLD }];
         case 'spawned': return firstSighting(state, event);
@@ -28,6 +28,14 @@ export function messagesFor(state, event) {
 }
 
 const FELL = Object.freeze({ tower: 'msg.towerFell', extractor: 'msg.extractorFell', outpost: 'msg.outpostFell' });
+
+/** A building fell: which, and what brought it down (an enemy, or fire), when known. */
+function fellText(event) {
+    const fell = t(FELL[event.kind] ?? 'msg.towerFell');
+    if (!event.by) return fell;
+    const name = event.by === 'fire' ? t('msg.byFire') : enemyName(event.by);
+    return `${fell} ${t('msg.culprit', { name })}`;
+}
 
 function waveText(number) {
     return number > FINAL_WAVE ? t('msg.waveEndless', { n: number }) : t('msg.wave', { n: number, total: FINAL_WAVE });

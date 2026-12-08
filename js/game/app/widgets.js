@@ -104,6 +104,20 @@ function infoWidgets(app) {
 
 const closeButton = (rect = PANEL) => icon('close', { x: rect.x + rect.w - 58, y: rect.y + 12, w: 44, h: 44 }, 'close', { type: 'close' });
 
+const CODEX_TABS = Object.freeze(['lore', 'enemies']);
+const TAB_W = 150;
+
+/** The codex's tabs (what was found, the enemies) and its close button. */
+function codexWidgets(app) {
+    const right = PANEL.x + PANEL.w - 70;
+    const tabs = CODEX_TABS.map((page, i) => {
+        const rect = { x: right - (CODEX_TABS.length - i) * (TAB_W + 8), y: PANEL.y + 10, w: TAB_W, h: 40 };
+        const label = t(page === 'lore' ? 'codex.tabLore' : 'codex.tabEnemies');
+        return button(`codexTab:${page}`, rect, label, { type: 'codexPage', page }, app.ui.codexPage === page ? 'primary' : 'secondary');
+    });
+    return [...tabs, closeButton()];
+}
+
 function forgeWidgets(app) {
     const count = forgeSlots(app.state);
     const slots = slotRects(count);
@@ -200,7 +214,7 @@ export function buildWidgets(app) {
     const list = [...headerWidgets(app), ...storeWidgets(app)];
     if (app.ui.panel === 'forge') list.push(...forgeWidgets(app));
     else if (app.ui.panel === 'tower') list.push(...towerWidgets(app));
-    else if (app.ui.panel === 'codex') list.push(closeButton());
+    else if (app.ui.panel === 'codex') list.push(...codexWidgets(app));
     else list.push(...valleyWidgets(app));
     if (app.ui.panel !== 'forge' && app.ui.panel !== 'tower') list.push(...infoWidgets(app));
     return list;

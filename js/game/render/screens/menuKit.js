@@ -46,7 +46,8 @@ export function drawBackdrop(ctx, scene, app, time, { shift = 172, scale = 1, ve
     drawSky(ctx);
     ctx.save();
     ctx.translate(MAP.cx + shift + Math.sin(time * 0.13) * 10, MAP.cy + Math.sin(time * 0.09) * 6);
-    ctx.scale(scale, scale);
+    // as big as on a 16:9 screen, however much a longer one enlarges it in the game
+    ctx.scale(scale / app.iso.zoom, scale / app.iso.zoom);
     // the land stands where the game puts it (the valley's middle, on a wide screen too)
     ctx.translate(-app.map.cx, -app.map.cy);
     scene.world.draw(ctx, app, scene.effects, scene.fonts.body, time);

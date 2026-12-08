@@ -46,7 +46,8 @@ npm run serve        # http://localhost:8080
 Any static server works too: it is one `index.html`, plain ES modules and
 one canvas, with all the art drawn in code. The layout is landscape,
 1280×720, scaled to fit. A longer screen (a phone's) gets a wider world
-instead of black bars, up to 1760×720: the valley takes the width added.
+instead of black bars, up to 1760×720: the valley takes the width added,
+and the field is drawn bigger to fill it.
 On a phone the game goes full screen at the first touch (a switch in the
 settings turns it off; an iPhone's Safari has no full screen) and asks to
 be turned when held upright.
@@ -199,7 +200,10 @@ How the pieces fit:
   views move their parts that keep elsewhere (the game's column, its
   panel) with `shiftedBy`. Backgrounds fill the whole canvas with
   `fillScreen`. The valley is `app.map` (`mapArea`), wider by the width
-  added.
+  added. The field is enlarged to fill it (`fitZoom` in `render/iso.js`,
+  never below 1, so 16:9 is as designed): what stands on it is drawn
+  through `iso.lens(ctx)`, and points pressed go back through
+  `iso.unzoom` before `toTile`.
 - The look is a refined cartoon, set in two places: `config/palette.js`
   (muted colours, `GLASS` for the dark matte panels, `TEXT` for the words'
   colours, `BUTTON_COLOURS`) and `render/ink.js` (`INK_WEIGHT`, how thick

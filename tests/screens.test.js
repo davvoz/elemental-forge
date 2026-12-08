@@ -88,13 +88,19 @@ test('on every screen, in every language, on a 16:9 screen and the longest, the 
     setLanguage('en');
 });
 
+/** Where a tile is seen: its point on the field, through the lens that enlarges the field. */
+function seenAt(iso, x, y) {
+    const p = iso.toScreen(x, y);
+    return { x: iso.cx + (p.x - iso.cx) * iso.zoom, y: iso.cy + (p.y - iso.cy) * iso.zoom };
+}
+
 test('a long screen: the column keeps to the right, the turning buttons to the left, the panel to the valley\'s middle, and the valley widens', () => {
     const { app } = makeApp(allSlots());
     app.newGame('valley');
     const byId = (id) => app.widgets().find((w) => w.id === id);
     const pressTile = (x, y) => {
         app.ui.selection = null;
-        app.press(app.iso.toScreen(x, y));
+        app.press(seenAt(app.iso, x, y));
         return app.ui.selection;
     };
     const { heart } = app.grid;
@@ -112,6 +118,20 @@ test('a long screen: the column keeps to the right, the turning buttons to the l
     assert.equal(close.x, PANEL.x + PANEL.w - 58 + spare / 2, 'the panel sits in the valley\'s middle');
     app.back();
     assert.deepEqual(pressTile(heart.x + 1, heart.y), narrow.picked, 'a press on the wider valley finds the same tile');
+});
+
+test('the field is enlarged to fill the valley of a long screen, and only there; it still fits in it', () => {
+    const { app } = makeApp(allSlots());
+    for (const mapId of ['valley', 'marsh']) {
+        app.newGame(mapId);
+        app.resize(WORLD.width);
+        assert.equal(app.iso.zoom, 1, `${mapId}: drawn as designed on a 16:9 screen`);
+        app.resize(MAX_WIDTH);
+        assert.ok(app.iso.zoom > 1.3, `${mapId}: bigger on a long one (${app.iso.zoom})`);
+        const { width, height } = app.grid;
+        const corners = [[-0.5, -0.5], [width - 0.5, -0.5], [width - 0.5, height - 0.5], [-0.5, height - 0.5]].map(([x, y]) => seenAt(app.iso, x, y));
+        for (const c of corners) assert.ok(c.x > 0 && c.x < app.map.w && c.y > 0 && c.y < app.map.h, `${mapId}: the field's corners stay in the valley`);
+    }
 });
 
 test('the menus keep to the middle of a long screen, the way back to the left, the language to the right', () => {

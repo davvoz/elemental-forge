@@ -12,6 +12,30 @@ export const CLIFF = 30;
 export const WATER_DROP = 5;
 export const PATH_DROP = 2;
 
+/** What stands on the far tiles (a portal, trees) rises this much above the field's top corner. */
+const HEADROOM = 22;
+/** The valley's edges kept clear round the field: at each side, above, below. */
+const CLEAR = Object.freeze({ side: 12, top: 6, bottom: 8 });
+
+/**
+ * How much the field is enlarged to fill a valley `area` with its middle at
+ * (area.cx, area.cy): as much as fits, but never smaller than drawn (so a
+ * 16:9 screen sees it as designed and a longer one sees it bigger).
+ * @param {{y: number, w: number, h: number, cy: number}} area @param {number} width @param {number} height in tiles
+ */
+export function fitZoom(area, width, height) {
+    const half = (width + height) / 2;
+    const across = half * TILE_W;
+    const above = (half * TILE_H) / 2 + HEADROOM;
+    const below = (half * TILE_H) / 2 + CLIFF;
+    const zoom = Math.min(
+        (area.w - 2 * CLEAR.side) / across,
+        (area.cy - area.y - CLEAR.top) / above,
+        (area.y + area.h - CLEAR.bottom - area.cy) / below,
+    );
+    return Math.max(1, zoom);
+}
+
 /** A tile's corners from its (-, -) corner, clockwise on the ground and on screen alike. */
 const CORNERS = Object.freeze([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]);
 
@@ -29,21 +53,35 @@ export class Iso {
     /** screen point of the field's middle */
     cx = 0;
     cy = 0;
+    /** how much the field is enlarged about its middle: everything on it is drawn through `lens` */
+    zoom = 1;
     #mx = 0;
     #my = 0;
     #cos = 1;
     #sin = 0;
 
     /**
-     * @param {{cx: number, cy: number, width: number, height: number, angle?: number}} place
-     *   where the field's middle sits on screen, its size in tiles, and how far it is turned (radians)
+     * @param {{cx: number, cy: number, width: number, height: number, angle?: number, zoom?: number}} place
+     *   where the field's middle sits on screen, its size in tiles, how far it is turned (radians) and enlarged
      */
-    place({ cx, cy, width, height, angle = 0 }) {
+    place({ cx, cy, width, height, angle = 0, zoom = 1 }) {
         this.cx = cx;
         this.cy = cy;
+        this.zoom = zoom;
         this.#mx = (width - 1) / 2;
         this.#my = (height - 1) / 2;
         ({ cos: this.#cos, sin: this.#sin } = turnOf(angle));
+    }
+
+    /** Draws what follows enlarged about the field's middle: the field's points (toScreen) land where they are seen. */
+    lens(ctx) {
+        ctx.translate(this.cx * (1 - this.zoom), this.cy * (1 - this.zoom));
+        ctx.scale(this.zoom, this.zoom);
+    }
+
+    /** A point seen on screen as the field's point under it (the lens undone), for toTile and picking. */
+    unzoom(point) {
+        return { x: this.cx + (point.x - this.cx) / this.zoom, y: this.cy + (point.y - this.cy) / this.zoom };
     }
 
     /** A point on the grid, turned about the field's middle. */

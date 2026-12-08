@@ -1,5 +1,5 @@
 import { TEXT } from '../config/palette.js';
-import { Iso } from '../render/iso.js';
+import { Iso, fitZoom } from '../render/iso.js';
 import { ENEMIES } from '../config/enemies.js';
 import { createProgress, knownFrom, openedBy, progressFromSave, recordGame } from '../sim/progress.js';
 import { fromSave, toSave } from '../sim/save.js';
@@ -343,7 +343,7 @@ export class App {
             return;
         }
         this.ui.hoverWidget = this.widgetAt(point)?.id ?? null;
-        const tile = this.screen === 'play' && inside(this.map, point) && !this.ui.panel ? this.iso.toTile(point.x, point.y) : null;
+        const tile = this.screen === 'play' && inside(this.map, point) && !this.ui.panel ? this.#tileAt(point) : null;
         this.ui.hoverTile = tile && this.#onMap(tile) ? tile : null;
     }
 
@@ -384,8 +384,14 @@ export class App {
     }
 
     #placeView() {
-        const { cx, cy } = this.map;
-        this.iso.place({ cx, cy, width: this.grid.width, height: this.grid.height, angle: this.ui.angle });
+        const { map, grid } = this;
+        this.iso.place({ cx: map.cx, cy: map.cy, width: grid.width, height: grid.height, angle: this.ui.angle, zoom: fitZoom(map, grid.width, grid.height) });
+    }
+
+    /** The tile under a point seen on screen. */
+    #tileAt(point) {
+        const p = this.iso.unzoom(point);
+        return this.iso.toTile(p.x, p.y);
     }
 
     #onMap(tile) {
@@ -399,7 +405,7 @@ export class App {
             this.cue('tap');
             return;
         }
-        const tile = this.iso.toTile(point.x, point.y);
+        const tile = this.#tileAt(point);
         if (!this.#onMap(tile)) {
             this.ui.selection = null;
             return;
@@ -409,7 +415,8 @@ export class App {
         this.cue('tap');
     }
 
-    #enemyAt(point) {
+    #enemyAt(seen) {
+        const point = this.iso.unzoom(seen);
         let best = null;
         let bestDistance = PICK_RADIUS;
         for (const e of this.state.enemies) {

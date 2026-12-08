@@ -24,21 +24,26 @@ export class WorldView {
         const grid = gridFor(state.mapId);
         const { map } = app;
         ctx.drawImage(this.#groundFor(state, iso, grid, app.ui.angle, map), map.x, map.y);
+        ctx.save();
+        iso.lens(ctx);
         this.#drawMarks(ctx, app);
         this.#drawSprites(ctx, app, grid, time);
         this.#drawBeams(ctx, app);
         this.#drawShots(ctx, app);
         effects.draw(ctx, iso, font);
+        ctx.restore();
     }
 
-    /** The ground's picture, as big as the valley (wider on a long screen). */
+    /** The ground's picture, as big as the valley (wider on a long screen), the field enlarged in it. */
     #groundFor(state, iso, grid, angle, map) {
-        const key = `${angle}|${map.w}x${map.h}|${JSON.stringify(claims(state))}`;
+        const key = `${angle}|${map.w}x${map.h}|${iso.zoom}|${JSON.stringify(claims(state))}`;
         if (this.#ground && key === this.#groundKey) return this.#ground;
         this.#groundKey = key;
         if (this.#ground?.width !== map.w || this.#ground?.height !== map.h) this.#ground = makeCanvas(map.w, map.h);
         const g = this.#ground.getContext('2d');
-        g.clearRect(0, 0, map.w, map.h);
+        g.setTransform(1, 0, 0, 1, -map.x, -map.y);
+        g.clearRect(map.x, map.y, map.w, map.h);
+        iso.lens(g);
         drawGround(g, iso, grid, (x, y) => inTerritory(state, x, y));
         return this.#ground;
     }

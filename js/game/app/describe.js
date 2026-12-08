@@ -230,6 +230,7 @@ function describeTile(state, x, y) {
     const building = buildingAt(state, x, y);
     if (building) return describeBuilding(state, building.id);
     if (tile.ground === 'heart') return { title: t('name.heart'), rows: [text(health(state.heart.hp, state.heart.maxHp)), text(t('info.heart'))], buttons: [] };
+    if (tile.wet) return { title: t('name.bog'), rows: [text(t('info.path')), text(t('info.bog'), TEXT.reaction)], buttons: [] };
     if (tile.ground === 'path') return { title: t('name.path'), rows: [text(t('info.path'))], buttons: [] };
     if (tile.ground === 'pond') return { title: t('name.pond'), rows: [text(t('info.pond'))], buttons: [] };
     const kind = siteKind(state, x, y);

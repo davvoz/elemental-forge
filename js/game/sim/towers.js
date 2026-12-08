@@ -1,5 +1,6 @@
 import { ENEMIES } from '../config/enemies.js';
 import { STRUCTURE } from '../config/towers.js';
+import { gridFor, leftToWalk } from './grid.js';
 import { hurt, strike } from './hits.js';
 import { newId } from './world.js';
 
@@ -27,11 +28,15 @@ function reaches(tower, enemy) {
     return distance(tower, enemy) <= tower.spec.range + ENEMIES[enemy.type].size;
 }
 
-/** The enemy furthest along the path within reach. */
+/** The enemy within reach nearest the Heart, whichever route it walks. */
 function pickTarget(state, tower) {
+    const grid = gridFor(state.mapId);
     let best = null;
+    let bestLeft = Infinity;
     for (const enemy of state.enemies) {
-        if (reaches(tower, enemy) && (!best || enemy.s > best.s)) best = enemy;
+        if (!reaches(tower, enemy)) continue;
+        const left = leftToWalk(grid, enemy);
+        if (left < bestLeft) [best, bestLeft] = [enemy, left];
     }
     return best;
 }

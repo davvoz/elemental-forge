@@ -1,3 +1,4 @@
+import { MAPS } from '../config/map.js';
 import { INK, PALETTE } from '../config/palette.js';
 import { blob, poly, groundShadow, inked } from './ink.js';
 import { CLIFF, TILE_H, TILE_W } from './iso.js';
@@ -38,19 +39,28 @@ function drawCliff(ctx, iso, grid) {
     ctx.restore();
 }
 
-function tileFill(tile, x, y) {
+/** A map's grass: its own look, or the palette's. */
+const lookOf = (grid) => ({ grass: PALETTE.grass, grassShade: PALETTE.grassShade, grassTuft: PALETTE.grassTuft, ...MAPS[grid.id]?.look });
+
+function tileFill(tile, x, y, look) {
     const even = (x + y) % 2 === 0;
+    if (tile.wet) return even ? PALETTE.bog : PALETTE.bogAlt;
     if (tile.ground === 'path') return even ? PALETTE.path : PALETTE.pathAlt;
     if (tile.ground === 'pond') return PALETTE.pond;
-    return even ? PALETTE.grass : PALETTE.grassShade;
+    return even ? look.grass : look.grassShade;
 }
 
-function drawTile(ctx, iso, tile, x, y) {
+function edgeOf(tile) {
+    if (tile.wet) return PALETTE.bogShade;
+    return tile.ground === 'path' ? PALETTE.pathShade : 'rgba(0,0,0,0.06)';
+}
+
+function drawTile(ctx, iso, tile, x, y, look) {
     const corners = iso.corners(x, y);
-    fillDiamond(ctx, corners, tileFill(tile, x, y), tile.ground === 'path' ? PALETTE.pathShade : 'rgba(0,0,0,0.06)', 1);
+    fillDiamond(ctx, corners, tileFill(tile, x, y, look), edgeOf(tile), 1);
     const c = iso.toScreen(x, y);
-    if (tile.ground === 'path' && (x * 7 + y * 3) % 4 === 0) blob(ctx, c.x + 6, c.y + 2, 2.5, 1.5, PALETTE.pathPebble, { line: 0 });
-    if (tile.ground === 'pond') {
+    if (tile.ground === 'path' && !tile.wet && (x * 7 + y * 3) % 4 === 0) blob(ctx, c.x + 6, c.y + 2, 2.5, 1.5, PALETTE.pathPebble, { line: 0 });
+    if (tile.ground === 'pond' || tile.wet) {
         ctx.strokeStyle = PALETTE.ripple;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -58,7 +68,7 @@ function drawTile(ctx, iso, tile, x, y) {
         ctx.stroke();
     }
     if (tile.ground === 'grass' && !tile.node && (x * 5 + y * 11) % 7 === 0) {
-        ctx.strokeStyle = PALETTE.grassTuft;
+        ctx.strokeStyle = look.grassTuft;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(c.x - 4, c.y + 3);
@@ -110,10 +120,11 @@ function drawClaimEdges(ctx, iso, grid, held) {
  */
 export function drawGround(ctx, iso, grid, held) {
     drawCliff(ctx, iso, grid);
+    const look = lookOf(grid);
     for (let sum = 0; sum < grid.width + grid.height; sum++) {
         for (let x = 0; x < grid.width; x++) {
             const y = sum - x;
-            if (y >= 0 && y < grid.height) drawTile(ctx, iso, grid.tiles[y][x], x, y);
+            if (y >= 0 && y < grid.height) drawTile(ctx, iso, grid.tiles[y][x], x, y, look);
         }
     }
     for (let y = 0; y < grid.height; y++) {

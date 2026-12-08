@@ -51,7 +51,9 @@ async function main() {
         settingsSlot: new SaveSlot('elemental-forge.settings', null),
         progressSlot: new SaveSlot('elemental-forge.progress', null),
     };
-    const app = new App({ effects, audio }, slots, { language: pickLanguage(navigator.languages ?? [navigator.language]) });
+    const query = new URLSearchParams(location.search);
+    // ?allworlds: every world open, to try them without winning the one before
+    const app = new App({ effects, audio }, slots, { language: pickLanguage(navigator.languages ?? [navigator.language]), openAll: query.has('allworlds') });
     const renderer = new Renderer(canvas, viewport, fonts, effects);
 
     const fit = () => {
@@ -81,7 +83,7 @@ async function main() {
     });
     loop.start();
     // for the screenshot tool and the console
-    if (new URLSearchParams(location.search).has('debug')) Object.assign(globalThis, { app, renderer });
+    if (query.has('debug')) Object.assign(globalThis, { app, renderer });
 }
 
 main();

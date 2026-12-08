@@ -1,5 +1,5 @@
 import { FIRST_WAVE_IN, START_STOCK } from './tuning.js';
-import { ENDLESS_FROM, WAVES } from './waves.js';
+import { ENDLESS_FROM, MARSH_WAVES, WAVES } from './waves.js';
 
 /**
  * The worlds, in the order they open: each its own map, waves and stores
@@ -25,7 +25,10 @@ export const WORLDS = Object.freeze([
         id: 'valley', after: null, colour: '#d4874c',
         map: 'valley', waves: WAVES, endlessFrom: ENDLESS_FROM, startStock: START_STOCK, firstWaveIn: FIRST_WAVE_IN,
     }),
-    Object.freeze({ id: 'marsh', after: 'valley', colour: '#4f9a92', soon: true }),
+    Object.freeze({
+        id: 'marsh', after: 'valley', colour: '#4f9a92',
+        map: 'marsh', waves: MARSH_WAVES, endlessFrom: ENDLESS_FROM, startStock: START_STOCK, firstWaveIn: FIRST_WAVE_IN,
+    }),
 ]);
 
 /** The first world: where a new player starts. */

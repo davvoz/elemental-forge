@@ -42,7 +42,7 @@ export function startWave(state, events) {
     wave.number += 1;
     const groups = wavePlan(worldIn(state), wave.number);
     const scale = hpScale(wave.number);
-    for (const g of groups) wave.spawns.push({ enemy: g.enemy, left: g.count, every: g.every ?? 1, wait: g.delay ?? 0, scale, wave: wave.number });
+    for (const g of groups) wave.spawns.push({ enemy: g.enemy, left: g.count, every: g.every ?? 1, wait: g.delay ?? 0, scale, wave: wave.number, from: g.from ?? 0 });
     wave.timer = spawnTime(groups) + WAVE_GAP;
     events.push({ type: 'wave', number: wave.number });
     for (const unlock of UNLOCKS) {
@@ -53,12 +53,15 @@ export function startWave(state, events) {
     }
 }
 
-/** @param {import('./world.js').State} state @param {string} type @param {number} scale @param {number} [waveNumber] */
-export function spawnEnemy(state, type, scale, events, waveNumber = 0) {
+/**
+ * An enemy out of a portal (`route`: which one, as the map lists them).
+ * @param {import('./world.js').State} state @param {string} type @param {number} scale @param {number} [waveNumber] @param {number} [route]
+ */
+export function spawnEnemy(state, type, scale, events, waveNumber = 0, route = 0) {
     const kind = ENEMIES[type];
-    const start = gridFor(state.mapId).path[0];
+    const start = gridFor(state.mapId).routes[route].path[0];
     const hp = Math.round(kind.hp * scale);
-    const enemy = { id: newId(state), type, wave: waveNumber, hp, maxHp: hp, s: 0, x: start.x, y: start.y, status: {}, smashTimer: 0 };
+    const enemy = { id: newId(state), type, wave: waveNumber, route, hp, maxHp: hp, s: 0, x: start.x, y: start.y, status: {}, smashTimer: 0 };
     state.enemies.push(enemy);
     events.push({ type: 'spawned', id: enemy.id, enemy: type });
     return enemy;
@@ -68,7 +71,7 @@ function updateSpawns(state, dt, events) {
     for (const group of state.wave.spawns) {
         group.wait -= dt;
         while (group.wait <= 0 && group.left > 0) {
-            spawnEnemy(state, group.enemy, group.scale, events, group.wave);
+            spawnEnemy(state, group.enemy, group.scale, events, group.wave, group.from ?? 0);
             group.left -= 1;
             group.wait += group.every;
         }

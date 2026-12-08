@@ -14,8 +14,12 @@ then keep going as long as you can.
 The game is a row of **worlds**, each with its own map, waves and twist.
 Winning one opens the next. The Codex travels with you: the reactions
 seen and the materials made are known in every world and every new game.
-The stores start afresh each time. The Ember Vale is open from the start;
-the Marsh of Two Portals is shown as coming soon.
+The stores start afresh each time.
+
+| World | Twist |
+|---|---|
+| Ember Vale | One portal, one path. Open from the start |
+| Marsh of Two Portals | Two portals, two paths that meet before the Heart. Where they meet the path is flooded: whatever walks it comes out wet (shock strikes it twice, frost freezes it, an Emberling sets nothing alight); what flies stays dry. Opens when the Vale is won |
 
 Play is free: no accounts, no leaderboard. The game saves itself in the
 browser (localStorage) every few seconds, and when the tab is hidden. The
@@ -56,7 +60,7 @@ greyed button, pressed, says what it lacks.
 3. **Build.** Tap a free tile in your land, then pick the structure,
    mechanism and core. Each tower frame costs more stone than the last.
    Taking a tower down gives back its materials but not the frame.
-4. **Defend.** Towers aim at the enemy furthest along the path. Golems and
+4. **Defend.** Towers aim at the enemy nearest the Heart. Golems and
    the Colossus smash buildings near the path: each blow swipes red from the
    enemy to the building, rings its tile and shows the damage, and a fallen
    building's message names what brought it down. The Codex's Enemies page
@@ -122,13 +126,14 @@ range, health, and how well it does against each kind of enemy.
 | Enemy | Notes |
 |---|---|
 | Bog Slime | Resists blows, burns well |
-| Emberling | Fast and fireproof. Sets oily towers alight; water hurts it |
+| Emberling | Fast and fireproof. Sets oily towers beside the path alight (not when wet); water hurts it |
 | Iron Beetle | Armoured; shock doubles and runs through it |
 | Wisp | Flies (roots miss it); immune to blows; weak to Arcana |
 | Stone Golem | Big and armoured; smashes buildings; freeze it, then strike |
 | Colossus | The boss: resists a little of everything; costs the Heart 10 |
 
-Waves are in `config/waves.js`. Enemy health grows 30% a wave. Wave 15,
+Waves are in `config/waves.js`, each group out of a portal (`from`).
+Enemy health grows 30% a wave. Wave 15,
 the final battle, is fought alone: the next waves wait until it is won.
 After it the waves repeat from wave 10 and keep growing.
 
@@ -195,9 +200,12 @@ Anything new that has a name also needs its words in every file of
   `MECHANISM_OF`, `CORE_EFFECTS`), then the art in `render/SpriteArt.js`.
 - **An enemy**: `config/enemies.js` and `config/waves.js`, then the art in
   `render/SpriteArt.js`.
-- **A world**: its map in `config/map.js`, its waves, and an entry in
+- **A world**: its map in `config/map.js` (as many `P` portals as it
+  likes: each gets its route to the Heart in `sim/grid.js`; `=` is flooded
+  path; `look` tints its grass), its waves, and an entry in
   `config/worlds.js` (with `after`: the world that opens it), then its
-  words under `worlds` in every text file.
+  words under `worlds` in every text file. Its card's picture is in
+  `EMBLEMS` in `render/Panels.js`.
 - **A language**: copy `text/en.js`, translate it (including `pair` and
   `graded`, which build material names in that language's word order), and
   add it to `LANGUAGES` in `text/i18n.js`.
@@ -208,9 +216,10 @@ Anything new that has a name also needs its words in every file of
 npm run check         # lint (ESLint + sonarjs, cognitive complexity ≤ 15), types (tsc --checkJs), tests
 npm test              # tests only
 npm run alchemy       # what every pair of base materials makes (--triples, --deep, --lang it)
-node tools/measure.js # balance: bots play whole games, report waves reached
+node tools/measure.js [seeds] [world]  # balance: bots play whole games, report waves reached
 node tools/shots.js "index.html?debug" out.png --size 1280x720 --eval "app.newGame()"
 ```
 
 `?debug` exposes `app` and `renderer` on `window`, for screenshots and the
-console.
+console. `?allworlds` opens every world, to try one without winning the one
+before (nothing is saved as won).

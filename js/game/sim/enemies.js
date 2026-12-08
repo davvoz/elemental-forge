@@ -1,18 +1,19 @@
 import { ENEMIES } from '../config/enemies.js';
-import { BUILDING_FIRE } from '../config/tuning.js';
-import { gridFor, pointAlong } from './grid.js';
+import { BUILDING_FIRE, STATUS } from '../config/tuning.js';
+import { gridFor, pointAlong, routeOf, tileAt } from './grid.js';
 import { speedOf, tickStatus } from './hits.js';
 import { give } from './stock.js';
 
 /**
- * The enemies' step: they suffer what burns and poisons them, walk the path,
- * smash and set fire to the buildings beside it, and hurt the Heart if they
- * reach it. The fallen leave Essence.
+ * The enemies' step: they suffer what burns and poisons them, walk their
+ * route (flooded path soaks them), smash and set fire to the buildings
+ * beside it, and hurt the Heart if they reach it. The fallen leave Essence.
  *
  * @typedef {import('./world.js').State} State
  */
 
-const IGNITE_RANGE = 0.85;
+/** How near a hot enemy sets an oily tower alight: beside the path (1 tile), not across a corner. */
+const IGNITE_RANGE = 1.2;
 
 function nearestBuilding(state, enemy, range) {
     let best = null;
@@ -49,14 +50,22 @@ function setAlight(state, enemy, events) {
     }
 }
 
-/** Walks one enemy on; true when it got to the Heart. */
+/** Walks one enemy on its route; true when it got to the Heart. */
 function walk(state, enemy, dt) {
     const grid = gridFor(state.mapId);
+    const route = routeOf(grid, enemy);
     enemy.s += speedOf(enemy) * dt;
-    const at = pointAlong(grid, enemy.s);
+    const at = pointAlong(route, enemy.s);
     enemy.x = at.x;
     enemy.y = at.y;
-    return enemy.s >= grid.length;
+    soakInBog(grid, enemy);
+    return enemy.s >= route.length;
+}
+
+/** Flooded path soaks what walks it (what flies stays dry). */
+function soakInBog(grid, enemy) {
+    if (ENEMIES[enemy.type].flying || !tileAt(grid, Math.round(enemy.x), Math.round(enemy.y))?.wet) return;
+    enemy.status.wet = Math.max(enemy.status.wet ?? 0, STATUS.bogSoak);
 }
 
 function leak(state, enemy, events) {

@@ -58,10 +58,11 @@ export class App {
     /**
      * @param {{effects: {add: Function, update: Function}, audio: {play: Function, setMuted: Function}}} parts
      * @param {{gameSlot: Slot, settingsSlot: Slot, progressSlot?: Slot}} slots
-     * @param {{language?: string}} [options]
+     * @param {{language?: string, openAll?: boolean}} [options] `openAll`: every world playable, to try them (nothing is saved as won)
      * @typedef {{load: Function, save: Function}} Slot
      */
-    constructor({ effects, audio }, { gameSlot, settingsSlot, progressSlot = memorySlot() }, { language = DEFAULT_LANGUAGE } = {}) {
+    constructor({ effects, audio }, { gameSlot, settingsSlot, progressSlot = memorySlot() }, { language = DEFAULT_LANGUAGE, openAll = false } = {}) {
+        this.openAll = openAll;
         this.#effects = effects;
         this.#audio = audio;
         this.#gameSlot = gameSlot;

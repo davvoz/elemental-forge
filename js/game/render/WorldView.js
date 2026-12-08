@@ -65,7 +65,7 @@ export class WorldView {
                 if (node) add(x, y, (p) => drawNode(ctx, node, p.x, p.y, time));
             }
         }
-        add(grid.portal.x, grid.portal.y, (p) => drawPortal(ctx, p.x, p.y, time));
+        for (const { portal } of grid.routes) add(portal.x, portal.y, (p) => drawPortal(ctx, p.x, p.y, time));
         add(grid.heart.x, grid.heart.y, (p) => drawHeart(ctx, p.x, p.y, time, state.heart.hp / state.heart.maxHp));
         for (const b of state.buildings) add(b.x, b.y, (p) => drawBuilding(ctx, p, b, state, time), 0.01);
         const selected = app.ui.selection?.kind === 'enemy' ? app.ui.selection.id : null;

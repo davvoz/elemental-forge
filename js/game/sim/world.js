@@ -32,7 +32,8 @@ import { gridFor, tileAt } from './grid.js';
  * @property {number} wave the wave it came with (0: none)
  * @property {number} hp
  * @property {number} maxHp
- * @property {number} s distance walked along the path
+ * @property {number} [route] the portal it came out of, as the map lists them (none in old saves: the first)
+ * @property {number} s distance walked along its route
  * @property {number} x
  * @property {number} y
  * @property {Record<string, number>} status seconds (wet, oiled, frozen, stunned, chilled), and burn/poison/slow strengths

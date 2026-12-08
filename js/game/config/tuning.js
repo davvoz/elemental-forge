@@ -68,4 +68,6 @@ export const STATUS = Object.freeze({
     flareRange: 1.1,
     /** water on a hot enemy: damage per point of soak */
     quench: 3,
+    /** seconds an enemy stays wet after walking out of flooded path */
+    bogSoak: 3,
 });

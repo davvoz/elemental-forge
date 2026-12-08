@@ -3,7 +3,7 @@ import { ENEMIES } from '../../js/game/config/enemies.js';
 import { COSTS, TICK_RATE } from '../../js/game/config/tuning.js';
 import { combine } from '../../js/game/sim/alchemy.js';
 import { buildExtractor, buildOutpost, buildTower, forge, specOf, towerCost } from '../../js/game/sim/commands.js';
-import { gridFor } from '../../js/game/sim/grid.js';
+import { gridFor, pathTiles, routeOf } from '../../js/game/sim/grid.js';
 import { effectiveDps } from '../../js/game/sim/matchup.js';
 import { step } from '../../js/game/sim/simulation.js';
 import { canAfford, costOf } from '../../js/game/sim/stock.js';
@@ -34,7 +34,7 @@ function tiles(state, wanted) {
 
 /** How much of the path a tower here would reach. */
 function coverage(state, site, range = 3) {
-    return gridFor(state.mapId).path.filter((p) => Math.hypot(p.x - site.x, p.y - site.y) <= range).length;
+    return pathTiles(gridFor(state.mapId)).filter((p) => Math.hypot(p.x - site.x, p.y - site.y) <= range).length;
 }
 
 function buildExtractors(state, events) {
@@ -165,14 +165,14 @@ export function think(state, style, events = []) {
  * @returns {{wave: number, won: boolean, lost: boolean, heart: number, towers: number, kinds: string[], kills: number, reach: number[]}}
  *   `reach`: how far along the path each wave's enemies got, in percent (100: one got to the Heart)
  */
-export function playGame(style, { seed = 1, maxWave = 15, maxSeconds = 2400 } = {}) {
-    const state = createWorld({ seed });
+export function playGame(style, { seed = 1, worldId = 'valley', maxWave = 15, maxSeconds = 2400 } = {}) {
+    const state = createWorld({ seed, worldId });
     const reach = [];
-    const length = gridFor(state.mapId).length;
+    const grid = gridFor(state.mapId);
     for (let t = 0; t < maxSeconds * TICK_RATE; t++) {
         if (t % TICK_RATE === 0) think(state, style);
         for (const e of step(state)) if (e.type === 'leaked') reach[state.wave.number] = 1;
-        for (const e of state.enemies) reach[e.wave] = Math.max(reach[e.wave] ?? 0, e.s / length);
+        for (const e of state.enemies) reach[e.wave] = Math.max(reach[e.wave] ?? 0, e.s / routeOf(grid, e).length);
         if (state.outcome || state.won || state.wave.number > maxWave + 5) break;
     }
     const towers = state.buildings.filter((b) => b.kind === 'tower');

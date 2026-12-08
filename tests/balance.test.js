@@ -24,3 +24,11 @@ const LAST_WAVES_REACH = 70;
 test('the last waves press: they get most of the way', () => {
     for (const game of [smith, plain]) assert.ok(Math.max(...game.reach.slice(12, 15)) >= LAST_WAVES_REACH, game.reach.join(' '));
 });
+
+const marsh = playGame('smith', { worldId: 'marsh' });
+
+test('the marsh: a player who forges and chooses wins it, the first waves do not reach the Heart, the last ones press', () => {
+    assert.equal(marsh.won, true, JSON.stringify(marsh));
+    assert.ok(marsh.reach.slice(0, 8).every((r) => r < 100), marsh.reach.join(' '));
+    assert.ok(Math.max(...marsh.reach.slice(12, 15)) >= LAST_WAVES_REACH, marsh.reach.join(' '));
+});

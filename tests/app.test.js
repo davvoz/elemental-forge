@@ -428,10 +428,11 @@ test('the worlds: the first is open, the next opens once it is won, and a closed
     pressWidget(app, byAction('worlds'));
     const card = (id) => app.widgets().find((w) => w.kind === 'world' && w.world === id);
     assert.equal(card('valley').status, 'open');
-    assert.equal(card('marsh').status, 'soon');
+    assert.equal(card('marsh').status, 'locked');
+    assert.match(card('marsh').why, /Ember Vale/);
     pressWidget(app, (w) => w.id === 'world:marsh');
     assert.equal(app.ui.screen, 'worlds', 'a closed world does not start');
-    assert.equal(app.ui.toasts.at(-1).text, 'Coming soon');
+    assert.equal(app.ui.toasts.at(-1).text, card('marsh').why);
     pressWidget(app, byAction('back'));
     assert.equal(app.ui.screen, 'title');
 
@@ -442,6 +443,28 @@ test('the worlds: the first is open, the next opens once it is won, and a closed
     const { app: again } = makeApp(slots);
     pressWidget(again, byAction('worlds'));
     assert.equal(again.widgets().find((w) => w.world === 'valley').status, 'won', 'the win outlasts a reload');
+    assert.equal(again.widgets().find((w) => w.world === 'marsh').status, 'open');
+    pressWidget(again, (w) => w.id === 'world:marsh');
+    assert.equal(again.ui.screen, 'play');
+    assert.deepEqual([again.state.worldId, again.state.mapId], ['marsh', 'marsh']);
+});
+
+test('?allworlds opens every world to try, and wins nothing', () => {
+    const slots = { gameSlot: memorySlot(), settingsSlot: memorySlot(), progressSlot: memorySlot() };
+    const { app } = makeApp(slots, { openAll: true });
+    pressWidget(app, byAction('worlds'));
+    pressWidget(app, (w) => w.id === 'world:marsh');
+    assert.equal(app.state.worldId, 'marsh');
+    app.save();
+    assert.deepEqual(slots.progressSlot.value?.won ?? [], []);
+});
+
+test('a flooded path says what it does to whoever walks it', () => {
+    const { app } = makeApp();
+    app.newGame('marsh');
+    const described = describe(app.state, { kind: 'tile', x: 10, y: 9 });
+    assert.equal(described.title, 'Flooded path');
+    assert.ok(described.rows.some((r) => /comes out wet/.test(r.text)));
 });
 
 test('the Codex travels between games: what was found is known in the next one, the stores start afresh', () => {
@@ -474,4 +497,12 @@ test('a game saved before the worlds comes back in the first world, and brings i
     assert.equal(again.hasSave, true);
     assert.equal(again.state.worldId, 'valley');
     assert.deepEqual(again.progress.materials.map((m) => m.id), app.state.codex.materials);
+});
+
+test('winning the valley says the marsh is open', () => {
+    const { app } = makeApp({ gameSlot: memorySlot(), settingsSlot: memorySlot(), progressSlot: memorySlot() });
+    app.newGame('valley');
+    app.state.won = true;
+    app.take([{ type: 'victory', wave: FINAL_WAVE }]);
+    assert.ok(app.ui.notices.some((n) => n.text === 'A new world is open: Marsh of Two Portals!'), JSON.stringify(app.ui.notices));
 });

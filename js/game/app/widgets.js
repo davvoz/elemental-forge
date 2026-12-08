@@ -175,7 +175,7 @@ function languageButton() {
 function worldStatus(app, world) {
     if (world.soon) return 'soon';
     if (app.progress.won.includes(world.id)) return 'won';
-    return isOpen(app.progress, world) ? 'open' : 'locked';
+    return (app.openAll || isOpen(app.progress, world)) ? 'open' : 'locked';
 }
 
 /** The choice of world: a card each (a closed one says what opens it), and the way back. */

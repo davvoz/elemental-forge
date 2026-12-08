@@ -1,6 +1,6 @@
 import { ENEMIES } from '../config/enemies.js';
 import { BASE_MATERIALS } from '../config/materials.js';
-import { COSTS, EXTRACT_EVERY } from '../config/tuning.js';
+import { COSTS, EXTRACT_EVERY, FRAME } from '../config/tuning.js';
 import { ranked } from '../sim/alchemy.js';
 import { frameCost } from '../sim/commands.js';
 import { gridFor, tileAt } from '../sim/grid.js';
@@ -31,6 +31,27 @@ export function costText(state, cost) {
 export function shortfallText(state, cost) {
     const short = missing(state.stock, cost);
     return Object.keys(short).length > 0 ? t('reason.missing', { cost: costText(state, short) }) : null;
+}
+
+/**
+ * A cost item by item, against the stores: "1 Wood" in green when there is
+ * enough, "4 Stone (you have 2)" in red when not.
+ * @returns {{text: string, colour: string, short: boolean}[]}
+ */
+export function costChips(state, cost) {
+    return Object.entries(cost).map(([id, n]) => {
+        const have = state.stock[id] ?? 0;
+        const name = state.materials[id] ? materialName(state.materials[id]) : id;
+        const short = have < n;
+        return { text: short ? t('tower.short', { n, name, have }) : `${n} ${name}`, colour: short ? '#ff8a8a' : '#8fe07a', short };
+    });
+}
+
+/** Where the frame's price comes from: its base, and how it grows with the towers standing. */
+export function frameText(state) {
+    const towers = state.buildings.filter((b) => b.kind === 'tower').length;
+    const name = materialName(state.materials[FRAME.material]);
+    return t('tower.frame', { base: FRAME.base, name, every: FRAME.framePer, towers });
 }
 
 /** A damage split as words: "60% fire, 40% physical". @param {Record<string, number>} split */
@@ -129,6 +150,8 @@ function describeBuilding(state, id) {
 function describeSite(state, x, y) {
     const buttons = [{ label: t('button.buildTower'), action: { type: 'openTower', x, y }, style: 'primary' }];
     const rows = [text(t('info.site1')), text(t('info.site2')), text(t('info.site3', { cost: costText(state, frameCost(state)) }))];
+    const short = shortfallText(state, frameCost(state));
+    if (short) rows.push(text(short, '#ff8a8a'));
     if (state.unlocked.outpost) {
         buttons.push({ label: t('button.outpost'), action: { type: 'outpost', x, y }, style: 'secondary' });
         rows.push(text(t('info.outpostCost', { cost: costText(state, COSTS.outpost) }), '#ffcf3f'));

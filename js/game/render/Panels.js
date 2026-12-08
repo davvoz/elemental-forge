@@ -3,9 +3,9 @@ import { PALETTE } from '../config/palette.js';
 import { PROPERTIES } from '../config/properties.js';
 import { REACTIONS } from '../config/reactions.js';
 import { DAMAGE_COLOURS } from '../config/palette.js';
-import { costText, effectChips, shortfallText, splitText } from '../app/describe.js';
+import { costChips, effectChips, frameText, shortfallText, splitText } from '../app/describe.js';
 import { CARD, PANEL, TOWER_SLOT_Y, slotRects } from '../app/layout.js';
-import { forgeSlots, frameCost, towerCost } from '../sim/commands.js';
+import { forgeSlots, towerCost } from '../sim/commands.js';
 import { costOf } from '../sim/stock.js';
 import { previewForge } from '../sim/codex.js';
 import { matchups } from '../sim/matchup.js';
@@ -132,15 +132,23 @@ function drawTowerPanel(ctx, font, app) {
         const text = slotSummary(i, app.state.materials[ids[i]].props);
         font.draw(ctx, text, rect.x + rect.w / 2, rect.y + rect.h + 30, { size: 11, color: '#e8dcef', align: 'center', outline: null, maxWidth: 160 });
     });
+    drawTowerCost(ctx, font, app, ids.filter(Boolean));
     if (!ids.every(Boolean)) {
         paragraph(ctx, font, t('tower.help'), PANEL.x + 30, PANEL.y + 316, PANEL.w - 60);
         return;
     }
     const spec = towerSpec(...ids.map((id) => app.state.materials[id].props));
     drawSpec(ctx, font, spec, PANEL.y + 294);
-    const cost = t('tower.cost', { parts: costText(app.state, costOf(ids)), frame: costText(app.state, frameCost(app.state)) });
-    font.draw(ctx, cost, PANEL.x + 30, PANEL.y + PANEL.h - 62, { size: 13, color: '#e8dcef', outline: null, maxWidth: 440 });
-    drawShortfall(ctx, font, shortfallText(app.state, towerCost(app.state, ids)), PANEL.y + PANEL.h - 40);
+}
+
+/** From the first tap: what the tower takes so far (the frame, then each part), each against the stores, and why the frame costs what it does. */
+function drawTowerCost(ctx, font, app, filled) {
+    const x = PANEL.x + 30;
+    const y = PANEL.y + PANEL.h - 86;
+    font.draw(ctx, t('tower.costLabel'), x, y + 4, { size: 13, color: '#ffffff' });
+    const label = font.measure(ctx, t('tower.costLabel'), 13) + 10;
+    const h = drawChips(ctx, font, costChips(app.state, towerCost(app.state, filled)), x + label, y, 470 - label, 12);
+    font.draw(ctx, frameText(app.state), x, y + h + 6, { size: 11, color: '#bba8cc', outline: null, maxWidth: 470 });
 }
 
 function drawSpec(ctx, font, spec, y) {

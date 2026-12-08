@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { App } from '../js/game/app/App.js';
 import { perform } from '../js/game/app/actions.js';
+import { costChips, describe, frameText } from '../js/game/app/describe.js';
 import { hintFor } from '../js/game/app/hints.js';
+import { towerCost } from '../js/game/sim/commands.js';
 import { siteKind } from '../js/game/sim/world.js';
 
 /**
@@ -266,4 +268,19 @@ test("the language: the browser's at first, then the one picked under the title 
     perform(again, { type: 'fuse', times: 1 });
     assert.equal(again.ui.toasts.at(-1).text, 'Materiali insufficienti.');
     makeApp();
+});
+
+test('the tower price shows before the slots are full: the frame first, each item against the stores', () => {
+    const { app } = makeApp();
+    app.newGame();
+    const site = firstSite(app);
+    for (let i = 0; i < 2; i++) app.state.buildings.push({ id: 900 + i, kind: 'tower', x: -1, y: -1 });
+    app.state.stock.stone = 1;
+    assert.deepEqual(costChips(app.state, towerCost(app.state, [])).map((c) => c.text), ['2 Stone (you have 1)'], 'empty slots: the frame alone');
+    assert.equal(frameText(app.state), 'The frame: 1 Stone, +1 for every 2 towers standing (you have 2).');
+    app.state.stock.wood = 5;
+    const chips = costChips(app.state, towerCost(app.state, ['wood']));
+    assert.deepEqual(chips.map((c) => [c.text, c.short]), [['1 Wood', false], ['2 Stone (you have 1)', true]]);
+    const info = describe(app.state, { kind: 'tile', ...site });
+    assert.ok(info.rows.some((r) => r.text === 'Still needed: 1 Stone'), 'the free tile warns before the panel opens');
 });

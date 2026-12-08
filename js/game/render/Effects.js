@@ -1,0 +1,233 @@
+import { INK, PALETTE, DAMAGE_COLOURS } from '../config/palette.js';
+import { TILE_H, TILE_W } from './iso.js';
+import { drawMaterial } from './MaterialArt.js';
+
+/**
+ * What the world's events look like for a moment: lightning, sprays,
+ * bursts, puffs, and the words of the reactions over the enemies
+ * ("Shatter!", "Conduct!"), so every rule at work shows itself.
+ * Positions are kept on the grid and projected when drawn.
+ */
+
+const WORDS = Object.freeze({
+    shatter: { text: 'Shatter!', colour: '#bdf0ff' },
+    conduct: { text: 'Conduct!', colour: '#ffd93b' },
+    freeze: { text: 'Frozen!', colour: '#a8e6ff' },
+    flare: { text: 'Flare!', colour: '#ff9a3c' },
+    steam: { text: 'Steam', colour: '#ffffff' },
+    thaw: { text: 'Thaw', colour: '#ffb0a0' },
+    doused: { text: 'Doused', colour: '#7fd0ff' },
+    quench: { text: 'Quench!', colour: '#7fd0ff' },
+    stun: { text: 'Stun', colour: '#fff36b' },
+    crit: { text: 'Crit!', colour: '#6fe3f2' },
+});
+const WORD_GAP = 0.3;
+const MAX_ITEMS = 220;
+
+export class Effects {
+    /** @type {object[]} */
+    #items = [];
+    #lastWord = new Map();
+    #time = 0;
+
+    /** @param {object} event @param {import('../sim/world.js').State} state */
+    add(event, state) {
+        const make = this.#makers[event.type];
+        if (make && this.#items.length < MAX_ITEMS) make(event, state);
+    }
+
+    update(dt) {
+        this.#time += dt;
+        for (const item of this.#items) item.age += dt;
+        this.#items = this.#items.filter((item) => item.age < item.life);
+    }
+
+    #push(item) {
+        this.#items.push({ age: 0, ...item });
+    }
+
+    #makers = {
+        reaction: (e) => {
+            const word = WORDS[e.id];
+            if (!word || this.#time - (this.#lastWord.get(e.id) ?? -1) < WORD_GAP) return;
+            this.#lastWord.set(e.id, this.#time);
+            this.#push({ kind: 'word', x: e.x, y: e.y, life: 1, ...word });
+        },
+        hurt: (e) => {
+            if (e.amount >= 1) this.#push({ kind: 'spark', x: e.x, y: e.y, life: 0.18, colour: DAMAGE_COLOURS[e.kind] ?? '#ffffff' });
+        },
+        arc: (e) => this.#push({ kind: 'arc', points: e.points, life: e.small ? 0.12 : 0.2, seed: Math.random() }),
+        spray: (e, state) => {
+            const tower = state.buildings.find((b) => b.id === e.tower);
+            if (tower) this.#push({ kind: 'spray', x: tower.x, y: tower.y, angle: e.angle, range: e.range, cone: e.cone, life: 0.25, colour: this.#coreColour(state, tower) });
+        },
+        nova: (e, state) => this.#push({ kind: 'ring', x: e.x, y: e.y, range: e.range, life: 0.35, colour: this.#towerColour(state, e.tower) }),
+        roots: (e) => this.#push({ kind: 'roots', x: e.x, y: e.y, range: e.range, life: 0.4 }),
+        burst: (e) => this.#push({ kind: 'ring', x: e.x, y: e.y, range: Math.max(0.5, e.radius), life: 0.3, colour: PALETTE.fireMid }),
+        killed: (e) => this.#push({ kind: 'poof', x: e.x, y: e.y, life: 0.6, essence: e.essence }),
+        gathered: (e, state) => this.#push({ kind: 'gathered', x: e.x, y: e.y, life: 0.9, material: state.materials[e.material] }),
+        built: (e) => this.#push({ kind: 'dust', x: e.x, y: e.y, life: 0.45 }),
+        dismantled: (e) => this.#push({ kind: 'dust', x: e.x, y: e.y, life: 0.45 }),
+        destroyed: (e) => this.#push({ kind: 'dust', x: e.x, y: e.y, life: 0.8 }),
+        smash: (e) => this.#push({ kind: 'dust', x: e.x, y: e.y, life: 0.3 }),
+        leaked: () => this.#push({ kind: 'flash', x: 0, y: 0, life: 0.5 }),
+    };
+
+    #coreColour(state, tower) {
+        return state.materials[tower.materials[2]]?.colour ?? '#ffffff';
+    }
+
+    #towerColour(state, id) {
+        const tower = state.buildings.find((b) => b.id === id);
+        return tower ? this.#coreColour(state, tower) : '#ffffff';
+    }
+
+    /** @param {CanvasRenderingContext2D} ctx @param {import('./iso.js').Iso} iso */
+    draw(ctx, iso, font) {
+        for (const item of this.#items) this.#draw[item.kind]?.(ctx, iso, item, font);
+    }
+
+    /** True while the Heart was just hit (the screen's edge flashes red). */
+    get heartFlash() {
+        const flash = this.#items.find((i) => i.kind === 'flash');
+        return flash ? 1 - flash.age / flash.life : 0;
+    }
+
+    #draw = {
+        word: (ctx, iso, item, font) => {
+            const p = iso.toScreen(item.x, item.y);
+            const k = item.age / item.life;
+            ctx.save();
+            ctx.globalAlpha = 1 - k * k;
+            font.draw(ctx, item.text, p.x, p.y - 40 - k * 22, { size: 14, color: item.colour, align: 'center' });
+            ctx.restore();
+        },
+        spark: (ctx, iso, item) => {
+            const p = iso.toScreen(item.x, item.y);
+            const k = item.age / item.life;
+            ctx.save();
+            ctx.globalAlpha = 1 - k;
+            ctx.fillStyle = item.colour;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y - 12, 4 + k * 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        },
+        arc: (ctx, iso, item) => drawLightning(ctx, item.points.map((q) => iso.toScreen(q.x, q.y)), item.seed, 1 - item.age / item.life),
+        spray: (ctx, iso, item) => {
+            const c = iso.toScreen(item.x, item.y);
+            const k = item.age / item.life;
+            ctx.save();
+            ctx.globalAlpha = 0.55 * (1 - k);
+            ctx.fillStyle = item.colour;
+            ctx.beginPath();
+            ctx.moveTo(c.x, c.y - 14);
+            for (let i = 0; i <= 8; i++) {
+                const a = item.angle - item.cone + (2 * item.cone * i) / 8;
+                const q = iso.toScreen(item.x + Math.cos(a) * item.range * (0.5 + k * 0.5), item.y + Math.sin(a) * item.range * (0.5 + k * 0.5));
+                ctx.lineTo(q.x, q.y - 8);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        },
+        ring: (ctx, iso, item) => {
+            const c = iso.toScreen(item.x, item.y);
+            const k = item.age / item.life;
+            const r = item.range * (0.3 + 0.7 * k);
+            ctx.save();
+            ctx.globalAlpha = 1 - k;
+            ctx.strokeStyle = item.colour;
+            ctx.lineWidth = 6 * (1 - k) + 1;
+            ctx.beginPath();
+            ctx.ellipse(c.x, c.y, (r * TILE_W) / Math.SQRT2, (r * TILE_H) / Math.SQRT2, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        },
+        roots: (ctx, iso, item) => {
+            const k = item.age / item.life;
+            ctx.save();
+            ctx.globalAlpha = 1 - k;
+            for (let i = 0; i < 7; i++) {
+                const a = (i / 7) * Math.PI * 2;
+                const q = iso.toScreen(item.x + Math.cos(a) * item.range * 0.7, item.y + Math.sin(a) * item.range * 0.7);
+                ctx.fillStyle = PALETTE.leafShade;
+                ctx.strokeStyle = INK;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(q.x - 4, q.y);
+                ctx.lineTo(q.x, q.y - 14 * Math.sin(k * Math.PI));
+                ctx.lineTo(q.x + 4, q.y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
+            ctx.restore();
+        },
+        poof: (ctx, iso, item, font) => {
+            const p = iso.toScreen(item.x, item.y);
+            const k = item.age / item.life;
+            ctx.save();
+            ctx.globalAlpha = 1 - k;
+            ctx.fillStyle = '#ffffff';
+            for (let i = 0; i < 5; i++) {
+                const a = (i / 5) * Math.PI * 2;
+                ctx.beginPath();
+                ctx.arc(p.x + Math.cos(a) * 14 * k, p.y - 10 + Math.sin(a) * 7 * k, 5 * (1 - k) + 1, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            if (item.essence) font.draw(ctx, `+${item.essence}`, p.x, p.y - 30 - k * 16, { size: 11, color: PALETTE.arcane, align: 'center' });
+            ctx.restore();
+        },
+        gathered: (ctx, iso, item) => {
+            const p = iso.toScreen(item.x, item.y);
+            const k = item.age / item.life;
+            ctx.save();
+            ctx.globalAlpha = 1 - k;
+            drawMaterial(ctx, item.material, p.x, p.y - 50 - k * 18, 14);
+            ctx.restore();
+        },
+        dust: (ctx, iso, item) => {
+            const p = iso.toScreen(item.x, item.y);
+            const k = item.age / item.life;
+            ctx.save();
+            ctx.globalAlpha = 0.7 * (1 - k);
+            ctx.fillStyle = '#d9c9b0';
+            for (const s of [-1, 1]) {
+                ctx.beginPath();
+                ctx.arc(p.x + s * (8 + 14 * k), p.y - 2 - 6 * k, 7 * (1 - k) + 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        },
+    };
+}
+
+/** A jagged bolt through points, the same jags for the whole of its life. */
+export function drawLightning(ctx, points, seed, alpha) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, alpha);
+    ctx.lineJoin = 'round';
+    for (const [colour, width] of [[INK, 6], [PALETTE.spark, 3]]) {
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        let s = seed;
+        points.forEach((p, i) => {
+            const y = p.y - 14;
+            if (i === 0) {
+                ctx.moveTo(p.x, y - 10);
+                return;
+            }
+            const prev = points[i - 1];
+            for (let j = 1; j <= 3; j++) {
+                s = (s * 9301 + 49297) % 233280;
+                const t = j / 3;
+                const jag = j < 3 ? ((s / 233280) - 0.5) * 12 : 0;
+                ctx.lineTo(prev.x + (p.x - prev.x) * t + jag, prev.y - 14 + (y - prev.y + 14) * t + jag);
+            }
+        });
+        ctx.stroke();
+    }
+    ctx.restore();
+}

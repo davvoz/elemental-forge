@@ -1,0 +1,226 @@
+import { Iso } from '../render/iso.js';
+import { ENEMIES } from '../config/enemies.js';
+import { fromSave, toSave } from '../sim/save.js';
+import { step } from '../sim/simulation.js';
+import { gridFor } from '../sim/grid.js';
+import { buildingAt, createWorld } from '../sim/world.js';
+import { perform } from './actions.js';
+import { MAP, inside } from './layout.js';
+import { cueFor, messagesFor } from './messages.js';
+import { createUi } from './uiState.js';
+import { buildWidgets } from './widgets.js';
+
+/**
+ * The game as the player meets it: the world (sim/), the screen's own state
+ * (app/uiState.js), and the way presses and keys turn into actions. It runs
+ * the world while nothing stops it, hands the world's events to the effects
+ * and the sound, and keeps the game saved.
+ *
+ * Its parts come from js/main.js: `effects` (what to draw for the events),
+ * `audio` (`play(name)`), and two saved slots (the game, the settings).
+ */
+const TOAST_LIFE = 5;
+const MAX_TOASTS = 4;
+const SAVE_EVERY = 10;
+const PICK_RADIUS = 22;
+const MAX_CUES_A_TICK = 3;
+
+export class App {
+    /** @type {import('../sim/world.js').State} */
+    state;
+    ui = createUi();
+    iso = new Iso();
+    time = 0;
+    #effects;
+    #audio;
+    #gameSlot;
+    #settingsSlot;
+    #sinceSave = 0;
+    #cuesThisTick = 0;
+
+    /**
+     * @param {{effects: {add: Function, update: Function}, audio: {play: Function, setMuted: Function}}} parts
+     * @param {{gameSlot: {load: Function, save: Function}, settingsSlot: {load: Function, save: Function}}} slots
+     */
+    constructor({ effects, audio }, { gameSlot, settingsSlot }) {
+        this.#effects = effects;
+        this.#audio = audio;
+        this.#gameSlot = gameSlot;
+        this.#settingsSlot = settingsSlot;
+        this.settings = { sound: true, ...(settingsSlot.load() ?? {}) };
+        this.#audio.setMuted(!this.settings.sound);
+        const saved = fromSave(gameSlot.load());
+        this.hasSave = Boolean(saved && !saved.outcome);
+        this.state = this.hasSave ? saved : createWorld({ seed: Date.now() >>> 0 });
+        this.iso.place({ cx: MAP.cx, cy: MAP.cy, width: this.grid.width, height: this.grid.height });
+    }
+
+    get grid() {
+        return gridFor(this.state.mapId);
+    }
+
+    /** Is the world stopped (a card over it, or paused)? */
+    get halted() {
+        return this.ui.screen !== 'play' || this.ui.panel === 'pause' || Boolean(this.state.outcome) || (this.state.won && !this.ui.victorySeen);
+    }
+
+    widgets() {
+        return buildWidgets(this);
+    }
+
+    /** One tick (1/60 s): the world steps once, or twice at double speed. */
+    update(dt) {
+        this.time += dt;
+        this.#cuesThisTick = 0;
+        for (const toast of this.ui.toasts) toast.age += dt;
+        this.ui.toasts = this.ui.toasts.filter((t) => t.age < TOAST_LIFE);
+        this.#effects.update(dt);
+        if (this.halted) return;
+        for (let i = 0; i < this.ui.speed; i++) this.take(step(this.state));
+        this.#dropStaleSelection();
+        this.#sinceSave += dt;
+        if (this.#sinceSave >= SAVE_EVERY) this.save();
+    }
+
+    /** The world's events: to the effects, the sound and the messages. */
+    take(events) {
+        for (const event of events) {
+            this.#effects.add(event, this.state);
+            const cue = cueFor(event);
+            if (cue) this.cue(cue);
+            for (const m of messagesFor(this.state, event)) this.say(m.text, m.colour);
+            if (event.type === 'wave' || event.type === 'defeat' || event.type === 'victory') this.save();
+        }
+    }
+
+    cue(name) {
+        if (this.#cuesThisTick >= MAX_CUES_A_TICK) return;
+        this.#cuesThisTick += 1;
+        this.#audio.play(name);
+    }
+
+    /** A message at the top of the valley. */
+    say(text, colour = '#ffffff') {
+        if (this.ui.toasts.some((t) => t.text === text && t.age < 1)) return;
+        this.ui.toasts.push({ text, colour, age: 0 });
+        if (this.ui.toasts.length > MAX_TOASTS) this.ui.toasts.shift();
+    }
+
+    save() {
+        this.#sinceSave = 0;
+        this.#gameSlot.save(this.state.outcome ? null : toSave(this.state));
+    }
+
+    newGame() {
+        this.state = createWorld({ seed: (Date.now() ^ (this.time * 1000)) >>> 0 });
+        this.ui = { ...createUi(), screen: 'play', speed: this.ui.speed };
+        this.hasSave = true;
+        this.save();
+        this.say('Wave 1 comes soon. Gather, forge, build.', '#ffcf3f');
+    }
+
+    continueGame() {
+        this.ui.screen = 'play';
+    }
+
+    toggleSound() {
+        this.settings.sound = !this.settings.sound;
+        this.#audio.setMuted(!this.settings.sound);
+        this.#settingsSlot.save(this.settings);
+    }
+
+    /** The topmost widget under a point. */
+    widgetAt(point) {
+        const list = this.widgets();
+        for (let i = list.length - 1; i >= 0; i--) if (inside(list[i].rect, point)) return list[i];
+        return null;
+    }
+
+    /** @param {{x: number, y: number}} point world units */
+    press(point) {
+        const widget = this.widgetAt(point);
+        if (widget) {
+            if (widget.enabled === false) this.cue('nope');
+            else perform(this, widget.action);
+            return;
+        }
+        if (this.ui.screen !== 'play' || this.halted || !inside(MAP, point)) return;
+        if (this.ui.panel) {
+            this.ui.panel = null;
+            return;
+        }
+        this.#pressMap(point);
+    }
+
+    hover(point) {
+        if (!point) {
+            this.ui.hoverTile = null;
+            this.ui.hoverWidget = null;
+            return;
+        }
+        this.ui.hoverWidget = this.widgetAt(point)?.id ?? null;
+        const tile = inside(MAP, point) && !this.ui.panel ? this.iso.toTile(point.x, point.y) : null;
+        this.ui.hoverTile = tile && this.#onMap(tile) ? tile : null;
+    }
+
+    /** One step back: close what is open, drop the selection, or pause. */
+    back() {
+        if (this.ui.screen !== 'play') return;
+        if (this.ui.panel) this.ui.panel = null;
+        else if (this.ui.selection) this.ui.selection = null;
+        else this.ui.panel = 'pause';
+        this.cue('back');
+    }
+
+    /** @param {string} code KeyboardEvent.code */
+    key(code) {
+        if (this.ui.screen !== 'play' || this.state.outcome) return;
+        const keys = {
+            Space: () => perform(this, this.ui.panel === 'pause' ? { type: 'close' } : { type: 'pause' }),
+            KeyF: () => perform(this, { type: 'openForge' }),
+            KeyC: () => perform(this, { type: 'openCodex' }),
+            KeyS: () => perform(this, { type: 'speed' }),
+            KeyN: () => perform(this, { type: 'callWave' }),
+        };
+        keys[code]?.();
+    }
+
+    #onMap(tile) {
+        return tile.x >= 0 && tile.y >= 0 && tile.x < this.grid.width && tile.y < this.grid.height;
+    }
+
+    #pressMap(point) {
+        const enemy = this.#enemyAt(point);
+        if (enemy) {
+            this.ui.selection = { kind: 'enemy', id: enemy.id };
+            this.cue('tap');
+            return;
+        }
+        const tile = this.iso.toTile(point.x, point.y);
+        if (!this.#onMap(tile)) {
+            this.ui.selection = null;
+            return;
+        }
+        const building = buildingAt(this.state, tile.x, tile.y);
+        this.ui.selection = building ? { kind: 'building', id: building.id } : { kind: 'tile', x: tile.x, y: tile.y };
+        this.cue('tap');
+    }
+
+    #enemyAt(point) {
+        let best = null;
+        let bestDistance = PICK_RADIUS;
+        for (const e of this.state.enemies) {
+            const p = this.iso.toScreen(e.x, e.y);
+            const d = Math.hypot(p.x - point.x, p.y - ENEMIES[e.type].size * 40 - point.y);
+            if (d < bestDistance) [best, bestDistance] = [e, d];
+        }
+        return best;
+    }
+
+    /** A selected enemy or building that is gone is no longer selected. */
+    #dropStaleSelection() {
+        const s = this.ui.selection;
+        if (s?.kind === 'enemy' && !this.state.enemies.some((e) => e.id === s.id)) this.ui.selection = null;
+        if (s?.kind === 'building' && !this.state.buildings.some((b) => b.id === s.id)) this.ui.selection = null;
+    }
+}

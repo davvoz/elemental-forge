@@ -1,0 +1,249 @@
+import { ENEMIES } from '../config/enemies.js';
+import { PALETTE } from '../config/palette.js';
+import { PROPERTIES } from '../config/properties.js';
+import { REACTIONS } from '../config/reactions.js';
+import { MECHANISMS } from '../config/towers.js';
+import { DAMAGE_COLOURS } from '../config/palette.js';
+import { costText, effectChips } from '../app/describe.js';
+import { CARD, PANEL, TOWER_SLOT_Y, slotRects } from '../app/layout.js';
+import { forgeSlots, towerCost } from '../sim/commands.js';
+import { previewForge } from '../sim/codex.js';
+import { matchups } from '../sim/matchup.js';
+import { coreOf, dps, mechanismOf, structureOf, towerSpec } from '../sim/towerSpec.js';
+import { drawGlyph, drawMaterial } from './MaterialArt.js';
+import { drawEnemyIcon } from './SpriteArt.js';
+import { drawChips, drawPanel, drawPropertyBars, wrapLines } from './ui.js';
+
+/**
+ * The big panels over the valley (the forge, the tower, the codex) and the
+ * cards in the middle (the title, the pause, the end). The pressable parts
+ * are drawn from the widgets; these draw everything around them.
+ */
+const VIOLET = '#d9a8ff';
+
+function title(ctx, font, text, sub) {
+    font.draw(ctx, text, PANEL.x + 26, PANEL.y + 20, { size: 26, color: PALETTE.gold });
+    if (sub) font.draw(ctx, sub, PANEL.x + 26, PANEL.y + 56, { size: 13, color: '#d8c8e8', outline: null, maxWidth: PANEL.w - 110 });
+}
+
+function paragraph(ctx, font, text, x, y, width, colour = '#e8dcef', size = 13) {
+    let yy = y;
+    for (const line of wrapLines(ctx, font, text, size, width)) {
+        font.draw(ctx, line, x, yy, { size, color: colour, outline: null });
+        yy += size + 7;
+    }
+    return yy;
+}
+
+/** The forge: the slots, '+' between them, '=' and the result; the blend, the reactions, the result's properties. */
+function drawForge(ctx, font, app) {
+    title(ctx, font, 'The Forge', 'Any materials mix with any others. Their properties blend, then react: the rules you find hold everywhere.');
+    const count = forgeSlots(app.state);
+    const slots = slotRects(count);
+    const ids = app.ui.forgeSlots.slice(0, count).filter(Boolean);
+    const last = slots.at(-1);
+    for (let i = 0; i < count - 1; i++) font.draw(ctx, '+', slots[i].x + slots[i].w + 28, slots[i].y + 36, { size: 30, align: 'center' });
+    font.draw(ctx, '=', last.x + last.w + 28, last.y + 36, { size: 30, align: 'center' });
+    const result = { x: last.x + last.w + 56, y: last.y, w: last.w, h: last.h };
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.beginPath();
+    ctx.roundRect(result.x, result.y, result.w, result.h, 14);
+    ctx.fill();
+    ctx.restore();
+    const top = PANEL.y + 230;
+    if (ids.length < 2) {
+        paragraph(ctx, font, 'Put two materials in (or the same one twice). Two alike come out a little stronger; different ones may react.', PANEL.x + 30, top, 520);
+        drawLastForge(ctx, font, app, top + 70);
+        return;
+    }
+    const preview = previewForge(app.state, ids);
+    drawBlend(ctx, font, preview, PANEL.x + 30, top);
+    drawResult(ctx, font, app, preview, result, PANEL.x + 460, top);
+}
+
+function drawBlend(ctx, font, preview, x, y) {
+    font.draw(ctx, 'Blend', x, y, { size: 16, color: '#ffffff' });
+    let yy = y + 30 + drawPropertyBars(ctx, font, preview.blended, x, y + 30, 380);
+    yy += 12;
+    for (const r of preview.reactions) {
+        const reaction = REACTIONS.find((x2) => x2.id === r.id);
+        font.draw(ctx, `${reaction.name}`, x, yy, { size: 14, color: VIOLET });
+        yy = paragraph(ctx, font, reaction.text, x + 4, yy + 20, 380, '#d8c8e8', 12) + 4;
+    }
+    if (preview.unknown > 0) {
+        const text = preview.unknown === 1 ? '??? Something here will react. Fuse to find out!' : `??? ${preview.unknown} unknown reactions. Fuse to find out!`;
+        paragraph(ctx, font, text, x, yy, 380, PALETTE.gold, 14);
+    }
+}
+
+function drawResult(ctx, font, app, preview, box, x, y) {
+    if (!preview.result) {
+        font.draw(ctx, '?', box.x + box.w / 2, box.y + 30, { size: 46, align: 'center', color: PALETTE.gold });
+        paragraph(ctx, font, 'What it makes is a mystery, until you make it.', x, y, 380, '#d8c8e8');
+        return;
+    }
+    drawMaterial(ctx, preview.result, box.x + box.w / 2, box.y + box.h / 2, 70);
+    font.draw(ctx, preview.result.name, x, y, { size: 18, color: '#ffffff', maxWidth: 300 });
+    if (preview.isNew) font.draw(ctx, 'NEW', x + 380, y + 2, { size: 13, color: PALETTE.gold, align: 'right' });
+    const yy = y + 30 + drawPropertyBars(ctx, font, preview.result.props, x, y + 30, 380, { ghost: preview.blended });
+    font.draw(ctx, `As a mechanism: ${mechanismOf(preview.result.props).name}`, x, yy + 10, { size: 13, color: PALETTE.gold, outline: null });
+    drawLastForge(ctx, font, app, yy + 40, x);
+}
+
+function drawLastForge(ctx, font, app, y, x = PANEL.x + 30) {
+    const last = app.ui.lastForge;
+    if (!last) return;
+    const material = app.state.materials[last.material];
+    drawMaterial(ctx, material, x + 14, y + 12, 26);
+    font.draw(ctx, `Made: ${material.name}${last.isNew ? ' (new!)' : ''}`, x + 34, y + 4, { size: 14, color: last.isNew ? PALETTE.gold : '#ffffff', maxWidth: 340 });
+    const fresh = last.newReactions.map((id) => REACTIONS.find((r) => r.id === id).name);
+    if (fresh.length) font.draw(ctx, `Found: ${fresh.join(', ')}`, x + 34, y + 26, { size: 12, color: VIOLET, outline: null });
+}
+
+/** What one slot of a tower makes of its material, while the others are empty. */
+function slotSummary(index, props) {
+    if (index === 0) {
+        const s = structureOf(props);
+        const heals = s.regen ? `, heals ${s.regen}/s` : '';
+        return `${s.hp} health${heals}${s.flammable ? ', burns!' : ''}`;
+    }
+    if (index === 1) return mechanismOf(props).name;
+    return Object.entries(coreOf(props).split).map(([k, v]) => `${Math.round(v * 100)}% ${k}`).join(', ');
+}
+
+function drawTowerPanel(ctx, font, app) {
+    title(ctx, font, 'Build a tower', 'Each slot reads the material in its own way. Change one part and the whole tower changes.');
+    const slots = slotRects(3, TOWER_SLOT_Y, 96, 70);
+    const ids = app.ui.towerSlots;
+    slots.forEach((rect, i) => {
+        if (!ids[i]) return;
+        const text = slotSummary(i, app.state.materials[ids[i]].props);
+        font.draw(ctx, text, rect.x + rect.w / 2, rect.y + rect.h + 30, { size: 11, color: '#e8dcef', align: 'center', outline: null, maxWidth: 160 });
+    });
+    if (!ids.every(Boolean)) {
+        paragraph(ctx, font, 'Structure: Hardness and Mass make it sturdy, Life heals it, Fuel makes it burn. Mechanism: its strongest property picks how it strikes. Core: its properties are the damage and the effects.', PANEL.x + 30, PANEL.y + 316, PANEL.w - 60);
+        return;
+    }
+    const spec = towerSpec(...ids.map((id) => app.state.materials[id].props));
+    drawSpec(ctx, font, spec, PANEL.y + 294);
+    const cost = costText(app.state, towerCost(app.state, ids));
+    font.draw(ctx, `Cost: ${cost}`, PANEL.x + 30, PANEL.y + PANEL.h - 56, { size: 13, color: '#e8dcef', outline: null, maxWidth: 440 });
+}
+
+function drawSpec(ctx, font, spec, y) {
+    const x1 = PANEL.x + 30;
+    const x2 = PANEL.x + 310;
+    const x3 = PANEL.x + 590;
+    const mechanism = MECHANISMS[spec.kind];
+    font.draw(ctx, mechanism.name, x1, y, { size: 18, color: PALETTE.gold });
+    let yy = paragraph(ctx, font, mechanism.text, x1, y + 28, 250, '#d8c8e8', 12);
+    const lines = [`Damage ${spec.damage.toFixed(1)}`, `Rate ${spec.rate.toFixed(2)} a second`, `Range ${spec.range.toFixed(1)} tiles`, `${dps(spec).toFixed(1)} damage a second`];
+    if (spec.splash) lines.push(`Splash ${spec.splash.toFixed(1)}`);
+    if (spec.chain) lines.push(`Jumps to ${spec.chain} more`);
+    for (const line of lines) {
+        font.draw(ctx, line, x1, yy, { size: 13, color: '#ffffff', outline: null });
+        yy += 20;
+    }
+    font.draw(ctx, 'Delivers', x2, y, { size: 16 });
+    const split = Object.entries(spec.split).map(([k, v]) => ({ text: `${Math.round(v * 100)}% ${k}`, colour: DAMAGE_COLOURS[k] }));
+    const h = drawChips(ctx, font, split, x2, y + 28, 260);
+    drawChips(ctx, font, effectChips(spec.effects), x2, y + 34 + h, 260);
+    font.draw(ctx, 'Body', x3, y, { size: 16 });
+    const body = [{ text: `${spec.hp} health`, colour: PALETTE.hp }];
+    if (spec.regen) body.push({ text: `Heals ${spec.regen}/s`, colour: '#6cd65a' });
+    if (spec.flammable) body.push({ text: 'Burns!', colour: '#ff6b2c' });
+    if (spec.linkable) body.push({ text: 'Links to conductive towers', colour: '#e8a33d' });
+    for (const [k, v] of Object.entries(spec.aura)) if (v > 0) body.push({ text: `Aura: ${k} ${v}`, colour: '#d9a8ff' });
+    drawChips(ctx, font, body, x3, y + 28, 250);
+    drawMatchups(ctx, font, spec, y + 176);
+}
+
+function drawMatchups(ctx, font, spec, y) {
+    font.draw(ctx, 'Against each enemy (damage a second):', PANEL.x + 30, y, { size: 13, color: '#d8c8e8', outline: null });
+    const scores = matchups(spec);
+    const best = Math.max(1, ...Object.values(scores));
+    Object.keys(ENEMIES).forEach((type, i) => {
+        const x = PANEL.x + 60 + i * 132;
+        drawEnemyIcon(ctx, type, x, y + 70, 12, 0);
+        const value = scores[type];
+        const w = 70 * (value / best);
+        ctx.fillStyle = 'rgba(255,255,255,0.1)';
+        ctx.fillRect(x + 22, y + 46, 70, 12);
+        ctx.fillStyle = value === 0 ? '#8a7a80' : PALETTE.hp;
+        ctx.fillRect(x + 22, y + 46, w, 12);
+        font.draw(ctx, value === 0 ? 'none' : value.toFixed(0), x + 22, y + 64, { size: 12, color: value === 0 ? '#ff8a8a' : '#ffffff', outline: null });
+    });
+}
+
+function drawCodex(ctx, font, app) {
+    const { codex } = app.state;
+    title(ctx, font, 'Codex', `Reactions found: ${codex.reactions.length} of ${REACTIONS.length}.  Materials made: ${codex.materials.length}.`);
+    const top = PANEL.y + 92;
+    const x = PANEL.x + 30;
+    font.draw(ctx, 'Reactions', x, top, { size: 16 });
+    REACTIONS.forEach((r, i) => {
+        const y = top + 30 + i * CODEX_ROW;
+        if (!codex.reactions.includes(r.id)) {
+            font.draw(ctx, '???', x + 46, y + 6, { size: 13, color: '#7a6a88', outline: null });
+            return;
+        }
+        r.needs.forEach((id, k) => drawGlyph(ctx, id, x + 8 + k * 18, y + 9, 14));
+        codexEntry(ctx, font, { name: r.name, text: r.text, colour: VIOLET }, x + 46, y, 380);
+    });
+    const px = PANEL.x + 470;
+    font.draw(ctx, 'Properties', px, top, { size: 16 });
+    PROPERTIES.forEach((p, i) => {
+        const y = top + 30 + i * CODEX_ROW;
+        drawGlyph(ctx, p.id, px + 10, y + 9, 16);
+        codexEntry(ctx, font, { name: p.name, text: p.text, colour: p.colour }, px + 28, y, 350);
+    });
+}
+
+const CODEX_ROW = 39;
+
+/** A codex line: the name, with its one-line description underneath. */
+function codexEntry(ctx, font, entry, x, y, width) {
+    font.draw(ctx, entry.name, x, y, { size: 13, color: entry.colour });
+    font.draw(ctx, entry.text, x, y + 19, { size: 10, color: '#e8dcef', outline: null, maxWidth: width });
+}
+
+function card(ctx, font, heading, lines, colour = PALETTE.gold) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(20, 10, 30, 0.55)';
+    ctx.fillRect(0, 0, 1280, 720);
+    ctx.restore();
+    drawPanel(ctx, CARD, { radius: 20 });
+    font.draw(ctx, heading, CARD.x + CARD.w / 2, CARD.y + 28, { size: 30, color: colour, align: 'center', maxWidth: CARD.w - 40 });
+    let y = CARD.y + 84;
+    for (const line of lines) y = paragraph(ctx, font, line, CARD.x + 40, y, CARD.w - 80, '#e8dcef', 14) + 4;
+}
+
+/** The card in the middle, if one is up. */
+export function drawCard(ctx, font, titleFont, app) {
+    const { state, ui } = app;
+    if (ui.screen === 'title') {
+        card(ctx, titleFont, 'ELEMENTAL FORGE', [
+            'Gather. Mix anything with anything. Build towers from what you make.',
+            'Hold the valley against fifteen waves, and then some.',
+        ]);
+        return;
+    }
+    if (state.outcome === 'lost') {
+        card(ctx, titleFont, 'The Heart has fallen', [`You held to wave ${state.wave.number}.`, `Enemies beaten: ${state.stats.kills}. Materials found: ${state.codex.materials.length}. Reactions: ${state.codex.reactions.length}.`], '#ff8a8a');
+        return;
+    }
+    if (state.won && !ui.victorySeen) {
+        card(ctx, titleFont, 'The valley holds!', ['The Colossus is beaten. The waves will keep coming, harder: keep going and see how far your forge can take you.']);
+        return;
+    }
+    if (ui.panel === 'pause') card(ctx, titleFont, 'Paused', []);
+}
+
+/** The open panel, if any. */
+export function drawOpenPanel(ctx, font, app) {
+    const draw = { forge: drawForge, tower: drawTowerPanel, codex: drawCodex }[app.ui.panel];
+    if (!draw) return;
+    drawPanel(ctx, PANEL, { radius: 20 });
+    draw(ctx, font, app);
+}

@@ -1,0 +1,139 @@
+import { ENEMIES } from '../config/enemies.js';
+import { PALETTE } from '../config/palette.js';
+import { gridFor } from '../sim/grid.js';
+import { claims, inTerritory, siteKind } from '../sim/world.js';
+import { MAP } from '../app/layout.js';
+import { makeCanvas } from './ink.js';
+import { drawMaterial } from './MaterialArt.js';
+import { drawEnemy, drawExtractor, drawOutpost, drawTower } from './SpriteArt.js';
+import { drawGround, drawGroundCircle, drawHeart, drawNode, drawPortal, drawTileMark } from './TileArt.js';
+
+/**
+ * The valley on screen: the ground (a picture made again only when the
+ * held land changes), then everything standing on it from the far end to
+ * the near, then what flies, the beams and the effects.
+ */
+const ENEMY_SCALE = 40;
+
+export class WorldView {
+    #ground = null;
+    #groundKey = '';
+
+    /** @param {CanvasRenderingContext2D} ctx @param {import('../app/App.js').App} app */
+    draw(ctx, app, effects, font, time) {
+        const { state, iso } = app;
+        const grid = gridFor(state.mapId);
+        ctx.drawImage(this.#groundFor(state, iso, grid), MAP.x, MAP.y);
+        this.#drawMarks(ctx, app);
+        this.#drawSprites(ctx, app, grid, time);
+        this.#drawBeams(ctx, app);
+        this.#drawShots(ctx, app);
+        effects.draw(ctx, iso, font);
+    }
+
+    #groundFor(state, iso, grid) {
+        const key = JSON.stringify(claims(state));
+        if (this.#ground && key === this.#groundKey) return this.#ground;
+        this.#groundKey = key;
+        this.#ground ??= makeCanvas(MAP.w, MAP.h);
+        const g = this.#ground.getContext('2d');
+        g.clearRect(0, 0, MAP.w, MAP.h);
+        drawGround(g, iso, grid, (x, y) => inTerritory(state, x, y));
+        return this.#ground;
+    }
+
+    #drawMarks(ctx, app) {
+        const { ui, state, iso } = app;
+        if (ui.hoverTile) {
+            const buildable = siteKind(state, ui.hoverTile.x, ui.hoverTile.y) !== null;
+            drawTileMark(ctx, iso, ui.hoverTile.x, ui.hoverTile.y, buildable ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.1)', buildable ? '#ffffff' : null);
+        }
+        const site = selectedTile(app);
+        if (site) drawTileMark(ctx, iso, site.x, site.y, 'rgba(255, 207, 63, 0.35)', PALETTE.gold);
+        const tower = selectedTower(app);
+        if (tower) drawGroundCircle(ctx, iso, tower.x, tower.y, tower.spec.range, 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.7)');
+    }
+
+    #drawSprites(ctx, app, grid, time) {
+        const { state, iso } = app;
+        const sprites = [];
+        // `bias` breaks ties on one tile: the building over its node, the enemy over the path
+        const add = (x, y, draw, bias = 0) => sprites.push({ x, y, depth: iso.depth(x, y) + bias, draw });
+        for (let y = 0; y < grid.height; y++) {
+            for (let x = 0; x < grid.width; x++) {
+                const node = grid.tiles[y][x].node;
+                if (node) add(x, y, (p) => drawNode(ctx, node, p.x, p.y, time));
+            }
+        }
+        add(grid.portal.x, grid.portal.y, (p) => drawPortal(ctx, p.x, p.y, time));
+        add(grid.heart.x, grid.heart.y, (p) => drawHeart(ctx, p.x, p.y, time, state.heart.hp / state.heart.maxHp));
+        for (const b of state.buildings) add(b.x, b.y, (p) => drawBuilding(ctx, p, b, state, time), 0.01);
+        const selected = app.ui.selection?.kind === 'enemy' ? app.ui.selection.id : null;
+        for (const e of state.enemies) {
+            add(e.x, e.y, (p) => drawEnemy(ctx, p.x, p.y, e, ENEMIES[e.type].size * ENEMY_SCALE, time, e.id === selected), 0.02);
+        }
+        sprites.sort((a, b) => a.depth - b.depth);
+        for (const s of sprites) s.draw(iso.toScreen(s.x, s.y));
+    }
+
+    #drawBeams(ctx, app) {
+        const { state, iso } = app;
+        for (const tower of state.buildings) {
+            if (tower.kind !== 'tower' || tower.spec.shot !== 'beam' || tower.target === null) continue;
+            const enemy = state.enemies.find((e) => e.id === tower.target);
+            if (!enemy) continue;
+            const a = iso.toScreen(tower.x, tower.y);
+            const b = iso.toScreen(enemy.x, enemy.y);
+            const colour = state.materials[tower.materials[2]].colour;
+            const width = 3 + Math.min(4, tower.held * 1.5);
+            ctx.save();
+            ctx.lineCap = 'round';
+            for (const [c, w] of [['#2b1d2f', width + 4], [colour, width], ['rgba(255,255,255,0.8)', width / 3]]) {
+                ctx.strokeStyle = c;
+                ctx.lineWidth = w;
+                ctx.beginPath();
+                ctx.moveTo(a.x, a.y - 44);
+                ctx.lineTo(b.x, b.y - 14);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+    }
+
+    #drawShots(ctx, app) {
+        const { state, iso } = app;
+        for (const shot of state.shots) {
+            const p = iso.toScreen(shot.x, shot.y);
+            const tower = state.buildings.find((b) => b.id === shot.from);
+            const core = tower ? state.materials[tower.materials[2]] : null;
+            if (shot.kind === 'shell') {
+                const total = Math.hypot(shot.tx - tower?.x, shot.ty - tower?.y) || 1;
+                const left = Math.hypot(shot.tx - shot.x, shot.ty - shot.y);
+                const arc = Math.sin(Math.PI * Math.min(1, 1 - left / total)) * 40;
+                if (core) drawMaterial(ctx, core, p.x, p.y - 20 - arc, 12);
+            } else if (core) {
+                drawMaterial(ctx, core, p.x, p.y - 24, shot.kind === 'pellet' ? 7 : 10);
+            }
+        }
+    }
+}
+
+function drawBuilding(ctx, p, b, state, time) {
+    if (b.kind === 'tower') drawTower(ctx, p.x, p.y, b, state.materials, time);
+    else if (b.kind === 'extractor') drawExtractor(ctx, p.x, p.y, b, state.materials, time);
+    else drawOutpost(ctx, p.x, p.y, b, time);
+}
+
+function selectedTile(app) {
+    const s = app.ui.selection;
+    if (app.ui.panel === 'tower' && app.ui.towerSite) return app.ui.towerSite;
+    return s?.kind === 'tile' ? s : null;
+}
+
+function selectedTower(app) {
+    const s = app.ui.selection;
+    if (s?.kind !== 'building') return null;
+    const b = app.state.buildings.find((x) => x.id === s.id);
+    return b?.kind === 'tower' ? b : null;
+}
+

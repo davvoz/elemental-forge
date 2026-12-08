@@ -57,7 +57,8 @@ import { gridFor, tileAt } from './grid.js';
  * @property {{kills: number, forged: number, leaked: number}} stats
  */
 
-export const STATE_VERSION = 1;
+/** 2: materials keep how they are named, not an English name. */
+export const STATE_VERSION = 2;
 
 /** @param {{seed?: number, mapId?: string}} [options] @returns {State} */
 export function createWorld({ seed = 1, mapId = 'valley' } = {}) {

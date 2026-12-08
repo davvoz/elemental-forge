@@ -8,6 +8,7 @@ import { SOUNDS } from './game/config/sounds.js';
 import { TICK_RATE } from './game/config/tuning.js';
 import { Effects } from './game/render/Effects.js';
 import { Renderer } from './game/render/Renderer.js';
+import { pickLanguage } from './game/text/i18n.js';
 import { guardPage, Pointer } from './input/Pointer.js';
 import { Font, loadFace } from './render/Font.js';
 import { readSafeArea, Viewport } from './render/Viewport.js';
@@ -46,7 +47,7 @@ async function main() {
     const pointer = new Pointer(canvas);
     const audio = createAudio(pointer);
     const slots = { gameSlot: new SaveSlot('elemental-forge.game', null), settingsSlot: new SaveSlot('elemental-forge.settings', null) };
-    const app = new App({ effects, audio }, slots);
+    const app = new App({ effects, audio }, slots, { language: pickLanguage(navigator.languages ?? [navigator.language]) });
     const renderer = new Renderer(canvas, viewport, fonts, effects);
 
     const fit = () => {

@@ -9,6 +9,7 @@ import { fromSave, toSave } from '../js/game/sim/save.js';
 import { step } from '../js/game/sim/simulation.js';
 import { spawnEnemy } from '../js/game/sim/waves.js';
 import { createWorld, inTerritory, siteKind } from '../js/game/sim/world.js';
+import { materialName } from '../js/game/text/i18n.js';
 
 const run = (state, seconds) => {
     const events = [];
@@ -59,7 +60,8 @@ test('forging: one of each in, one result out, discoveries recorded', () => {
     assert.equal(made.isNew, true);
     assert.deepEqual(made.newReactions, ['steam']);
     assert.equal(state.stock[made.material], 1);
-    assert.equal(state.materials[made.material].name, 'Steam');
+    assert.deepEqual(state.materials[made.material].naming, { kind: 'special', id: 'steam' });
+    assert.equal(state.materials[made.material].numeral, 0);
     forge(state, ['water', 'fire'], events);
     assert.equal(events[1].isNew, false);
     assert.equal(state.stock[made.material], 2);
@@ -79,8 +81,8 @@ test('the preview hides what unknown reactions make, and shows it once they are 
     assert.equal(previewForge(state, ['water', 'fire']).unknown, 1);
     forge(state, ['water', 'fire'], []);
     // steam is known now: ice and fire also make steam (after a thaw, still unknown)
-    assert.equal(previewForge(state, ['water', 'fire']).result.name, 'Steam');
-    assert.equal(previewForge(state, ['stone', 'iron']).result.name !== null, true);
+    assert.deepEqual(previewForge(state, ['water', 'fire']).result.naming, { kind: 'special', id: 'steam' });
+    assert.notEqual(previewForge(state, ['stone', 'iron']).result, null, 'no reaction at all: the result shows');
 });
 
 test('building: extractors on nodes gather, towers on grass, dismantling gives it all back', () => {
@@ -215,4 +217,26 @@ test('a saved game comes back the same, towers and all', () => {
     assert.deepEqual(toSave(restored), toSave(state));
     assert.equal(fromSave({ version: 999 }), null);
     assert.equal(fromSave(null), null);
+});
+
+test('a save from before the translations (English names) comes back named the same', () => {
+    const state = createWorld();
+    state.stock.stone = 9;
+    state.stock.wood = 9;
+    forge(state, ['stone', 'stone'], []);
+    forge(state, ['wood', 'stone'], []);
+    const bedrocks = Object.values(state.materials).filter((m) => m.naming.id === 'bedrock');
+    assert.deepEqual(bedrocks.map((m) => m.numeral).sort(), [0, 1], 'two materials named alike: the second is II');
+    const old = JSON.parse(JSON.stringify(toSave(state)));
+    old.version = 1;
+    for (const m of Object.values(old.materials)) {
+        m.name = materialName(m);
+        delete m.naming;
+        delete m.numeral;
+    }
+    assert.ok(Object.values(old.materials).some((m) => m.name === 'Bedrock II'));
+    const restored = fromSave(old);
+    assert.ok(restored);
+    assert.deepEqual(restored.materials, state.materials);
+    assert.deepEqual(toSave(restored), toSave(state));
 });

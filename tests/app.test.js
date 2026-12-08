@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { App } from '../js/game/app/App.js';
 import { perform } from '../js/game/app/actions.js';
+import { hintFor } from '../js/game/app/hints.js';
 import { siteKind } from '../js/game/sim/world.js';
 
 /**
@@ -13,13 +14,13 @@ function memorySlot(value = null) {
     return { value, load() { return this.value; }, save(v) { this.value = v; } };
 }
 
-function makeApp(slots = { gameSlot: memorySlot(), settingsSlot: memorySlot() }) {
+function makeApp(slots = { gameSlot: memorySlot(), settingsSlot: memorySlot() }, options = {}) {
     const played = [];
     const parts = {
         effects: { add() {}, update() {} },
         audio: { play: (name) => played.push(name), setMuted() {} },
     };
-    const app = new App(parts, slots);
+    const app = new App(parts, slots, options);
     return { app, played, slots };
 }
 
@@ -43,6 +44,14 @@ function firstSite(app) {
     }
     throw new Error('no free site in the territory');
 }
+
+test('no hint once the game is over', () => {
+    const { app } = makeApp();
+    app.newGame();
+    assert.ok(hintFor(app.state, app.ui));
+    app.state.outcome = 'lost';
+    assert.equal(hintFor(app.state, app.ui), null);
+});
 
 test('the title card starts a new game', () => {
     const { app } = makeApp();
@@ -152,4 +161,26 @@ test('three minutes of play at top speed run clean and keep the toasts few', () 
         if (app.state.outcome) break;
     }
     assert.ok(app.state.wave.number >= 1);
+});
+
+test("the language: the browser's at first, then the one picked under the title card", () => {
+    const { app, slots } = makeApp(undefined, { language: 'it' });
+    assert.equal(app.settings.language, 'it');
+    assert.ok(app.widgets().some((w) => w.label === 'Nuova partita'));
+    pressWidget(app, byAction('language'));
+    assert.equal(app.settings.language, 'en');
+    assert.ok(app.widgets().some((w) => w.label === 'New game'));
+    pressWidget(app, byAction('language'));
+    app.newGame();
+    assert.equal(app.ui.toasts[0].text, "L'ondata 1 arriva presto. Raccogli, forgia, costruisci.");
+    const { app: again } = makeApp(slots, { language: 'en' });
+    assert.equal(again.settings.language, 'it', "the choice outlasts the browser's");
+    again.back();
+    assert.ok(again.widgets().some(byAction('language')), 'the pause card has it too');
+    again.ui.panel = null;
+    again.state.stock.water = 0;
+    again.ui.forgeSlots = ['water', 'fire', null];
+    perform(again, { type: 'fuse', times: 1 });
+    assert.equal(again.ui.toasts.at(-1).text, 'Materiali insufficienti.');
+    makeApp();
 });

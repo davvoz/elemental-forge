@@ -12,9 +12,7 @@
  * of the `needs`.
  *
  * @typedef {Object} Reaction
- * @property {string} id
- * @property {string} name
- * @property {string} text the rule, as the Codex tells it
+ * @property {string} id the key of its name and rule in js/game/text/
  * @property {string[]} needs
  * @property {string[]} [without]
  * @property {string[]} uses
@@ -26,55 +24,55 @@ export const STRONGEST = '*strongest';
 /** @type {readonly Reaction[]} */
 export const REACTIONS = Object.freeze([
     {
-        id: 'combustion', name: 'Combustion', text: 'Fuel feeds the flame: Fuel becomes Heat, half as much again.',
+        id: 'combustion',
         needs: ['fuel', 'heat'], uses: ['fuel'], makes: { heat: 1.5 },
     },
     {
-        id: 'scorch', name: 'Scorch', text: 'Heat burns Life away.',
+        id: 'scorch',
         needs: ['life', 'heat'], uses: ['life'], makes: {},
     },
     {
-        id: 'thaw', name: 'Thaw', text: 'Heat and Frost cancel each other out.',
+        id: 'thaw',
         needs: ['heat', 'cold'], uses: ['heat', 'cold'], makes: {},
     },
     {
-        id: 'steam', name: 'Steam', text: 'Heat boils Fluidity into Pressure.',
+        id: 'steam',
         needs: ['heat', 'flow'], uses: ['heat', 'flow'], makes: { pressure: 1.5 },
     },
     {
-        id: 'temper', name: 'Tempering', text: 'Heat tempers a conductor: the Heat becomes Hardness.',
+        id: 'temper',
         needs: ['heat', 'conduct'], uses: ['heat'], makes: { hard: 1 },
     },
     {
-        id: 'freeze', name: 'Crystallise', text: 'Resonance orders Fluidity into Frost.',
+        id: 'freeze',
         needs: ['resonance', 'flow'], without: ['heat'], uses: ['resonance', 'flow'], makes: { cold: 1.5 },
     },
     {
-        id: 'piezo', name: 'Piezo Spark', text: 'Resonance in a conductor turns into Charge.',
+        id: 'piezo',
         needs: ['resonance', 'conduct'], uses: ['resonance'], makes: { charge: 1.5 },
     },
     {
-        id: 'plasma', name: 'Plasma', text: 'Charge and Heat ignite into Arcana.',
+        id: 'plasma',
         needs: ['charge', 'heat'], uses: ['charge', 'heat'], makes: { arcane: 1.5 },
     },
     {
-        id: 'growth', name: 'Growth', text: 'Fluidity feeds Life.',
+        id: 'growth',
         needs: ['life', 'flow'], uses: ['flow'], makes: { life: 1 },
     },
     {
-        id: 'electrolyte', name: 'Electrolyte', text: 'Charge runs through Fluidity: the Fluidity becomes Charge.',
+        id: 'electrolyte',
         needs: ['charge', 'flow'], uses: ['flow'], makes: { charge: 1 },
     },
     {
-        id: 'douse', name: 'Douse', text: 'Fluidity washes Fuel away.',
+        id: 'douse',
         needs: ['flow', 'fuel'], uses: ['fuel'], makes: {},
     },
     {
-        id: 'focus', name: 'Focus', text: 'Resonance pours itself into the strongest property.',
+        id: 'focus',
         needs: ['resonance'], uses: ['resonance'], makes: { [STRONGEST]: 1 },
     },
     {
-        id: 'infuse', name: 'Infusion', text: 'Arcana empowers the strongest property, by half its own.',
+        id: 'infuse',
         needs: ['arcane'], uses: [], makes: { [STRONGEST]: 0.5 },
     },
 ]);

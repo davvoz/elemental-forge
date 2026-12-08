@@ -38,7 +38,7 @@ export function startWave(state, events) {
     for (const unlock of UNLOCKS) {
         if (unlock.wave === wave.number && !state.unlocked[unlock.id]) {
             state.unlocked[unlock.id] = true;
-            events.push({ type: 'unlocked', id: unlock.id, text: unlock.text });
+            events.push({ type: 'unlocked', id: unlock.id });
         }
     }
 }

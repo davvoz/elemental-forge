@@ -1,6 +1,7 @@
 import { EARLY_PER_ESSENCE } from '../config/tuning.js';
 import { forgeSlots, towerCost } from '../sim/commands.js';
 import { canAfford, costOf } from '../sim/stock.js';
+import { t } from '../text/i18n.js';
 import { describe } from './describe.js';
 import { CARD, PANEL, SIDE, STORE_PAGE, TOWER_SLOT_Y, bottomButtons, slotRects, storeCell } from './layout.js';
 import { storeOrder } from './uiState.js';
@@ -34,12 +35,12 @@ const icon = (id, rect, name, action, enabled = true) => ({ id, kind: 'icon', re
 function headerWidgets(app) {
     const { header } = SIDE;
     const bonus = Math.floor(app.state.wave.timer / EARLY_PER_ESSENCE);
-    const label = bonus > 0 ? `Call +${bonus}` : 'Call wave';
+    const label = bonus > 0 ? t('button.call', { n: bonus }) : t('button.callWave');
     const y = header.y + 104;
     return [
         button('call', { x: header.x + 196, y: header.y + 52, w: 120, h: 40 }, label, { type: 'callWave' }, 'secondary', !app.state.outcome),
-        button('forge', { x: header.x + 12, y, w: 104, h: 44 }, 'Forge', { type: 'openForge' }, 'forge'),
-        button('codex', { x: header.x + 122, y, w: 92, h: 44 }, 'Codex', { type: 'openCodex' }),
+        button('forge', { x: header.x + 12, y, w: 104, h: 44 }, t('button.forge'), { type: 'openForge' }, 'forge'),
+        button('codex', { x: header.x + 122, y, w: 92, h: 44 }, t('button.codex'), { type: 'openCodex' }),
         button('speed', { x: header.x + 220, y, w: 50, h: 44 }, `${app.ui.speed}x`, { type: 'speed' }),
         icon('pause', { x: header.x + 276, y, w: 44, h: 44 }, 'pause', { type: 'pause' }),
     ];
@@ -92,18 +93,15 @@ function forgeWidgets(app) {
     const [clear, once, many] = bottomButtons(PANEL, [130, 170, 150], 52, 20);
     return [
         ...slots.map((rect, i) => ({ id: `forgeSlot:${i}`, kind: 'slot', rect, material: ids[i], action: { type: 'clearForgeSlot', index: i } })),
-        button('forgeClear', clear, 'Clear', { type: 'clearForge' }, 'secondary', filled.length > 0),
-        button('fuse', once, 'Fuse', { type: 'fuse', times: 1 }, 'forge', ready),
-        button('fuse5', many, 'Fuse x5', { type: 'fuse', times: 5 }, 'secondary', five),
+        button('forgeClear', clear, t('button.clear'), { type: 'clearForge' }, 'secondary', filled.length > 0),
+        button('fuse', once, t('button.fuse'), { type: 'fuse', times: 1 }, 'forge', ready),
+        button('fuse5', many, t('button.fuse5'), { type: 'fuse', times: 5 }, 'secondary', five),
         closeButton(),
     ];
 }
 
-const TOWER_SLOTS = Object.freeze([
-    { caption: 'STRUCTURE', hint: 'its body' },
-    { caption: 'MECHANISM', hint: 'how it strikes' },
-    { caption: 'CORE', hint: 'what it delivers' },
-]);
+/** The tower's three slots, by the keys of their words. */
+const TOWER_SLOTS = Object.freeze(['structure', 'mechanism', 'core']);
 
 function towerWidgets(app) {
     const slots = slotRects(3, TOWER_SLOT_Y, 96, 70);
@@ -114,10 +112,10 @@ function towerWidgets(app) {
     return [
         ...slots.map((rect, i) => ({
             id: `towerSlot:${i}`, kind: 'slot', rect, material: ids[i], selected: app.ui.activeSlot === i,
-            caption: TOWER_SLOTS[i].caption, hint: TOWER_SLOTS[i].hint, action: { type: 'towerSlot', index: i },
+            caption: t(`slot.${TOWER_SLOTS[i]}`), hint: t(`slot.${TOWER_SLOTS[i]}Hint`), action: { type: 'towerSlot', index: i },
         })),
-        button('towerClear', clear, 'Clear', { type: 'clearTower' }, 'secondary', ids.some(Boolean)),
-        button('build', build, 'Build tower', { type: 'buildTower' }, 'primary', affordable),
+        button('towerClear', clear, t('button.clear'), { type: 'clearTower' }, 'secondary', ids.some(Boolean)),
+        button('build', build, t('button.buildTower'), { type: 'buildTower' }, 'primary', affordable),
         closeButton(),
     ];
 }
@@ -125,26 +123,32 @@ function towerWidgets(app) {
 function cardButtons(labels) {
     const w = 300;
     const x = CARD.x + (CARD.w - w) / 2;
-    return labels.map(([id, label, action, style], i) => button(id, { x, y: CARD.y + CARD.h - 80 - (labels.length - 1 - i) * 62, w, h: 52 }, label, action, style));
+    return labels.map(([id, label, action, style], i) => button(id, { x, y: CARD.y + CARD.h - 80 - (labels.length - 1 - i) * 62, w, h: 52 }, t(label), action, style));
+}
+
+/** Under the card: the language, named in itself, so anyone can find their own. */
+function languageButton() {
+    const w = 260;
+    return button('language', { x: CARD.x + (CARD.w - w) / 2, y: CARD.y + CARD.h + 18, w, h: 46 }, t('button.language'), { type: 'language' });
 }
 
 function overlayWidgets(app) {
     if (app.ui.screen === 'title') {
         const list = [];
-        if (app.hasSave) list.push(['continue', 'Continue', { type: 'continue' }, 'primary']);
-        list.push(['newGame', 'New game', { type: 'newGame' }, app.hasSave ? 'secondary' : 'primary']);
-        return cardButtons(list);
+        if (app.hasSave) list.push(['continue', 'button.continue', { type: 'continue' }, 'primary']);
+        list.push(['newGame', 'button.newGame', { type: 'newGame' }, app.hasSave ? 'secondary' : 'primary']);
+        return [...cardButtons(list), languageButton()];
     }
-    if (app.state.outcome === 'lost') return cardButtons([['newGame', 'New game', { type: 'newGame' }, 'primary']]);
+    if (app.state.outcome === 'lost') return cardButtons([['newGame', 'button.newGame', { type: 'newGame' }, 'primary']]);
     if (app.state.won && !app.ui.victorySeen) {
-        return cardButtons([['keepGoing', 'Keep going', { type: 'keepGoing' }, 'primary'], ['newGame', 'New game', { type: 'newGame' }, 'secondary']]);
+        return cardButtons([['keepGoing', 'button.keepGoing', { type: 'keepGoing' }, 'primary'], ['newGame', 'button.newGame', { type: 'newGame' }, 'secondary']]);
     }
     if (app.ui.panel === 'pause') {
-        return cardButtons([
-            ['resume', 'Resume', { type: 'close' }, 'primary'],
-            ['sound', app.settings.sound ? 'Sound: on' : 'Sound: off', { type: 'sound' }, 'secondary'],
-            ['newGame', 'New game', { type: 'newGame' }, 'danger'],
-        ]);
+        return [...cardButtons([
+            ['resume', 'button.resume', { type: 'close' }, 'primary'],
+            ['sound', app.settings.sound ? 'button.soundOn' : 'button.soundOff', { type: 'sound' }, 'secondary'],
+            ['newGame', 'button.newGame', { type: 'newGame' }, 'danger'],
+        ]), languageButton()];
     }
     return null;
 }

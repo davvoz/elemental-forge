@@ -2,6 +2,7 @@ import { PALETTE } from '../config/palette.js';
 import { MAP, WORLD } from '../app/layout.js';
 import { drawHud, drawStoreCell, drawToasts } from './Hud.js';
 import { drawMaterial } from './MaterialArt.js';
+import { materialName } from '../text/i18n.js';
 import { drawCard, drawOpenPanel } from './Panels.js';
 import { drawButton, drawIconButton } from './ui.js';
 import { WorldView } from './WorldView.js';
@@ -107,6 +108,6 @@ export class Renderer {
         }
         const material = app.state.materials[widget.material];
         drawMaterial(ctx, material, rect.x + rect.w / 2, rect.y + rect.h / 2 - 6, rect.w * 0.5);
-        body.draw(ctx, material.name, rect.x + rect.w / 2, rect.y + rect.h - 22, { size: 11, align: 'center', maxWidth: rect.w - 8 });
+        body.draw(ctx, materialName(material), rect.x + rect.w / 2, rect.y + rect.h - 22, { size: 11, align: 'center', maxWidth: rect.w - 8 });
     }
 }

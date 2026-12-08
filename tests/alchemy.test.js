@@ -57,7 +57,7 @@ test('mixing again keeps working: results mix with anything, bounded', () => {
 test('the signature names equal properties alike, so two recipes can meet', () => {
     assert.equal(signature({ hard: 3, mass: 4 }), signature({ mass: 4, hard: 3 }));
     assert.equal(identify(props('stone')).id, 'stone');
-    assert.equal(identify(props('stone')).name, 'Stone');
+    assert.deepEqual(identify(props('stone')).naming, { kind: 'base', id: 'stone' });
 });
 
 test('the reactions of the design hold', () => {
@@ -80,10 +80,11 @@ test('combine needs two ingredients', () => {
     assert.throws(() => combine([props('iron')]), RangeError);
 });
 
-test('names come from the strongest properties', () => {
-    assert.equal(nameOf({ pressure: 5, conduct: 1 }), 'Steam');
-    assert.equal(nameOf({ heat: 5 }), 'Raw Ember');
-    assert.equal(nameOf({ hard: 5, conduct: 3 }), 'Conductive Alloy');
+test('names come from the strongest properties (as data: each language has its words)', () => {
+    assert.deepEqual(nameOf({ pressure: 5, conduct: 1 }), { kind: 'special', id: 'steam' });
+    assert.deepEqual(nameOf({ heat: 5 }), { kind: 'graded', grade: 'raw', noun: 'heat' });
+    assert.deepEqual(nameOf({ hard: 5, conduct: 3 }), { kind: 'pair', adjective: 'conduct', noun: 'hard' });
+    assert.deepEqual(nameOf({}), { kind: 'special', id: 'dust' });
 });
 
 test('variety: pairs and triples of base materials reach every mechanism', () => {

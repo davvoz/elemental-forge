@@ -14,6 +14,9 @@ then keep going as long as you can.
 Play is free: no accounts, no leaderboard. The game saves itself in the
 browser (localStorage) every few seconds, and when the tab is hidden.
 
+It speaks English and Italian. It starts in the browser's language, and the
+button under the title and pause cards switches it; the choice is kept.
+
 ## Run it
 
 ```
@@ -121,13 +124,15 @@ js/
   game/
     config/              data only: properties, materials, reactions, towers,
                          enemies, waves, map, tuning, palette, sounds
+    text/                the words: en.js, it.js (one table each, same keys),
+                         i18n.js (t(), names of things, the current language)
     sim/                 the game's rules: pure and deterministic, plain JSON
                          state, no DOM, no clock, no Math.random
     app/                 the screen's logic: UI state, widgets as data,
                          actions, descriptions, messages, hints
     render/              canvas drawing only: iso projection, tiles,
                          sprites, effects, HUD, panels
-tests/                   node --test: alchemy, tower specs, sim, app, balance bots
+tests/                   node --test: alchemy, tower specs, sim, app, text, balance bots
 tools/                   serve, headless screenshots, alchemy matrix, balance runs
 ```
 
@@ -142,8 +147,17 @@ How the pieces fit:
 - The saved game is the sim state as JSON (`sim/save.js`). Tower specs are
   computed again on load, so changing a tuning number never leaves stale
   towers.
+- The sim holds no words. It names things by id: a reaction, an enemy kind,
+  the reason a command was refused, and how a material is named (a base
+  material, a special name, an adjective and a noun, or a grade and a
+  noun). `text/i18n.js` turns ids into words, so a saved game reads in
+  either language. Italian names put the noun first and make the adjective
+  agree with it ("Lega Conduttiva", "Tonico Grezzo").
 
 ### Extending
+
+Anything new that has a name also needs its words in every file of
+`js/game/text/`. `tests/text.test.js` fails until it has them.
 
 - **A material**: add it to `config/materials.js`, with a node letter in
   `config/map.js` if it is gathered.
@@ -154,13 +168,16 @@ How the pieces fit:
   `MECHANISM_OF`, `CORE_EFFECTS`), then the art in `render/SpriteArt.js`.
 - **An enemy**: `config/enemies.js` and `config/waves.js`, then the art in
   `render/SpriteArt.js`.
+- **A language**: copy `text/en.js`, translate it (including `pair` and
+  `graded`, which build material names in that language's word order), and
+  add it to `LANGUAGES` in `text/i18n.js`.
 
 ## Commands
 
 ```
 npm run check         # lint (ESLint + sonarjs, cognitive complexity ≤ 15), types (tsc --checkJs), tests
 npm test              # tests only
-npm run alchemy       # what every pair of base materials makes (--triples, --deep)
+npm run alchemy       # what every pair of base materials makes (--triples, --deep, --lang it)
 node tools/measure.js # balance: bots play whole games, report waves reached
 node tools/shots.js "index.html?debug" out.png --size 1280x720 --eval "app.newGame()"
 ```

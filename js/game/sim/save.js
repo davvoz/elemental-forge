@@ -1,4 +1,5 @@
 import { MAPS } from '../config/map.js';
+import { identify } from './alchemy.js';
 import { specOf } from './commands.js';
 import { STATE_VERSION } from './world.js';
 
@@ -20,14 +21,38 @@ export function toSave(state) {
     };
 }
 
+const ROMAN = Object.freeze({ II: 1, III: 2, IV: 3, V: 4, VI: 5, VII: 6, VIII: 7, IX: 8, X: 9 });
+
+/** The numeral at the end of a version 1 name ("Bedrock II": 1), 0 for none. */
+function numeralOf(name) {
+    const words = String(name ?? '').split(' ');
+    const last = words.at(-1);
+    if (words.length < 2) return 0;
+    if (ROMAN[last]) return ROMAN[last];
+    return /^\d+$/.test(last) ? Number(last) - 1 : 0;
+}
+
+/** Version 1 kept each material's English name: name it again from its properties, keeping its numeral. */
+function upgradeV1(state) {
+    for (const m of Object.values(state.materials)) {
+        m.naming = identify(m.props).naming;
+        m.numeral = numeralOf(m.name);
+        delete m.name;
+    }
+    state.version = 2;
+    return state;
+}
+
 /**
  * The game in a save, or null when it is not one this version can play.
  * @param {any} data @returns {import('./world.js').State|null}
  */
 export function fromSave(data) {
-    if (!data || typeof data !== 'object' || data.version !== STATE_VERSION || !MAPS[data.mapId]) return null;
+    if (!data || typeof data !== 'object' || !MAPS[data.mapId]) return null;
     if (!Array.isArray(data.buildings) || !data.materials || !data.stock) return null;
+    if (data.version !== 1 && data.version !== STATE_VERSION) return null;
     const state = structuredClone(data);
+    if (state.version === 1) upgradeV1(state);
     for (const b of state.buildings) {
         if (b.kind !== 'tower') continue;
         if (!b.materials?.every((id) => state.materials[id])) return null;

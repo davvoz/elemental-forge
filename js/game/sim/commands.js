@@ -10,15 +10,16 @@ import { newId, siteKind } from './world.js';
 
 /**
  * Everything the player can do, as functions on the state. Each answers
- * {ok: true} or {ok: false, reason} (a sentence for the screen), and tells
- * what happened in `events`.
+ * {ok: true} or {ok: false, reason, params} (the reason's id: the screen
+ * says it in the player's language, js/game/text/), and tells what happened
+ * in `events`.
  *
- * @typedef {{ok: true} | {ok: false, reason: string}} Result
+ * @typedef {{ok: true} | {ok: false, reason: string, params?: Record<string, number>}} Result
  * @typedef {import('./world.js').State} State
  */
 
 const OK = Object.freeze({ ok: true });
-const no = (reason) => ({ ok: false, reason });
+const no = (reason, params = {}) => ({ ok: false, reason, params });
 const MATERIAL_OF_NODE = Object.fromEntries(BASE_MATERIALS.filter((m) => m.node).map((m) => [m.node, m.id]));
 
 /** How many ingredients the forge takes now. @param {State} state */
@@ -32,10 +33,11 @@ export function forgeSlots(state) {
  * @returns {Result}
  */
 export function forge(state, ids, events) {
-    if (ids.length < 2 || ids.length > forgeSlots(state)) return no(`The forge takes 2 to ${forgeSlots(state)} materials.`);
-    if (ids.some((id) => !state.materials[id])) return no('Unknown material.');
+    const max = forgeSlots(state);
+    if (ids.length < 2 || ids.length > max) return max === 2 ? no('forgeTwo') : no('forgeRange', { max });
+    if (ids.some((id) => !state.materials[id])) return no('unknownMaterial');
     const cost = costOf(ids);
-    if (!canAfford(state.stock, cost)) return no('Not enough materials.');
+    if (!canAfford(state.stock, cost)) return no('notEnough');
     const { material, fired } = combine(ids.map((id) => state.materials[id].props));
     pay(state.stock, cost);
     const learnt = learnMaterial(state, material);
@@ -48,8 +50,8 @@ export function forge(state, ids, events) {
 
 /** @param {State} state @param {object[]} events @returns {Result} */
 export function buildExtractor(state, x, y, events) {
-    if (siteKind(state, x, y) !== 'extractor') return no('An extractor needs a free resource node on your land.');
-    if (!canAfford(state.stock, COSTS.extractor)) return no('Not enough materials.');
+    if (siteKind(state, x, y) !== 'extractor') return no('extractorSite');
+    if (!canAfford(state.stock, COSTS.extractor)) return no('notEnough');
     pay(state.stock, COSTS.extractor);
     const node = tileAt(gridFor(state.mapId), x, y).node;
     const building = { id: newId(state), kind: 'extractor', x, y, hp: EXTRACTOR_HP, maxHp: EXTRACTOR_HP, burning: 0, material: MATERIAL_OF_NODE[node], timer: EXTRACT_EVERY };
@@ -60,9 +62,9 @@ export function buildExtractor(state, x, y, events) {
 
 /** @param {State} state @param {object[]} events @returns {Result} */
 export function buildOutpost(state, x, y, events) {
-    if (!state.unlocked.outpost) return no('Outposts are not ready yet.');
-    if (siteKind(state, x, y) !== 'site') return no('An outpost needs free grass on your land.');
-    if (!canAfford(state.stock, COSTS.outpost)) return no('Not enough materials.');
+    if (!state.unlocked.outpost) return no('outpostLocked');
+    if (siteKind(state, x, y) !== 'site') return no('outpostSite');
+    if (!canAfford(state.stock, COSTS.outpost)) return no('notEnough');
     pay(state.stock, COSTS.outpost);
     const building = { id: newId(state), kind: 'outpost', x, y, hp: OUTPOST_HP, maxHp: OUTPOST_HP, burning: 0 };
     state.buildings.push(building);
@@ -95,10 +97,10 @@ export function towerCost(state, materials) {
  * @returns {Result}
  */
 export function buildTower(state, x, y, materials, events) {
-    if (materials.length !== 3 || materials.some((id) => !state.materials[id])) return no('A tower needs a structure, a mechanism and a core.');
-    if (siteKind(state, x, y) !== 'site') return no('A tower needs free grass on your land.');
+    if (materials.length !== 3 || materials.some((id) => !state.materials[id])) return no('towerParts');
+    if (siteKind(state, x, y) !== 'site') return no('towerSite');
     const cost = towerCost(state, materials);
-    if (!canAfford(state.stock, cost)) return no('Not enough materials.');
+    if (!canAfford(state.stock, cost)) return no('notEnough');
     pay(state.stock, cost);
     const spec = specOf(state, materials);
     const building = {
@@ -117,7 +119,7 @@ export function buildTower(state, x, y, materials, events) {
  */
 export function dismantle(state, id, events) {
     const index = state.buildings.findIndex((b) => b.id === id);
-    if (index < 0) return no('Nothing to take down.');
+    if (index < 0) return no('nothingToTakeDown');
     const [building] = state.buildings.splice(index, 1);
     const refund = building.kind === 'tower' ? costOf(building.materials) : COSTS[building.kind];
     for (const [material, n] of Object.entries(refund)) give(state.stock, material, n);
@@ -127,7 +129,7 @@ export function dismantle(state, id, events) {
 
 /** Brings the next wave now, for a bonus of Essence. @param {State} state @param {object[]} events @returns {Result} */
 export function callWave(state, events) {
-    if (state.outcome) return no('The game is over.');
+    if (state.outcome) return no('gameOver');
     const bonus = Math.floor(state.wave.timer / EARLY_PER_ESSENCE);
     if (bonus > 0) give(state.stock, 'essence', bonus);
     startWave(state, events);

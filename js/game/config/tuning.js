@@ -41,10 +41,10 @@ export const OUTPOST_HP = 80;
 /** The land the player may build on: so far round the Heart, so far round each outpost (tiles). */
 export const TERRITORY = Object.freeze({ heart: 5.5, outpost: 3.5 });
 
-/** What opens when a wave starts (the wave's number). */
+/** What opens when a wave starts (the wave's number); what it says is in js/game/text/. */
 export const UNLOCKS = Object.freeze([
-    { wave: 3, id: 'outpost', text: 'Outposts: build one to claim more land.' },
-    { wave: 5, id: 'thirdSlot', text: 'The forge takes a third ingredient.' },
+    { wave: 3, id: 'outpost' },
+    { wave: 5, id: 'thirdSlot' },
 ]);
 
 /** Burning buildings: damage a second, and for how long. */

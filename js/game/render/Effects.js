@@ -1,25 +1,20 @@
 import { INK, PALETTE, DAMAGE_COLOURS } from '../config/palette.js';
 import { TILE_H, TILE_W } from './iso.js';
 import { drawMaterial } from './MaterialArt.js';
+import { fieldWord } from '../text/i18n.js';
 
 /**
  * What the world's events look like for a moment: lightning, sprays,
  * bursts, puffs, and the words of the reactions over the enemies
- * ("Shatter!", "Conduct!"), so every rule at work shows itself.
+ * ("Shatter!", "Conduct!", in the player's language), so every rule at
+ * work shows itself.
  * Positions are kept on the grid and projected when drawn.
  */
 
-const WORDS = Object.freeze({
-    shatter: { text: 'Shatter!', colour: '#bdf0ff' },
-    conduct: { text: 'Conduct!', colour: '#ffd93b' },
-    freeze: { text: 'Frozen!', colour: '#a8e6ff' },
-    flare: { text: 'Flare!', colour: '#ff9a3c' },
-    steam: { text: 'Steam', colour: '#ffffff' },
-    thaw: { text: 'Thaw', colour: '#ffb0a0' },
-    doused: { text: 'Doused', colour: '#7fd0ff' },
-    quench: { text: 'Quench!', colour: '#7fd0ff' },
-    stun: { text: 'Stun', colour: '#fff36b' },
-    crit: { text: 'Crit!', colour: '#6fe3f2' },
+/** The colour of each reaction's word over the enemies. */
+const WORD_COLOURS = Object.freeze({
+    shatter: '#bdf0ff', conduct: '#ffd93b', freeze: '#a8e6ff', flare: '#ff9a3c', steam: '#ffffff',
+    thaw: '#ffb0a0', doused: '#7fd0ff', quench: '#7fd0ff', stun: '#fff36b', crit: '#6fe3f2',
 });
 const WORD_GAP = 0.3;
 const MAX_ITEMS = 220;
@@ -48,10 +43,10 @@ export class Effects {
 
     #makers = {
         reaction: (e) => {
-            const word = WORDS[e.id];
-            if (!word || this.#time - (this.#lastWord.get(e.id) ?? -1) < WORD_GAP) return;
+            const colour = WORD_COLOURS[e.id];
+            if (!colour || this.#time - (this.#lastWord.get(e.id) ?? -1) < WORD_GAP) return;
             this.#lastWord.set(e.id, this.#time);
-            this.#push({ kind: 'word', x: e.x, y: e.y, life: 1, ...word });
+            this.#push({ kind: 'word', x: e.x, y: e.y, life: 1, text: fieldWord(e.id), colour });
         },
         hurt: (e) => {
             if (e.amount >= 1) this.#push({ kind: 'spark', x: e.x, y: e.y, life: 0.18, colour: DAMAGE_COLOURS[e.kind] ?? '#ffffff' });

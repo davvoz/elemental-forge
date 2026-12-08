@@ -1,10 +1,10 @@
-import { ENEMIES } from '../config/enemies.js';
-import { REACTION } from '../config/reactions.js';
 import { FINAL_WAVE } from '../config/waves.js';
+import { enemyName, enemyText, materialName, reactionName, reactionText, t, unlockText } from '../text/i18n.js';
 
 /**
  * What the world's events say on screen: the short messages at the top of
- * the valley (discoveries, waves, alarms), and the sound each event makes.
+ * the valley (discoveries, waves, alarms), in the player's language, and
+ * the sound each event makes.
  */
 
 const GOLD = '#ffcf3f';
@@ -15,22 +15,28 @@ const VIOLET = '#d9a8ff';
 export function messagesFor(state, event) {
     switch (event.type) {
         case 'forged': return forgedMessages(state, event);
-        case 'wave': return [{ text: event.number > FINAL_WAVE ? `Wave ${event.number}: they keep coming` : `Wave ${event.number} of ${FINAL_WAVE}`, colour: '#ffffff' }];
-        case 'unlocked': return [{ text: event.text, colour: GOLD }];
-        case 'called': return event.bonus > 0 ? [{ text: `Called early: +${event.bonus} Essence`, colour: VIOLET }] : [];
-        case 'leaked': return [{ text: 'The Heart is hit!', colour: RED }];
-        case 'destroyed': return event.kind === 'tower' ? [{ text: 'A tower fell! Its materials are lost.', colour: RED }] : [{ text: `An ${event.kind} fell!`, colour: RED }];
-        case 'ignited': return [{ text: 'An oily tower caught fire!', colour: '#ff9a3c' }];
-        case 'victory': return [{ text: 'The valley holds!', colour: GOLD }];
+        case 'wave': return [{ text: waveText(event.number), colour: '#ffffff' }];
+        case 'unlocked': return [{ text: unlockText(event.id), colour: GOLD }];
+        case 'called': return event.bonus > 0 ? [{ text: t('msg.called', { n: event.bonus }), colour: VIOLET }] : [];
+        case 'leaked': return [{ text: t('msg.leaked'), colour: RED }];
+        case 'destroyed': return [{ text: t(FELL[event.kind] ?? 'msg.towerFell'), colour: RED }];
+        case 'ignited': return [{ text: t('msg.ignited'), colour: '#ff9a3c' }];
+        case 'victory': return [{ text: t('msg.victory'), colour: GOLD }];
         case 'spawned': return firstSighting(state, event);
         default: return [];
     }
 }
 
+const FELL = Object.freeze({ tower: 'msg.towerFell', extractor: 'msg.extractorFell', outpost: 'msg.outpostFell' });
+
+function waveText(number) {
+    return number > FINAL_WAVE ? t('msg.waveEndless', { n: number }) : t('msg.wave', { n: number, total: FINAL_WAVE });
+}
+
 function forgedMessages(state, event) {
     const out = [];
-    for (const id of event.newReactions) out.push({ text: `Reaction found: ${REACTION[id].name}. ${REACTION[id].text}`, colour: VIOLET });
-    if (event.isNew) out.push({ text: `New material: ${state.materials[event.material].name}!`, colour: GOLD });
+    for (const id of event.newReactions) out.push({ text: t('msg.reaction', { name: reactionName(id), text: reactionText(id) }), colour: VIOLET });
+    if (event.isNew) out.push({ text: t('msg.newMaterial', { name: materialName(state.materials[event.material]) }), colour: GOLD });
     return out;
 }
 
@@ -41,8 +47,7 @@ function firstSighting(state, event) {
     const known = seen.get(state);
     if (known.has(event.enemy)) return [];
     known.add(event.enemy);
-    const kind = ENEMIES[event.enemy];
-    return [{ text: `${kind.name}: ${kind.text}`, colour: RED }];
+    return [{ text: t('msg.sighting', { name: enemyName(event.enemy), text: enemyText(event.enemy) }), colour: RED }];
 }
 
 /** The sound of each event (by name, config/sounds.js), or null. */

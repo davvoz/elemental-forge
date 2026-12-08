@@ -9,6 +9,7 @@ import { MAP, inside } from './layout.js';
 import { cueFor, messagesFor } from './messages.js';
 import { createUi } from './uiState.js';
 import { buildWidgets } from './widgets.js';
+import { DEFAULT_LANGUAGE, nextLanguage, setLanguage, t } from '../text/i18n.js';
 
 /**
  * The game as the player meets it: the world (sim/), the screen's own state
@@ -17,7 +18,8 @@ import { buildWidgets } from './widgets.js';
  * and the sound, and keeps the game saved.
  *
  * Its parts come from js/main.js: `effects` (what to draw for the events),
- * `audio` (`play(name)`), and two saved slots (the game, the settings).
+ * `audio` (`play(name)`), two saved slots (the game, the settings), and the
+ * language to start in when the settings name none (the browser's).
  */
 const TOAST_LIFE = 5;
 const MAX_TOASTS = 4;
@@ -41,13 +43,15 @@ export class App {
     /**
      * @param {{effects: {add: Function, update: Function}, audio: {play: Function, setMuted: Function}}} parts
      * @param {{gameSlot: {load: Function, save: Function}, settingsSlot: {load: Function, save: Function}}} slots
+     * @param {{language?: string}} [options]
      */
-    constructor({ effects, audio }, { gameSlot, settingsSlot }) {
+    constructor({ effects, audio }, { gameSlot, settingsSlot }, { language = DEFAULT_LANGUAGE } = {}) {
         this.#effects = effects;
         this.#audio = audio;
         this.#gameSlot = gameSlot;
         this.#settingsSlot = settingsSlot;
-        this.settings = { sound: true, ...(settingsSlot.load() ?? {}) };
+        this.settings = { sound: true, language, ...(settingsSlot.load() ?? {}) };
+        this.settings.language = setLanguage(this.settings.language);
         this.#audio.setMuted(!this.settings.sound);
         const saved = fromSave(gameSlot.load());
         this.hasSave = Boolean(saved && !saved.outcome);
@@ -99,6 +103,11 @@ export class App {
         this.#audio.play(name);
     }
 
+    /** Says why a command was refused (its reason's id, sim/commands.js). @param {{reason: string, params?: object}} result */
+    refuse(result) {
+        this.say(t(`reason.${result.reason}`, result.params), '#ff8a8a');
+    }
+
     /** A message at the top of the valley. */
     say(text, colour = '#ffffff') {
         if (this.ui.toasts.some((t) => t.text === text && t.age < 1)) return;
@@ -116,7 +125,7 @@ export class App {
         this.ui = { ...createUi(), screen: 'play', speed: this.ui.speed };
         this.hasSave = true;
         this.save();
-        this.say('Wave 1 comes soon. Gather, forge, build.', '#ffcf3f');
+        this.say(t('msg.start'), '#ffcf3f');
     }
 
     continueGame() {
@@ -126,6 +135,12 @@ export class App {
     toggleSound() {
         this.settings.sound = !this.settings.sound;
         this.#audio.setMuted(!this.settings.sound);
+        this.#settingsSlot.save(this.settings);
+    }
+
+    /** On to the next language; the choice is kept with the settings. */
+    switchLanguage() {
+        this.settings.language = setLanguage(nextLanguage(this.settings.language));
         this.#settingsSlot.save(this.settings);
     }
 

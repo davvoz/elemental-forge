@@ -30,8 +30,6 @@ export const MECHANISM_OF = Object.freeze({
 
 /**
  * @typedef {Object} Mechanism
- * @property {string} name
- * @property {string} text
  * @property {number} range tiles
  * @property {number} rate strikes a second
  * @property {number} damage per strike, before the mechanism's power
@@ -47,14 +45,14 @@ export const MECHANISM_OF = Object.freeze({
 
 /** @type {Readonly<Record<string, Mechanism>>} */
 export const MECHANISMS = Object.freeze({
-    bolt: { name: 'Bolt Thrower', text: 'Fast bolts at one enemy.', range: 3.4, rate: 1.1, damage: 7, shot: 'bolt', speed: 10 },
-    mortar: { name: 'Mortar', text: 'Slow shells that burst where they land.', range: 4.4, rate: 0.4, damage: 9, shot: 'shell', speed: 4, splash: 1.1 },
-    spray: { name: 'Sprayer', text: 'A cone that hits everyone in front.', range: 2.3, rate: 1.6, damage: 2.4, shot: 'spray', cone: 0.6 },
-    repeater: { name: 'Repeater', text: 'A stream of small pellets.', range: 3, rate: 4, damage: 1.8, shot: 'pellet', speed: 12 },
-    beam: { name: 'Beam', text: 'A steady ray, stronger the longer it holds.', range: 3.2, rate: 5, damage: 1.1, shot: 'beam', ramp: 0.45 },
-    arc: { name: 'Arc Coil', text: 'Lightning that jumps from enemy to enemy.', range: 2.8, rate: 0.8, damage: 5, shot: 'arc', chain: 2 },
-    roots: { name: 'Root Snare', text: 'Strikes every enemy on the ground nearby.', range: 1.9, rate: 0.6, damage: 4, shot: 'roots', area: true, ground: true },
-    nova: { name: 'Nova', text: 'A burst that hits everyone around.', range: 1.9, rate: 0.55, damage: 4.5, shot: 'nova', area: true },
+    bolt: { range: 3.4, rate: 1.1, damage: 7, shot: 'bolt', speed: 10 },
+    mortar: { range: 4.4, rate: 0.4, damage: 9, shot: 'shell', speed: 4, splash: 1.1 },
+    spray: { range: 2.3, rate: 1.6, damage: 2.4, shot: 'spray', cone: 0.6 },
+    repeater: { range: 3, rate: 4, damage: 1.8, shot: 'pellet', speed: 12 },
+    beam: { range: 3.2, rate: 5, damage: 1.1, shot: 'beam', ramp: 0.45 },
+    arc: { range: 2.8, rate: 0.8, damage: 5, shot: 'arc', chain: 2 },
+    roots: { range: 1.9, rate: 0.6, damage: 4, shot: 'roots', area: true, ground: true },
+    nova: { range: 1.9, rate: 0.55, damage: 4.5, shot: 'nova', area: true },
 });
 
 /** The mechanism's strongest property sets its power: damage times (base + perPoint x value). */

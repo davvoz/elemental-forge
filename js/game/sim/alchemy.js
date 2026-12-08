@@ -1,4 +1,4 @@
-import { BASE_MATERIALS, INTENSITY_WORDS, SPECIAL_NAMES } from '../config/materials.js';
+import { BASE_MATERIALS, INTENSITY, SPECIAL_NAMES } from '../config/materials.js';
 import { KEEP, MAX_VALUE, PROPERTY, PROPERTY_IDS } from '../config/properties.js';
 import { REACTIONS, STRONGEST } from '../config/reactions.js';
 import { mixColours } from './colourMix.js';
@@ -9,7 +9,8 @@ import { mixColours } from './colourMix.js';
  * 1. blend: their properties add up and dilute (the more ingredients, the
  *    thinner each one);
  * 2. react: the reactions (config/reactions.js) are tried in order on the blend;
- * 3. keep the strongest few properties, and name the result from them.
+ * 3. keep the strongest few properties, and name the result from them
+ *    (as data: the words are the language's, js/game/text/).
  *
  * The same ingredients, in any order, always give the same material; two
  * different recipes that land on the same properties give the same material.
@@ -18,10 +19,17 @@ import { mixColours } from './colourMix.js';
  * @typedef {{id: string, amount: number}} Fired a reaction that happened, and how much
  * @typedef {Object} Material
  * @property {string} id the base material's id, or the signature of the properties
- * @property {string} name
+ * @property {Naming} naming
+ * @property {number} numeral 0, or how many materials were named alike before it (codex.js)
  * @property {Props} props
  * @property {string} colour
  * @property {boolean} base
+ *
+ * How a material is named: a base material's own name, a mixture's own name
+ * (config/materials.js SPECIAL_NAMES), its second property as an adjective on
+ * its first's noun, or a grade on the first's noun.
+ * @typedef {{kind: 'base', id: string} | {kind: 'special', id: string}
+ *   | {kind: 'pair', adjective: string, noun: string} | {kind: 'graded', grade: string, noun: string}} Naming
  */
 
 const clamp = (value) => Math.max(0, Math.min(MAX_VALUE, value));
@@ -118,16 +126,16 @@ export function signature(props) {
 
 const BASE_BY_SIGNATURE = new Map(BASE_MATERIALS.map((m) => [signature(tidy(m.props)), m]));
 
-/** A name made from the properties: "Charged Alloy", "Strong Ember". @param {Props} props */
+/** How a mixture is named, from its properties ("Charged Alloy", "Strong Ember" in English). @param {Props} props @returns {Naming} */
 export function nameOf(props) {
     const [first, second] = ranked(props);
-    if (!first) return 'Dust';
+    if (!first) return { kind: 'special', id: 'dust' };
     const strongSecond = Boolean(second) && props[second] >= 2;
     const special = strongSecond ? SPECIAL_NAMES[`${first}+${second}`] : SPECIAL_NAMES[first];
-    if (special) return special;
-    if (strongSecond) return `${PROPERTY[second].adjective} ${PROPERTY[first].noun}`;
-    const word = INTENSITY_WORDS.find((w) => props[first] <= w.upTo)?.word ?? 'Pure';
-    return `${word} ${PROPERTY[first].noun}`;
+    if (special) return { kind: 'special', id: special };
+    if (strongSecond) return { kind: 'pair', adjective: second, noun: first };
+    const grade = INTENSITY.find((g) => props[first] <= g.upTo)?.id ?? 'pure';
+    return { kind: 'graded', grade, noun: first };
 }
 
 /** The material that has exactly these properties. @param {Props} props @returns {Material} */
@@ -135,9 +143,9 @@ export function identify(props) {
     const clean = tidy(props);
     const key = signature(clean);
     const base = BASE_BY_SIGNATURE.get(key);
-    if (base) return { id: base.id, name: base.name, props: clean, colour: base.colour, base: true };
+    if (base) return { id: base.id, naming: { kind: 'base', id: base.id }, numeral: 0, props: clean, colour: base.colour, base: true };
     const colour = mixColours(ranked(clean).map((id) => ({ colour: PROPERTY[id].colour, weight: clean[id] })));
-    return { id: key, name: nameOf(clean), props: clean, colour, base: false };
+    return { id: key, naming: nameOf(clean), numeral: 0, props: clean, colour, base: false };
 }
 
 /** The base materials as materials. @returns {Material[]} */

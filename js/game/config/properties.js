@@ -11,28 +11,26 @@
  *
  * @typedef {Object} Property
  * @property {string} id
- * @property {string} name
- * @property {string} adjective names a material where this is the second strongest
- * @property {string} noun names a material where this is the strongest
  * @property {string} colour
  * @property {string} family
- * @property {string} text what it does, in a line
+ *
+ * Their names and the words that name materials are in js/game/text/.
  */
 
 /** @type {readonly Property[]} */
 export const PROPERTIES = Object.freeze([
-    { id: 'charge', name: 'Charge', adjective: 'Charged', noun: 'Cell', colour: '#ffd93b', family: 'energy', text: 'Stored lightning: shocks, stuns, doubles on the wet.' },
-    { id: 'pressure', name: 'Pressure', adjective: 'Pressurised', noun: 'Steam', colour: '#dfe9f2', family: 'technology', text: 'Pent-up force: faster mechanisms, knockback.' },
-    { id: 'arcane', name: 'Arcana', adjective: 'Arcane', noun: 'Rune', colour: '#c95cff', family: 'magic', text: 'Ignores resistances. The only thing spirits fear.' },
-    { id: 'resonance', name: 'Resonance', adjective: 'Resonant', noun: 'Prism', colour: '#6fe3f2', family: 'magic', text: 'Focuses whatever it meets. More range, critical hits.' },
-    { id: 'cold', name: 'Frost', adjective: 'Frozen', noun: 'Frost', colour: '#a8e6ff', family: 'element', text: 'Slows. Freezes the wet. The frozen shatter.' },
-    { id: 'life', name: 'Life', adjective: 'Living', noun: 'Sap', colour: '#6cd65a', family: 'biology', text: 'Grows: heals structures, poisons enemies.' },
-    { id: 'heat', name: 'Heat', adjective: 'Burning', noun: 'Ember', colour: '#ff6b2c', family: 'element', text: 'Burns over time. Oiled enemies flare.' },
-    { id: 'fuel', name: 'Fuel', adjective: 'Oily', noun: 'Pitch', colour: '#7b5236', family: 'chemistry', text: 'Feeds fire. Oils enemies; oily towers can burn.' },
-    { id: 'flow', name: 'Fluidity', adjective: 'Liquid', noun: 'Tonic', colour: '#3f9df5', family: 'chemistry', text: 'Soaks enemies and sprays wide.' },
-    { id: 'conduct', name: 'Conductivity', adjective: 'Conductive', noun: 'Wire', colour: '#e8a33d', family: 'physics', text: 'Carries charge. Links neighbouring towers.' },
-    { id: 'mass', name: 'Mass', adjective: 'Heavy', noun: 'Ballast', colour: '#a08472', family: 'physics', text: 'Weight: heavy hits, toughness, knockback.' },
-    { id: 'hard', name: 'Hardness', adjective: 'Hard', noun: 'Alloy', colour: '#bcc4cf', family: 'physics', text: 'Solid: sturdy structures, piercing hits.' },
+    { id: 'charge', colour: '#ffd93b', family: 'energy' },
+    { id: 'pressure', colour: '#dfe9f2', family: 'technology' },
+    { id: 'arcane', colour: '#c95cff', family: 'magic' },
+    { id: 'resonance', colour: '#6fe3f2', family: 'magic' },
+    { id: 'cold', colour: '#a8e6ff', family: 'element' },
+    { id: 'life', colour: '#6cd65a', family: 'biology' },
+    { id: 'heat', colour: '#ff6b2c', family: 'element' },
+    { id: 'fuel', colour: '#7b5236', family: 'chemistry' },
+    { id: 'flow', colour: '#3f9df5', family: 'chemistry' },
+    { id: 'conduct', colour: '#e8a33d', family: 'physics' },
+    { id: 'mass', colour: '#a08472', family: 'physics' },
+    { id: 'hard', colour: '#bcc4cf', family: 'physics' },
 ]);
 
 /** @type {readonly string[]} */

@@ -1,4 +1,3 @@
-import { REACTION } from '../config/reactions.js';
 import { combine } from './alchemy.js';
 
 /**
@@ -7,11 +6,12 @@ import { combine } from './alchemy.js';
  * advance what any mixture that triggers only known reactions will make.
  */
 
-const NUMERALS = ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
+/** Two namings alike (the same words in every language). */
+export const sameNaming = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * Adds a material to the ones known, if it is new. Two different materials
- * may come out with the same name: the later one gets a numeral.
+ * may come out named alike: the later one gets a numeral (II, III...).
  * @param {import('./world.js').State} state
  * @param {import('./alchemy.js').Material} material
  * @returns {{material: import('./alchemy.js').Material, isNew: boolean}}
@@ -19,10 +19,10 @@ const NUMERALS = ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX',
 export function learnMaterial(state, material) {
     const known = state.materials[material.id];
     if (known) return { material: known, isNew: false };
-    const names = new Set(Object.values(state.materials).map((m) => m.name));
-    let n = 0;
-    while (names.has(material.name + (NUMERALS[n] ?? ` ${n + 1}`))) n++;
-    const named = { ...material, name: material.name + (NUMERALS[n] ?? ` ${n + 1}`) };
+    const taken = new Set(Object.values(state.materials).filter((m) => sameNaming(m.naming, material.naming)).map((m) => m.numeral));
+    let numeral = 0;
+    while (taken.has(numeral)) numeral++;
+    const named = { ...material, numeral };
     state.materials[named.id] = named;
     state.codex.materials.push(named.id);
     return { material: named, isNew: true };
@@ -49,7 +49,7 @@ export function previewForge(state, ids) {
     return {
         blended,
         unknown,
-        reactions: fired.filter((f) => state.codex.reactions.includes(f.id)).map((f) => ({ ...f, name: REACTION[f.id].name })),
+        reactions: fired.filter((f) => state.codex.reactions.includes(f.id)),
         result: visible ? (known ?? material) : null,
         isNew: known === null,
     };

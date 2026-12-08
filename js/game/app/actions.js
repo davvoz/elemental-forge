@@ -37,7 +37,7 @@ function fuse(app, times) {
         const events = [];
         const result = forge(app.state, ids, events);
         if (!result.ok) {
-            if (!made) app.say(result.reason, '#ff8a8a');
+            if (!made) app.refuse(result);
             break;
         }
         made = events[0];
@@ -66,7 +66,7 @@ function build(app) {
     const events = [];
     const result = buildTower(app.state, site.x, site.y, app.ui.towerSlots, events);
     if (!result.ok) {
-        app.say(result.reason, '#ff8a8a');
+        app.refuse(result);
         return;
     }
     app.take(events);
@@ -79,7 +79,7 @@ function command(app, run) {
     const events = [];
     const result = run(events);
     if (result.ok) app.take(events);
-    else app.say(result.reason, '#ff8a8a');
+    else app.refuse(result);
     return result.ok;
 }
 
@@ -111,6 +111,7 @@ const ACTIONS = {
     newGame: (app) => app.newGame(),
     keepGoing: (app) => { app.ui.victorySeen = true; },
     sound: (app) => app.toggleSound(),
+    language: (app) => app.switchLanguage(),
 };
 
 /** @param {App} app @param {{type: string}} action */

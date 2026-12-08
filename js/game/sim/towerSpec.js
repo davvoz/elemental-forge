@@ -12,7 +12,6 @@ import { ranked } from './alchemy.js';
  * @typedef {Record<string, number>} Numbers
  * @typedef {Object} TowerSpec
  * @property {string} kind the mechanism's kind (config/towers.js MECHANISMS)
- * @property {string} name
  * @property {number} range tiles
  * @property {number} rate strikes a second
  * @property {number} damage per strike
@@ -58,7 +57,6 @@ export function mechanismOf(props) {
     const area = 1 + (mods.area ?? 0);
     return {
         kind,
-        name: base.name,
         shot: base.shot,
         range: base.range + (mods.range ?? 0),
         rate: base.rate * Math.max(0.3, 1 + (mods.rate ?? 0)),

@@ -7,6 +7,7 @@ import { drawEnemyIcon } from './SpriteArt.js';
 import { drawMaterial } from './MaterialArt.js';
 import { drawTower } from './SpriteArt.js';
 import { drawBar, drawChips, drawHeartIcon, drawPanel, drawPropertyBars, wrapLines } from './ui.js';
+import { t } from '../text/i18n.js';
 
 /**
  * The column on the right (the Heart and the waves, the stores, what is
@@ -26,16 +27,16 @@ function drawHeader(ctx, font, app) {
     drawBar(ctx, header.x + 42, header.y + 18, 118, 16, state.heart.hp / state.heart.maxHp, PALETTE.heart);
     font.draw(ctx, `${state.heart.hp}`, header.x + 101, header.y + 19, { size: 11, align: 'center' });
     const wave = state.wave.number;
-    const label = wave > FINAL_WAVE ? `Wave ${wave}` : `Wave ${wave} / ${FINAL_WAVE}`;
+    const label = wave > FINAL_WAVE ? t('hud.waveEndless', { n: wave }) : t('hud.wave', { n: wave, total: FINAL_WAVE });
     font.draw(ctx, label, header.x + header.w - 14, header.y + 17, { size: 16, align: 'right', color: '#ffffff', maxWidth: 140 });
-    const coming = state.wave.spawns.length > 0 ? 'Enemies coming!' : `Next wave in ${clock(state.wave.timer)}`;
+    const coming = state.wave.spawns.length > 0 ? t('hud.coming') : t('hud.next', { time: clock(state.wave.timer) });
     font.draw(ctx, coming, header.x + 14, header.y + 64, { size: 14, color: state.wave.timer < 10 ? '#ff9a8a' : '#ffffff', maxWidth: 176 });
 }
 
 function drawStores(ctx, font, app) {
     const { stores } = SIDE;
     drawPanel(ctx, stores);
-    const title = app.ui.panel === 'forge' || app.ui.panel === 'tower' ? 'Stores: tap to use' : 'Stores';
+    const title = app.ui.panel === 'forge' || app.ui.panel === 'tower' ? t('hud.storesUse') : t('hud.stores');
     font.draw(ctx, title, stores.x + 14, stores.y + 13, { size: 15, color: app.ui.panel ? PALETTE.gold : '#ffffff', maxWidth: 220 });
 }
 
@@ -91,10 +92,10 @@ function drawInfo(ctx, font, app, time) {
     const described = describe(app.state, app.ui.selection);
     if (!described) {
         drawRows(ctx, font, [
-            { type: 'text', text: 'Tap anything in the valley to see what it is.' },
-            { type: 'text', text: 'Mix materials at the Forge: every property they carry can react with the others.', colour: '#ffcf3f' },
-            { type: 'text', text: 'Build towers from any three: structure, mechanism, core.' },
-            { type: 'text', text: 'Keys: F forge, C codex, S speed, N next wave, Space pause.', colour: '#a898b8' },
+            { type: 'text', text: t('help.look') },
+            { type: 'text', text: t('help.forge'), colour: '#ffcf3f' },
+            { type: 'text', text: t('help.towers') },
+            { type: 'text', text: t('help.keys'), colour: '#a898b8' },
         ], info.x + 16, info.y + 16, info.w - 32);
         return;
     }

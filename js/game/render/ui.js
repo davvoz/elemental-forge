@@ -2,6 +2,7 @@ import { BUTTON_COLOURS, INK, PALETTE } from '../config/palette.js';
 import { PROPERTY } from '../config/properties.js';
 import { ranked } from '../sim/alchemy.js';
 import { drawGlyph } from './MaterialArt.js';
+import { propertyName } from '../text/i18n.js';
 import { blob, box } from './ink.js';
 
 /**
@@ -123,7 +124,7 @@ export function drawPropertyBars(ctx, font, props, x, y, width, { rowH = 22, gho
     all.forEach((id, row) => {
         const ry = y + row * rowH;
         drawGlyph(ctx, id, x + 9, ry + rowH / 2, 15);
-        font.draw(ctx, PROPERTY[id].name, x + 22, ry + rowH / 2 - 6, { size: 12, color: '#ffffff', outline: null, maxWidth: 96 });
+        font.draw(ctx, propertyName(id), x + 22, ry + rowH / 2 - 6, { size: 12, color: '#ffffff', outline: null, maxWidth: 96 });
         const value = props[id] ?? 0;
         const before = ghost?.[id] ?? value;
         for (let i = 0; i < 9; i++) {

@@ -104,8 +104,15 @@ const ACTIONS = {
     },
     callWave: (app) => command(app, (events) => callWave(app.state, events)),
     speed: (app) => { app.ui.speed = app.ui.speed === 1 ? 2 : 1; },
-    pause: (app) => { app.ui.panel = 'pause'; },
+    pause: (app) => { app.ui.paused = !app.ui.paused; },
+    resume: (app) => {
+        app.ui.paused = false;
+        if (app.ui.panel === 'menu') app.ui.panel = null;
+    },
+    menu: (app) => { app.ui.panel = 'menu'; },
     close: (app) => { app.ui.panel = null; },
+    closeNotice: (app) => { app.ui.notices.shift(); },
+    closeNotices: (app) => { app.ui.notices = []; },
     page: (app, { delta }) => { app.ui.storePage = Math.max(0, app.ui.storePage + delta); },
     continue: (app) => app.continueGame(),
     newGame: (app) => app.newGame(),

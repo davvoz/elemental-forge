@@ -8,7 +8,7 @@ import { t } from '../text/i18n.js';
  * @returns {string|null}
  */
 export function hintFor(state, ui) {
-    if (ui.panel || state.outcome) return null;
+    if (ui.panel || ui.paused || state.outcome) return null;
     const has = (kind) => state.buildings.some((b) => b.kind === kind);
     if (!has('extractor')) return t('hint.extractor');
     if (state.stats.forged === 0) return t('hint.forge');

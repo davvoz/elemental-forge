@@ -107,6 +107,8 @@ export const EN = {
         'button.newGame': 'New game',
         'button.keepGoing': 'Keep going',
         'button.resume': 'Resume',
+        'button.menu': 'Menu',
+        'button.closeAll': 'Close all ({n})',
         'button.soundOn': 'Sound: on',
         'button.soundOff': 'Sound: off',
         'button.language': 'Language: English',
@@ -122,12 +124,14 @@ export const EN = {
         'hud.waveEndless': 'Wave {n}',
         'hud.coming': 'Enemies coming!',
         'hud.next': 'Next wave in {time}',
+        'hud.paused': 'Paused: the valley waits',
+        'pause.text': 'Enemies and extractors wait: forge and build calmly.',
         'hud.stores': 'Stores',
         'hud.storesUse': 'Stores: tap to use',
         'help.look': 'Tap anything in the valley to see what it is.',
         'help.forge': 'Mix materials at the Forge: every property they carry can react with the others.',
         'help.towers': 'Build towers from any three: structure, mechanism, core.',
-        'help.keys': 'Keys: F forge, C codex, S speed, N next wave, Space pause.',
+        'help.keys': 'Keys: F forge, C codex, S speed, N next wave, Space pause, Esc menu.',
 
         // what the selected thing is
         'info.mechanism': 'Mechanism: {name}',
@@ -205,6 +209,7 @@ export const EN = {
         'reason.towerSite': 'A tower needs free grass on your land.',
         'reason.nothingToTakeDown': 'Nothing to take down.',
         'reason.gameOver': 'The game is over.',
+        'reason.missing': 'Still needed: {cost}',
 
         // the forge
         'forge.title': 'The Forge',
@@ -227,7 +232,7 @@ export const EN = {
         'tower.health': '{hp} health',
         'tower.heals': ', heals {n}/s',
         'tower.burns': ', burns!',
-        'tower.cost': 'Cost: {cost}',
+        'tower.cost': 'Cost: {parts}, plus {frame} for the frame',
         'spec.damage': 'Damage {v}',
         'spec.rate': 'Rate {v} a second',
         'spec.range': 'Range {v} tiles',

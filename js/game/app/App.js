@@ -23,6 +23,8 @@ import { DEFAULT_LANGUAGE, nextLanguage, setLanguage, t } from '../text/i18n.js'
  */
 const TOAST_LIFE = 5;
 const MAX_TOASTS = 4;
+/** Messages wait to be closed; past this many the oldest go. */
+const MAX_NOTICES = 12;
 const SAVE_EVERY = 10;
 const PICK_RADIUS = 22;
 const MAX_CUES_A_TICK = 3;
@@ -63,9 +65,14 @@ export class App {
         return gridFor(this.state.mapId);
     }
 
-    /** Is the world stopped (a card over it, or paused)? */
+    /** Is a card over everything (the title, the menu, the end)? Then only its buttons answer. */
+    get carded() {
+        return this.ui.screen !== 'play' || this.ui.panel === 'menu' || Boolean(this.state.outcome) || (this.state.won && !this.ui.victorySeen);
+    }
+
+    /** Is the world stopped? Under a card, or paused: paused, the player still forges and builds. */
     get halted() {
-        return this.ui.screen !== 'play' || this.ui.panel === 'pause' || Boolean(this.state.outcome) || (this.state.won && !this.ui.victorySeen);
+        return this.carded || this.ui.paused;
     }
 
     widgets() {
@@ -105,14 +112,25 @@ export class App {
 
     /** Says why a command was refused (its reason's id, sim/commands.js). @param {{reason: string, params?: object}} result */
     refuse(result) {
-        this.say(t(`reason.${result.reason}`, result.params), '#ff8a8a');
+        this.warn(t(`reason.${result.reason}`, result.params));
     }
 
-    /** A message at the top of the valley. */
-    say(text, colour = '#ffffff') {
+    /** Why a press did nothing: a red line that goes by itself, as it answers what the player just did. */
+    warn(text) {
         if (this.ui.toasts.some((t) => t.text === text && t.age < 1)) return;
-        this.ui.toasts.push({ text, colour, age: 0 });
+        this.ui.toasts.push({ text, colour: '#ff8a8a', age: 0 });
         if (this.ui.toasts.length > MAX_TOASTS) this.ui.toasts.shift();
+    }
+
+    /** A message at the top of the valley; it stays until the player closes it. The same one again counts up. */
+    say(text, colour = '#ffffff') {
+        const same = this.ui.notices.find((n) => n.text === text);
+        if (same) {
+            same.count += 1;
+            return;
+        }
+        this.ui.notices.push({ text, colour, count: 1 });
+        if (this.ui.notices.length > MAX_NOTICES) this.ui.notices.shift();
     }
 
     save() {
@@ -155,11 +173,14 @@ export class App {
     press(point) {
         const widget = this.widgetAt(point);
         if (widget) {
-            if (widget.enabled === false) this.cue('nope');
-            else perform(this, widget.action);
+            if (widget.enabled !== false) perform(this, widget.action);
+            else {
+                this.cue('nope');
+                if (widget.why) this.warn(widget.why);
+            }
             return;
         }
-        if (this.ui.screen !== 'play' || this.halted || !inside(MAP, point)) return;
+        if (this.carded || !inside(MAP, point)) return;
         if (this.ui.panel) {
             this.ui.panel = null;
             return;
@@ -178,12 +199,12 @@ export class App {
         this.ui.hoverTile = tile && this.#onMap(tile) ? tile : null;
     }
 
-    /** One step back: close what is open, drop the selection, or pause. */
+    /** One step back: close what is open, drop the selection, or open the menu. */
     back() {
         if (this.ui.screen !== 'play') return;
         if (this.ui.panel) this.ui.panel = null;
         else if (this.ui.selection) this.ui.selection = null;
-        else this.ui.panel = 'pause';
+        else this.ui.panel = 'menu';
         this.cue('back');
     }
 
@@ -191,7 +212,7 @@ export class App {
     key(code) {
         if (this.ui.screen !== 'play' || this.state.outcome) return;
         const keys = {
-            Space: () => perform(this, this.ui.panel === 'pause' ? { type: 'close' } : { type: 'pause' }),
+            Space: () => perform(this, { type: this.ui.panel === 'menu' ? 'resume' : 'pause' }),
             KeyF: () => perform(this, { type: 'openForge' }),
             KeyC: () => perform(this, { type: 'openCodex' }),
             KeyS: () => perform(this, { type: 'speed' }),

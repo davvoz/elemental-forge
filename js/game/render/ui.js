@@ -52,7 +52,7 @@ export function drawButton(ctx, font, rect, { label, style = 'secondary', enable
     ctx.restore();
 }
 
-/** A small round-ish icon button (pause, close, arrows). */
+/** A small round-ish icon button (pause, play, close, arrows). */
 export function drawIconButton(ctx, rect, name, { enabled = true, hover = false } = {}) {
     const colours = enabled ? BUTTON_COLOURS.secondary : BUTTON_COLOURS.disabled;
     const y = rect.y - (hover && enabled ? 1 : 0);
@@ -70,6 +70,12 @@ export function drawIconButton(ctx, rect, name, { enabled = true, hover = false 
     if (name === 'pause') {
         ctx.roundRect(cx - s, cy - s, s * 0.7, s * 2, 2);
         ctx.roundRect(cx + s * 0.3, cy - s, s * 0.7, s * 2, 2);
+        ctx.fill();
+    } else if (name === 'play') {
+        ctx.moveTo(cx - s * 0.7, cy - s);
+        ctx.lineTo(cx + s, cy);
+        ctx.lineTo(cx - s * 0.7, cy + s);
+        ctx.closePath();
         ctx.fill();
     } else if (name === 'close') {
         ctx.moveTo(cx - s, cy - s);

@@ -10,6 +10,14 @@ export function canAfford(stock, cost) {
     return Object.entries(cost).every(([id, n]) => (stock[id] ?? 0) >= n);
 }
 
+/** What is still short of a cost: {} when it can be paid. @param {Record<string, number>} stock @param {Record<string, number>} cost */
+export function missing(stock, cost) {
+    /** @type {Record<string, number>} */
+    const short = {};
+    for (const [id, n] of Object.entries(cost)) if ((stock[id] ?? 0) < n) short[id] = n - (stock[id] ?? 0);
+    return short;
+}
+
 /** Takes a cost out (the caller checked it is there). */
 export function pay(stock, cost) {
     for (const [id, n] of Object.entries(cost)) {

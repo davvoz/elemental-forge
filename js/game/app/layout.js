@@ -19,8 +19,16 @@ export const SIDE = Object.freeze({
 
 /** The big panels (forge, tower, codex) over the valley. */
 export const PANEL = Object.freeze({ x: 36, y: 36, w: 864, h: 648 });
-/** Small cards in the middle (pause, title, the end). */
+/** Small cards in the middle (the menu, the title, the end). */
 export const CARD = Object.freeze({ x: 228, y: 170, w: 480, h: 380 });
+
+/** The message at the top of the valley, waiting to be closed. */
+export const NOTICE = Object.freeze({ x: 108, y: 10, w: 720, h: 84 });
+/** Its 'close all' button, when more are waiting. */
+export const NOTICE_CLOSE_ALL = Object.freeze({ x: NOTICE.x + NOTICE.w - 214, y: NOTICE.y + 21, w: 150, h: 42 });
+
+/** The strip at the bottom of the valley while the game is paused. */
+export const PAUSE_BAR = Object.freeze({ x: 148, y: 650, w: 640, h: 60 });
 
 /** The stores' grid. */
 export const STORE_GRID = Object.freeze({ x: 954, y: 212, cell: 52, gap: 1, columns: 6, rows: 4 });

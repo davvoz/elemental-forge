@@ -15,7 +15,7 @@ Play is free: no accounts, no leaderboard. The game saves itself in the
 browser (localStorage) every few seconds, and when the tab is hidden.
 
 It speaks English and Italian. It starts in the browser's language, and the
-button under the title and pause cards switches it; the choice is kept.
+button under the title card and the menu switches it; the choice is kept.
 
 ## Run it
 
@@ -30,7 +30,13 @@ one canvas, with all the art drawn in code. The layout is landscape,
 
 Controls: tap or click everything. Keys: **F** forge, **C** codex,
 **S** speed (1x/2x), **N** call the next wave early (earns Essence for the time saved),
-**Space** pause, **Esc** back.
+**Space** pause, **Esc** back (with nothing open: the menu).
+
+The pause stops the world, not the player: enemies, waves and extractors
+wait, while the forge, the stores and building all still work. Messages
+stay at the top of the valley until you close them (tap one, or close all);
+the red answers to a press that could not be done fade by themselves. A
+greyed button, pressed, says what it lacks.
 
 ## How it plays
 
@@ -139,7 +145,7 @@ tools/                   serve, headless screenshots, alchemy matrix, balance ru
 How the pieces fit:
 
 - `sim/simulation.js` `step(state)` advances one tick and returns events.
-  The app turns events into toasts and sounds; the renderer turns them
+  The app turns events into messages and sounds; the renderer turns them
   into effects.
 - The app never draws: `app/widgets.js` lists each button with its rect
   and action, the renderer draws that list, and `App.press` hit-tests the

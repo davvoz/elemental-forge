@@ -2,16 +2,18 @@ import { PALETTE } from '../config/palette.js';
 import { FINAL_WAVE } from '../config/waves.js';
 import { describe } from '../app/describe.js';
 import { hintFor } from '../app/hints.js';
-import { MAP, SIDE } from '../app/layout.js';
+import { MAP, NOTICE, NOTICE_CLOSE_ALL, PAUSE_BAR, SIDE } from '../app/layout.js';
 import { drawEnemyIcon } from './SpriteArt.js';
 import { drawMaterial } from './MaterialArt.js';
 import { drawTower } from './SpriteArt.js';
+import { box } from './ink.js';
 import { drawBar, drawChips, drawHeartIcon, drawPanel, drawPropertyBars, wrapLines } from './ui.js';
 import { t } from '../text/i18n.js';
 
 /**
  * The column on the right (the Heart and the waves, the stores, what is
- * selected), the messages over the valley and the hint under it.
+ * selected), the messages over the valley, the hint and the pause's strip
+ * under it.
  */
 
 const clock = (seconds) => {
@@ -29,8 +31,18 @@ function drawHeader(ctx, font, app) {
     const wave = state.wave.number;
     const label = wave > FINAL_WAVE ? t('hud.waveEndless', { n: wave }) : t('hud.wave', { n: wave, total: FINAL_WAVE });
     font.draw(ctx, label, header.x + header.w - 14, header.y + 17, { size: 16, align: 'right', color: '#ffffff', maxWidth: 140 });
-    const coming = state.wave.spawns.length > 0 ? t('hud.coming') : t('hud.next', { time: clock(state.wave.timer) });
-    font.draw(ctx, coming, header.x + 14, header.y + 64, { size: 14, color: state.wave.timer < 10 ? '#ff9a8a' : '#ffffff', maxWidth: 176 });
+    font.draw(ctx, ...waveLine(app));
+}
+
+/** The line under the Heart: paused, enemies coming, or the time to the next wave. */
+function waveLine(app) {
+    const { header } = SIDE;
+    const { wave } = app.state;
+    let text = t('hud.next', { time: clock(wave.timer) });
+    let colour = wave.timer < 10 ? '#ff9a8a' : '#ffffff';
+    if (app.ui.paused) [text, colour] = [t('hud.paused'), PALETTE.gold];
+    else if (wave.spawns.length > 0) text = t('hud.coming');
+    return [text, header.x + 14, header.y + 64, { size: 14, color: colour, maxWidth: 176 }];
 }
 
 function drawStores(ctx, font, app) {
@@ -106,10 +118,37 @@ function drawInfo(ctx, font, app, time) {
 }
 
 const TOAST_LINE = 22;
+const NOTICE_TEXT = NOTICE_CLOSE_ALL.x - NOTICE.x - 30;
 
-/** Drawn after any open panel: the valley keeps running under the forge. */
+/** The message waiting at the top of the valley (a widget: pressed, it closes): its words, how many times, a cross. */
+export function drawNotice(ctx, font, widget, hover) {
+    const { rect, notice } = widget;
+    box(ctx, rect.x, rect.y, rect.w, rect.h, 14, hover ? 'rgba(52, 34, 72, 0.96)' : 'rgba(30, 18, 44, 0.92)', { line: 3 });
+    const text = notice.count > 1 ? `${notice.text}  ×${notice.count}` : notice.text;
+    let size = 14;
+    let lines = wrapLines(ctx, font, text, size, NOTICE_TEXT);
+    if (lines.length > 3) [size, lines] = [12, wrapLines(ctx, font, text, 12, NOTICE_TEXT)];
+    const step = size + 7;
+    const top = rect.y + (rect.h - lines.length * step) / 2 + 2;
+    lines.forEach((line, i) => font.draw(ctx, line, rect.x + 18, top + i * step, { size, color: notice.colour }));
+    const cx = rect.x + rect.w - 32;
+    const cy = rect.y + rect.h / 2;
+    ctx.save();
+    ctx.strokeStyle = hover ? '#ffffff' : '#bba8cc';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, cy - 8);
+    ctx.lineTo(cx + 8, cy + 8);
+    ctx.moveTo(cx + 8, cy - 8);
+    ctx.lineTo(cx - 8, cy + 8);
+    ctx.stroke();
+    ctx.restore();
+}
+
+/** The answers to a press, fading: over the open panel, or under the waiting message. */
 export function drawToasts(ctx, font, app) {
-    let y = 14;
+    let y = app.ui.notices.length > 0 && !app.ui.panel ? NOTICE.y + NOTICE.h + 8 : 14;
     for (const toast of app.ui.toasts) {
         const alpha = Math.min(1, (5 - toast.age) * 2, toast.age * 6);
         const lines = wrapLines(ctx, font, toast.text, 14, 620);
@@ -144,9 +183,19 @@ function drawHint(ctx, font, app) {
     font.draw(ctx, hint, MAP.w / 2, y + 9, { size: 14, color: PALETTE.ink, align: 'center', outline: null });
 }
 
+/** Paused, with nothing open: what a pause means, under the valley (its buttons are widgets). */
+function drawPauseBar(ctx, font, app) {
+    if (!app.ui.paused || app.ui.panel || app.ui.screen !== 'play') return;
+    const { x, y, w, h } = PAUSE_BAR;
+    box(ctx, x, y, w, h, 16, 'rgba(30, 18, 44, 0.92)', { line: 3 });
+    font.draw(ctx, t('card.paused'), x + 18, y + 10, { size: 17, color: PALETTE.gold });
+    font.draw(ctx, t('pause.text'), x + 18, y + 35, { size: 13, color: '#e8dcef', outline: null, maxWidth: w - 290 });
+}
+
 export function drawHud(ctx, font, app, time) {
     drawHeader(ctx, font, app);
     drawStores(ctx, font, app);
     drawInfo(ctx, font, app, time);
     drawHint(ctx, font, app);
+    drawPauseBar(ctx, font, app);
 }

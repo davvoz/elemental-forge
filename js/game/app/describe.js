@@ -4,6 +4,7 @@ import { COSTS, EXTRACT_EVERY } from '../config/tuning.js';
 import { ranked } from '../sim/alchemy.js';
 import { frameCost } from '../sim/commands.js';
 import { gridFor, tileAt } from '../sim/grid.js';
+import { missing } from '../sim/stock.js';
 import { coreOf, mechanismOf, structureOf } from '../sim/towerSpec.js';
 import { buildingAt, siteKind } from '../sim/world.js';
 import { damageName, enemyName, enemyText, fmt, materialName, mechanismName, nodeName, propertyText, t } from '../text/i18n.js';
@@ -24,6 +25,12 @@ const MATERIAL_OF_NODE = Object.fromEntries(BASE_MATERIALS.filter((m) => m.node)
 /** A cost as words: "2 Wood, 1 Stone". */
 export function costText(state, cost) {
     return Object.entries(cost).map(([id, n]) => `${n} ${state.materials[id] ? materialName(state.materials[id]) : id}`).join(', ');
+}
+
+/** What the stores still lack to pay a cost, as words ("Still needed: 1 Stone"), or null when it can be paid. */
+export function shortfallText(state, cost) {
+    const short = missing(state.stock, cost);
+    return Object.keys(short).length > 0 ? t('reason.missing', { cost: costText(state, short) }) : null;
 }
 
 /** A damage split as words: "60% fire, 40% physical". @param {Record<string, number>} split */

@@ -3,9 +3,10 @@ import { PALETTE } from '../config/palette.js';
 import { PROPERTIES } from '../config/properties.js';
 import { REACTIONS } from '../config/reactions.js';
 import { DAMAGE_COLOURS } from '../config/palette.js';
-import { costText, effectChips, splitText } from '../app/describe.js';
+import { costText, effectChips, shortfallText, splitText } from '../app/describe.js';
 import { CARD, PANEL, TOWER_SLOT_Y, slotRects } from '../app/layout.js';
-import { forgeSlots, towerCost } from '../sim/commands.js';
+import { forgeSlots, frameCost, towerCost } from '../sim/commands.js';
+import { costOf } from '../sim/stock.js';
 import { previewForge } from '../sim/codex.js';
 import { matchups } from '../sim/matchup.js';
 import { coreOf, dps, mechanismOf, structureOf, towerSpec } from '../sim/towerSpec.js';
@@ -18,7 +19,7 @@ import {
 
 /**
  * The big panels over the valley (the forge, the tower, the codex) and the
- * cards in the middle (the title, the pause, the end). The pressable parts
+ * cards in the middle (the title, the menu, the end). The pressable parts
  * are drawn from the widgets; these draw everything around them.
  */
 const VIOLET = '#d9a8ff';
@@ -62,6 +63,12 @@ function drawForge(ctx, font, app) {
     const preview = previewForge(app.state, ids);
     drawBlend(ctx, font, preview, PANEL.x + 30, top);
     drawResult(ctx, font, app, preview, result, PANEL.x + 460, top);
+    drawShortfall(ctx, font, shortfallText(app.state, costOf(ids)), PANEL.y + PANEL.h - 44);
+}
+
+/** What the stores lack for the button beside it, in red, so a grey button never goes unexplained. */
+function drawShortfall(ctx, font, text, y) {
+    if (text) font.draw(ctx, text, PANEL.x + 30, y, { size: 13, color: '#ff8a8a', maxWidth: 440 });
 }
 
 function drawBlend(ctx, font, preview, x, y) {
@@ -131,8 +138,9 @@ function drawTowerPanel(ctx, font, app) {
     }
     const spec = towerSpec(...ids.map((id) => app.state.materials[id].props));
     drawSpec(ctx, font, spec, PANEL.y + 294);
-    const cost = costText(app.state, towerCost(app.state, ids));
-    font.draw(ctx, t('tower.cost', { cost }), PANEL.x + 30, PANEL.y + PANEL.h - 56, { size: 13, color: '#e8dcef', outline: null, maxWidth: 440 });
+    const cost = t('tower.cost', { parts: costText(app.state, costOf(ids)), frame: costText(app.state, frameCost(app.state)) });
+    font.draw(ctx, cost, PANEL.x + 30, PANEL.y + PANEL.h - 62, { size: 13, color: '#e8dcef', outline: null, maxWidth: 440 });
+    drawShortfall(ctx, font, shortfallText(app.state, towerCost(app.state, ids)), PANEL.y + PANEL.h - 40);
 }
 
 function drawSpec(ctx, font, spec, y) {
@@ -244,7 +252,7 @@ export function drawCard(ctx, font, titleFont, app) {
         card(ctx, titleFont, t('card.wonTitle'), [t('card.won')]);
         return;
     }
-    if (ui.panel === 'pause') card(ctx, titleFont, t('card.paused'), []);
+    if (ui.panel === 'menu') card(ctx, titleFont, t('card.paused'), []);
 }
 
 /** The open panel, if any. */

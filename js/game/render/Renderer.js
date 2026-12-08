@@ -1,6 +1,6 @@
 import { PALETTE } from '../config/palette.js';
 import { MAP, WORLD } from '../app/layout.js';
-import { drawHud, drawStoreCell, drawToasts } from './Hud.js';
+import { drawHud, drawNotice, drawStoreCell, drawToasts } from './Hud.js';
 import { drawMaterial } from './MaterialArt.js';
 import { materialName } from '../text/i18n.js';
 import { drawCard, drawOpenPanel } from './Panels.js';
@@ -83,6 +83,7 @@ export class Renderer {
             case 'icon': drawIconButton(ctx, widget.rect, widget.icon, { enabled: widget.enabled, hover }); break;
             case 'material': drawStoreCell(ctx, body, widget, app, hover); break;
             case 'slot': this.#drawSlot(ctx, app, widget, hover); break;
+            case 'notice': drawNotice(ctx, body, widget, hover); break;
             default: break;
         }
     }

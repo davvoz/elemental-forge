@@ -60,7 +60,7 @@ test('the title card starts a new game', () => {
     pressWidget(app, byAction('newGame'));
     assert.equal(app.ui.screen, 'play');
     assert.equal(app.halted, false);
-    assert.equal(app.ui.toasts.length, 1);
+    assert.equal(app.ui.notices.length, 1);
 });
 
 test('forging through the panel: open, fill two slots, fuse', () => {
@@ -107,12 +107,87 @@ test('an empty store greys the Fuse button, and fusing anyway says why', () => {
     assert.equal(fuse.enabled, false);
     app.press(centre(fuse.rect));
     assert.equal(app.state.codex.materials.length, 0, 'a greyed button does nothing');
+    assert.ok(app.ui.toasts.some((t) => t.text === 'Still needed: 1 Water'), 'the greyed button says what is missing');
     perform(app, fuse.action);
     assert.equal(app.state.codex.materials.length, 0);
-    assert.ok(app.ui.toasts.some((t) => t.colour === '#ff8a8a'));
+    assert.ok(app.ui.toasts.some((t) => t.text === 'Not enough materials.'));
 });
 
-test('back closes the panel, then drops the selection, then pauses; a pause stops the world', () => {
+test('a greyed Build button says why: a slot still empty, or what the stores lack (the frame too)', () => {
+    const { app } = makeApp();
+    app.newGame();
+    perform(app, { type: 'openTower', ...firstSite(app) });
+    app.ui.towerSlots = ['wood', 'wood', null];
+    const why = () => app.widgets().find(byAction('buildTower')).why;
+    assert.equal(why(), 'A tower needs a structure, a mechanism and a core.');
+    app.ui.towerSlots = ['wood', 'wood', 'fire'];
+    app.state.stock.stone = 0;
+    app.state.stock.wood = 1;
+    assert.equal(why(), 'Still needed: 1 Wood, 1 Stone');
+    pressWidget(app, byAction('buildTower'));
+    assert.equal(app.ui.toasts.at(-1).text, 'Still needed: 1 Wood, 1 Stone');
+    assert.equal(app.state.buildings.filter((b) => b.kind === 'tower').length, 0);
+    app.state.stock.stone = 1;
+    app.state.stock.wood = 2;
+    assert.equal(why(), null);
+    assert.equal(app.widgets().find(byAction('buildTower')).enabled, true);
+});
+
+test('paused, the world waits but the player still forges and builds', () => {
+    const { app } = makeApp();
+    app.newGame();
+    app.key('KeyN');
+    for (let i = 0; i < 60 * 8; i++) app.update(1 / 60);
+    const site = firstSite(app);
+    pressWidget(app, byAction('pause'));
+    assert.ok(app.ui.paused && app.halted);
+    assert.equal(app.widgets().find(byAction('pause')).icon, 'play');
+    const frozen = JSON.stringify({ enemies: app.state.enemies, stock: app.state.stock, tick: app.state.tick });
+    for (let i = 0; i < 60 * 5; i++) app.update(1 / 60);
+    assert.equal(JSON.stringify({ enemies: app.state.enemies, stock: app.state.stock, tick: app.state.tick }), frozen, 'no enemy moves, no extractor yields');
+    pressWidget(app, byAction('openForge'));
+    pressWidget(app, byAction('material', { id: 'water', into: 'forge' }));
+    pressWidget(app, byAction('material', { id: 'fire', into: 'forge' }));
+    pressWidget(app, byAction('fuse', { times: 1 }));
+    assert.equal(app.state.codex.materials.length, 1);
+    pressWidget(app, byAction('openForge'));
+    app.press(app.iso.toScreen(site.x, site.y));
+    assert.deepEqual(app.ui.selection, { kind: 'tile', x: site.x, y: site.y }, 'the valley answers presses');
+    pressWidget(app, byAction('openTower'));
+    for (const id of ['stone', 'wood', 'fire']) pressWidget(app, byAction('material', { id, into: 'tower' }));
+    pressWidget(app, byAction('buildTower'));
+    assert.equal(app.state.buildings.filter((b) => b.kind === 'tower').length, 1);
+    assert.ok(app.ui.paused, 'still paused');
+    pressWidget(app, byAction('resume'));
+    assert.equal(app.ui.paused, false);
+    const tick = app.state.tick;
+    app.update(1 / 60);
+    assert.ok(app.state.tick > tick);
+});
+
+test('messages wait until closed: one at a time, the same one counts up, close one or all', () => {
+    const { app } = makeApp();
+    app.newGame();
+    for (let i = 0; i < 60 * 30; i++) app.update(1 / 60);
+    assert.equal(app.ui.notices.length, 1, 'still there after thirty seconds');
+    app.say('The Heart is hit!');
+    app.say('The Heart is hit!');
+    assert.equal(app.ui.notices.length, 2);
+    assert.equal(app.ui.notices[1].count, 2);
+    assert.equal(app.widgets().find((w) => w.kind === 'notice').notice, app.ui.notices[0], 'the oldest first');
+    pressWidget(app, byAction('closeNotice'));
+    assert.equal(app.ui.notices[0].text, 'The Heart is hit!');
+    assert.ok(!app.widgets().some(byAction('closeNotices')), 'one left: no close-all');
+    app.say('Wave 2 of 15');
+    pressWidget(app, byAction('closeNotices'));
+    assert.equal(app.ui.notices.length, 0);
+    assert.ok(!app.widgets().some((w) => w.kind === 'notice'));
+    app.say('Wave 3 of 15');
+    pressWidget(app, byAction('openForge'));
+    assert.ok(!app.widgets().some((w) => w.kind === 'notice'), 'held while a panel is open');
+});
+
+test('back closes the panel, then drops the selection, then opens the menu, which stops the world', () => {
     const { app } = makeApp();
     app.newGame();
     app.key('KeyF');
@@ -123,12 +198,13 @@ test('back closes the panel, then drops the selection, then pauses; a pause stop
     app.back();
     assert.equal(app.ui.selection, null);
     app.back();
-    assert.equal(app.ui.panel, 'pause');
+    assert.equal(app.ui.panel, 'menu');
     const tick = app.state.tick;
     app.update(1);
     assert.equal(app.state.tick, tick);
     app.key('Space');
     assert.equal(app.ui.panel, null);
+    assert.equal(app.ui.paused, false);
     app.update(1 / 60);
     assert.ok(app.state.tick > tick);
 });
@@ -149,7 +225,7 @@ test('the game and the sound setting survive a reload', () => {
     assert.ok(again.widgets().some(byAction('continue')));
 });
 
-test('three minutes of play at top speed run clean and keep the toasts few', () => {
+test('three minutes of play at top speed run clean and keep the messages few', () => {
     const { app } = makeApp();
     app.newGame();
     app.key('KeyS');
@@ -157,7 +233,7 @@ test('three minutes of play at top speed run clean and keep the toasts few', () 
     app.key('KeyN');
     for (let i = 0; i < 60 * 180; i++) {
         app.update(1 / 60);
-        assert.ok(app.ui.toasts.length <= 4);
+        assert.ok(app.ui.toasts.length <= 4 && app.ui.notices.length <= 12);
         if (app.state.outcome) break;
     }
     assert.ok(app.state.wave.number >= 1);
@@ -172,11 +248,11 @@ test("the language: the browser's at first, then the one picked under the title 
     assert.ok(app.widgets().some((w) => w.label === 'New game'));
     pressWidget(app, byAction('language'));
     app.newGame();
-    assert.equal(app.ui.toasts[0].text, "L'ondata 1 arriva presto. Raccogli, forgia, costruisci.");
+    assert.equal(app.ui.notices[0].text, "L'ondata 1 arriva presto. Raccogli, forgia, costruisci.");
     const { app: again } = makeApp(slots, { language: 'en' });
     assert.equal(again.settings.language, 'it', "the choice outlasts the browser's");
     again.back();
-    assert.ok(again.widgets().some(byAction('language')), 'the pause card has it too');
+    assert.ok(again.widgets().some(byAction('language')), 'the menu card has it too');
     again.ui.panel = null;
     again.state.stock.water = 0;
     again.ui.forgeSlots = ['water', 'fire', null];

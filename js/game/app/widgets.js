@@ -1,9 +1,11 @@
 import { EARLY_PER_ESSENCE } from '../config/tuning.js';
 import { forgeSlots, towerCost } from '../sim/commands.js';
-import { canAfford, costOf } from '../sim/stock.js';
+import { costOf } from '../sim/stock.js';
 import { t } from '../text/i18n.js';
-import { describe } from './describe.js';
-import { CARD, PANEL, SIDE, STORE_PAGE, TOWER_SLOT_Y, bottomButtons, slotRects, storeCell } from './layout.js';
+import { describe, shortfallText } from './describe.js';
+import {
+    CARD, NOTICE, NOTICE_CLOSE_ALL, PANEL, PAUSE_BAR, SIDE, STORE_PAGE, TOWER_SLOT_Y, bottomButtons, slotRects, storeCell,
+} from './layout.js';
 import { storeOrder } from './uiState.js';
 
 /**
@@ -14,21 +16,25 @@ import { storeOrder } from './uiState.js';
  * @typedef {import('./layout.js').Rect} Rect
  * @typedef {Object} Widget
  * @property {string} id
- * @property {'button'|'icon'|'material'|'slot'} kind
+ * @property {'button'|'icon'|'material'|'slot'|'notice'} kind
  * @property {Rect} rect
  * @property {object|null} action
  * @property {string} [label]
  * @property {string} [style]
  * @property {boolean} [enabled]
+ * @property {string|null} [why] said when a greyed widget is pressed
  * @property {string} [icon]
  * @property {string|null} [material]
  * @property {number} [count]
  * @property {boolean} [selected]
  * @property {string} [caption]
  * @property {string} [hint]
+ * @property {{text: string, colour: string, count: number}} [notice]
  */
 
 const button = (id, rect, label, action, style = 'secondary', enabled = true) => ({ id, kind: 'button', rect, label, action, style, enabled });
+/** A button that can be pressed only when nothing is in the way; pressed anyway, it says what is (`why`). */
+const gated = (id, rect, label, action, style, why) => ({ ...button(id, rect, label, action, style, !why), why });
 const icon = (id, rect, name, action, enabled = true) => ({ id, kind: 'icon', rect, icon: name, action, enabled });
 
 /** The header: the wave's call, the forge, the codex, the speed, the pause. */
@@ -42,7 +48,7 @@ function headerWidgets(app) {
         button('forge', { x: header.x + 12, y, w: 104, h: 44 }, t('button.forge'), { type: 'openForge' }, 'forge'),
         button('codex', { x: header.x + 122, y, w: 92, h: 44 }, t('button.codex'), { type: 'openCodex' }),
         button('speed', { x: header.x + 220, y, w: 50, h: 44 }, `${app.ui.speed}x`, { type: 'speed' }),
-        icon('pause', { x: header.x + 276, y, w: 44, h: 44 }, 'pause', { type: 'pause' }),
+        icon('pause', { x: header.x + 276, y, w: 44, h: 44 }, app.ui.paused ? 'play' : 'pause', { type: 'pause' }),
     ];
 }
 
@@ -88,14 +94,14 @@ function forgeWidgets(app) {
     const ids = app.ui.forgeSlots.slice(0, count);
     const filled = ids.filter(Boolean);
     const cost = costOf(filled);
-    const ready = filled.length >= 2 && canAfford(app.state.stock, cost);
-    const five = filled.length >= 2 && canAfford(app.state.stock, Object.fromEntries(Object.entries(cost).map(([k, n]) => [k, n * 5])));
+    const tooFew = count === 2 ? t('reason.forgeTwo') : t('reason.forgeRange', { max: count });
+    const short = (times) => (filled.length < 2 ? tooFew : shortfallText(app.state, Object.fromEntries(Object.entries(cost).map(([k, n]) => [k, n * times]))));
     const [clear, once, many] = bottomButtons(PANEL, [130, 170, 150], 52, 20);
     return [
         ...slots.map((rect, i) => ({ id: `forgeSlot:${i}`, kind: 'slot', rect, material: ids[i], action: { type: 'clearForgeSlot', index: i } })),
         button('forgeClear', clear, t('button.clear'), { type: 'clearForge' }, 'secondary', filled.length > 0),
-        button('fuse', once, t('button.fuse'), { type: 'fuse', times: 1 }, 'forge', ready),
-        button('fuse5', many, t('button.fuse5'), { type: 'fuse', times: 5 }, 'secondary', five),
+        gated('fuse', once, t('button.fuse'), { type: 'fuse', times: 1 }, 'forge', short(1)),
+        gated('fuse5', many, t('button.fuse5'), { type: 'fuse', times: 5 }, 'secondary', short(5)),
         closeButton(),
     ];
 }
@@ -106,8 +112,7 @@ const TOWER_SLOTS = Object.freeze(['structure', 'mechanism', 'core']);
 function towerWidgets(app) {
     const slots = slotRects(3, TOWER_SLOT_Y, 96, 70);
     const ids = app.ui.towerSlots;
-    const full = ids.every(Boolean);
-    const affordable = full && canAfford(app.state.stock, towerCost(app.state, ids));
+    const why = ids.every(Boolean) ? shortfallText(app.state, towerCost(app.state, ids)) : t('reason.towerParts');
     const [clear, build] = bottomButtons(PANEL, [130, 200], 52, 20);
     return [
         ...slots.map((rect, i) => ({
@@ -115,7 +120,7 @@ function towerWidgets(app) {
             caption: t(`slot.${TOWER_SLOTS[i]}`), hint: t(`slot.${TOWER_SLOTS[i]}Hint`), action: { type: 'towerSlot', index: i },
         })),
         button('towerClear', clear, t('button.clear'), { type: 'clearTower' }, 'secondary', ids.some(Boolean)),
-        button('build', build, t('button.buildTower'), { type: 'buildTower' }, 'primary', affordable),
+        gated('build', build, t('button.buildTower'), { type: 'buildTower' }, 'primary', why),
         closeButton(),
     ];
 }
@@ -143,14 +148,29 @@ function overlayWidgets(app) {
     if (app.state.won && !app.ui.victorySeen) {
         return cardButtons([['keepGoing', 'button.keepGoing', { type: 'keepGoing' }, 'primary'], ['newGame', 'button.newGame', { type: 'newGame' }, 'secondary']]);
     }
-    if (app.ui.panel === 'pause') {
+    if (app.ui.panel === 'menu') {
         return [...cardButtons([
-            ['resume', 'button.resume', { type: 'close' }, 'primary'],
+            ['resume', 'button.resume', { type: 'resume' }, 'primary'],
             ['sound', app.settings.sound ? 'button.soundOn' : 'button.soundOff', { type: 'sound' }, 'secondary'],
             ['newGame', 'button.newGame', { type: 'newGame' }, 'danger'],
         ]), languageButton()];
     }
     return null;
+}
+
+/** Over the valley: the oldest message waiting to be closed (a press anywhere on it closes it), and the pause's strip. */
+function valleyWidgets(app) {
+    const list = [];
+    const [first] = app.ui.notices;
+    if (first) list.push({ id: 'notice', kind: 'notice', rect: NOTICE, notice: first, action: { type: 'closeNotice' } });
+    if (app.ui.notices.length > 1) {
+        list.push(button('closeNotices', NOTICE_CLOSE_ALL, t('button.closeAll', { n: app.ui.notices.length }), { type: 'closeNotices' }));
+    }
+    if (app.ui.paused) {
+        const [menu, resume] = bottomButtons(PAUSE_BAR, [110, 140], 44, 8);
+        list.push(button('menu', menu, t('button.menu'), { type: 'menu' }), button('resume', resume, t('button.resume'), { type: 'resume' }, 'primary'));
+    }
+    return list;
 }
 
 /**
@@ -165,6 +185,7 @@ export function buildWidgets(app) {
     if (app.ui.panel === 'forge') list.push(...forgeWidgets(app));
     else if (app.ui.panel === 'tower') list.push(...towerWidgets(app));
     else if (app.ui.panel === 'codex') list.push(closeButton());
+    else list.push(...valleyWidgets(app));
     if (app.ui.panel !== 'forge' && app.ui.panel !== 'tower') list.push(...infoWidgets(app));
     return list;
 }

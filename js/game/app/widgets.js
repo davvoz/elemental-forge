@@ -1,12 +1,12 @@
 import { EARLY_PER_ESSENCE } from '../config/tuning.js';
 import { forgeSlots, towerCost } from '../sim/commands.js';
 import { costOf } from '../sim/stock.js';
-import { t } from '../text/i18n.js';
+import { materialName, t } from '../text/i18n.js';
 import { describe, shortfallText } from './describe.js';
 import {
     CARD, NOTICE, NOTICE_CLOSE_ALL, PANEL, PAUSE_BAR, SIDE, STORE_PAGE, TOWER_SLOT_Y, bottomButtons, slotRects, storeCell,
 } from './layout.js';
-import { storeOrder } from './uiState.js';
+import { inSlots, placeInForge, placeInTower, storeOrder } from './uiState.js';
 
 /**
  * The interface as data: every thing that can be pressed, with its place and
@@ -59,17 +59,33 @@ function storeTarget(app) {
     return null;
 }
 
+/** The slots as they would be with this material in: the open panel's, or none when nothing is being filled. */
+function slotsWith(app, target, id) {
+    if (target === 'forge') return placeInForge(app.ui.forgeSlots, forgeSlots(app.state), id).filter(Boolean);
+    return placeInTower(app.ui.towerSlots, app.ui.activeSlot, id).filter(Boolean);
+}
+
+/**
+ * A store cell: the material and how many are left once the open panel's
+ * slots take theirs. With none left it greys, and says so when pressed.
+ */
+function storeCellWidget(app, id, i, { target, selected, taken }) {
+    const left = Math.max(0, (app.state.stock[id] ?? 0) - (taken[id] ?? 0));
+    const fits = !target || slotsWith(app, target, id).filter((s) => s === id).length <= (app.state.stock[id] ?? 0);
+    return {
+        id: `store:${id}`, kind: 'material', rect: storeCell(i), material: id, count: left, selected: id === selected,
+        action: { type: 'material', id, into: target }, enabled: fits, why: fits ? null : t('reason.allInSlots', { name: materialName(app.state.materials[id]) }),
+    };
+}
+
 function storeWidgets(app) {
     const ids = storeOrder(app.state);
     const pages = Math.max(1, Math.ceil(ids.length / STORE_PAGE));
     const page = Math.min(app.ui.storePage, pages - 1);
     const shown = ids.slice(page * STORE_PAGE, (page + 1) * STORE_PAGE);
     const selected = app.ui.selection?.kind === 'material' ? app.ui.selection.id : null;
-    const target = storeTarget(app);
-    const out = shown.map((id, i) => ({
-        id: `store:${id}`, kind: 'material', rect: storeCell(i), material: id, count: app.state.stock[id],
-        selected: id === selected, action: { type: 'material', id, into: target },
-    }));
+    const context = { target: storeTarget(app), selected, taken: costOf(inSlots(app.ui)) };
+    const out = shown.map((id, i) => storeCellWidget(app, id, i, context));
     if (pages > 1) {
         const { stores } = SIDE;
         out.push(icon('pagePrev', { x: stores.x + stores.w - 84, y: stores.y + 6, w: 34, h: 30 }, 'left', { type: 'page', delta: -1 }, page > 0));

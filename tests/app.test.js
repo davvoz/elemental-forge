@@ -284,3 +284,28 @@ test('the tower price shows before the slots are full: the frame first, each ite
     const info = describe(app.state, { kind: 'tile', ...site });
     assert.ok(info.rows.some((r) => r.text === 'Still needed: 1 Stone'), 'the free tile warns before the panel opens');
 });
+
+test('what goes in a slot comes off the stores shown; with none left a material greys and says why', () => {
+    const { app } = makeApp();
+    app.newGame();
+    perform(app, { type: 'openTower', ...firstSite(app) });
+    app.state.stock.crystal = 1;
+    const cell = (id) => app.widgets().find((w) => w.id === `store:${id}`);
+    const wood = app.state.stock.wood;
+    pressWidget(app, byAction('material', { id: 'crystal', into: 'tower' }));
+    assert.equal(cell('crystal').count, 0);
+    assert.equal(cell('crystal').enabled, true, 'the same slot may take it again');
+    pressWidget(app, byAction('towerSlot', { index: 1 }));
+    assert.equal(cell('crystal').enabled, false);
+    pressWidget(app, (w) => w.id === 'store:crystal');
+    assert.deepEqual(app.ui.towerSlots, ['crystal', null, null]);
+    assert.equal(app.ui.toasts.at(-1).text, 'Crystal: all you have is already in the slots.');
+    pressWidget(app, byAction('material', { id: 'wood', into: 'tower' }));
+    assert.equal(cell('wood').count, wood - 1);
+    pressWidget(app, byAction('close'));
+    assert.equal(cell('crystal').count, 1, 'no panel open: the whole stores');
+    pressWidget(app, byAction('openForge'));
+    pressWidget(app, byAction('material', { id: 'wood', into: 'forge' }));
+    pressWidget(app, byAction('material', { id: 'wood', into: 'forge' }));
+    assert.equal(cell('wood').count, wood - 2);
+});

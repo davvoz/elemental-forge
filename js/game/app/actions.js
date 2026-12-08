@@ -1,5 +1,6 @@
 import { buildExtractor, buildOutpost, buildTower, callWave, dismantle, forge, forgeSlots } from '../sim/commands.js';
 import { buildingAt } from '../sim/world.js';
+import { placeInForge, placeInTower } from './uiState.js';
 
 /**
  * What each pressed thing does: the actions of app/widgets.js, carried out
@@ -9,21 +10,10 @@ import { buildingAt } from '../sim/world.js';
  * @typedef {import('./App.js').App} App
  */
 
-function putInForge(app, id) {
-    const count = forgeSlots(app.state);
-    const slots = app.ui.forgeSlots;
-    const free = slots.slice(0, count).indexOf(null);
-    slots[free >= 0 ? free : count - 1] = id;
-}
-
-/** Into the chosen slot, which stays chosen: trying one material after another there takes one tap each. */
-function putInTower(app, id) {
-    app.ui.towerSlots[app.ui.activeSlot] = id;
-}
-
+/** Into the forge, or into the tower's chosen slot (which stays chosen: trying one material after another there takes one tap each). */
 function pickMaterial(app, { id, into }) {
-    if (into === 'forge') putInForge(app, id);
-    else if (into === 'tower') putInTower(app, id);
+    if (into === 'forge') app.ui.forgeSlots = placeInForge(app.ui.forgeSlots, forgeSlots(app.state), id);
+    else if (into === 'tower') app.ui.towerSlots = placeInTower(app.ui.towerSlots, app.ui.activeSlot, id);
     else app.ui.selection = app.ui.selection?.kind === 'material' && app.ui.selection.id === id ? null : { kind: 'material', id };
     app.cue('tap');
 }

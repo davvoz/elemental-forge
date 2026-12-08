@@ -210,6 +210,7 @@ export const EN = {
         'reason.nothingToTakeDown': 'Nothing to take down.',
         'reason.gameOver': 'The game is over.',
         'reason.missing': 'Still needed: {cost}',
+        'reason.allInSlots': '{name}: all you have is already in the slots.',
 
         // the forge
         'forge.title': 'The Forge',

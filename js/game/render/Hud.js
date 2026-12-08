@@ -52,7 +52,7 @@ function drawStores(ctx, font, app) {
     font.draw(ctx, title, stores.x + 14, stores.y + 13, { size: 15, color: app.ui.panel ? PALETTE.gold : '#ffffff', maxWidth: 220 });
 }
 
-/** A store cell: the material, how many. */
+/** A store cell: the material, how many are left (greyed when none can go in). */
 export function drawStoreCell(ctx, font, widget, app, hover) {
     const { rect } = widget;
     const material = app.state.materials[widget.material];
@@ -65,8 +65,11 @@ export function drawStoreCell(ctx, font, widget, app, hover) {
     ctx.roundRect(rect.x + 1, rect.y + 1, rect.w - 2, rect.h - 2, 8);
     ctx.fill();
     ctx.restore();
+    ctx.save();
+    if (widget.enabled === false) ctx.globalAlpha = 0.4;
     drawMaterial(ctx, material, rect.x + rect.w / 2, rect.y + rect.h / 2 - 5, 32);
     font.draw(ctx, String(widget.count), rect.x + rect.w - 5, rect.y + rect.h - 17, { size: 11, align: 'right' });
+    ctx.restore();
 }
 
 function drawInfoIcon(ctx, app, icon, x, y, time) {

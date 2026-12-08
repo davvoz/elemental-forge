@@ -46,6 +46,28 @@ export function createUi() {
     };
 }
 
+/** The forge's slots with one more material: into the first free one, or in place of the last. @returns {(string|null)[]} */
+export function placeInForge(slots, count, id) {
+    const out = [...slots];
+    const free = out.slice(0, count).indexOf(null);
+    out[free >= 0 ? free : count - 1] = id;
+    return out;
+}
+
+/** The tower's slots with a material in the chosen one. @returns {(string|null)[]} */
+export function placeInTower(slots, active, id) {
+    const out = [...slots];
+    out[active] = id;
+    return out;
+}
+
+/** The materials sitting in the open panel's slots, already spoken for. @param {UiState} ui @returns {string[]} */
+export function inSlots(ui) {
+    if (ui.panel === 'forge') return ui.forgeSlots.filter(Boolean);
+    if (ui.panel === 'tower') return ui.towerSlots.filter(Boolean);
+    return [];
+}
+
 /** The materials in the stores, in the order shown: base first, then as discovered. */
 export function storeOrder(state) {
     const base = Object.values(state.materials).filter((m) => m.base).map((m) => m.id);

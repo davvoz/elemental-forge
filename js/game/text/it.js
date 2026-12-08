@@ -199,6 +199,7 @@ export const IT = {
         'reason.nothingToTakeDown': 'Niente da smantellare.',
         'reason.gameOver': 'La partita è finita.',
         'reason.missing': 'Da procurare: {cost}',
+        'reason.allInSlots': '{name}: quello che hai è già tutto negli slot.',
 
         'forge.title': 'La Forgia',
         'forge.sub': 'Tutto si mescola con tutto. Le proprietà si fondono, poi reagiscono: le regole scoperte valgono ovunque.',

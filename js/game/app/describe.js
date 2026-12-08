@@ -16,7 +16,7 @@ import { damageName, enemyName, enemyText, fmt, materialName, mechanismName, nod
  *
  * @typedef {{type: 'text', text: string, colour?: string} | {type: 'props', props: Record<string, number>}
  *   | {type: 'chips', chips: {text: string, colour: string}[]}} Row
- * @typedef {{label: string, action: object, style?: string, enabled?: boolean}} InfoButton
+ * @typedef {{label: string, action: object, style?: string, enabled?: boolean, why?: string|null}} InfoButton
  * @typedef {{title: string, colour?: string, icon?: object, rows: Row[], buttons: InfoButton[]}} Info
  */
 
@@ -60,6 +60,12 @@ export function splitText(split) {
 }
 
 const text = (words, colour) => ({ type: 'text', text: words, colour });
+const chips = (list) => ({ type: 'chips', chips: list });
+/** A button for something with a price: greyed while the stores fall short, and saying what they lack. */
+const priced = (state, cost, label, action, style) => {
+    const why = shortfallText(state, cost);
+    return { label, action, style, enabled: !why, why };
+};
 const health = (hp, max) => t('info.health', { hp: Math.ceil(hp), max });
 
 const EFFECT_COLOURS = Object.freeze({ burn: '#ff6b2c', chill: '#a8e6ff', soak: '#3f9df5', oil: '#7b5236', poison: '#6cd65a', stun: '#ffd93b', knock: '#a08472', crit: '#6fe3f2' });
@@ -149,21 +155,24 @@ function describeBuilding(state, id) {
 
 function describeSite(state, x, y) {
     const buttons = [{ label: t('button.buildTower'), action: { type: 'openTower', x, y }, style: 'primary' }];
-    const rows = [text(t('info.site1')), text(t('info.site2')), text(t('info.site3', { cost: costText(state, frameCost(state)) }))];
+    const rows = [text(t('info.site1')), text(t('info.site3', { cost: costText(state, frameCost(state)) }))];
     const short = shortfallText(state, frameCost(state));
     if (short) rows.push(text(short, '#ff8a8a'));
     if (state.unlocked.outpost) {
-        buttons.push({ label: t('button.outpost'), action: { type: 'outpost', x, y }, style: 'secondary' });
-        rows.push(text(t('info.outpostCost', { cost: costText(state, COSTS.outpost) }), '#ffcf3f'));
+        buttons.push(priced(state, COSTS.outpost, t('button.outpost'), { type: 'outpost', x, y }, 'secondary'));
+        rows.push(text(t('info.outpostCost'), '#ffcf3f'), chips(costChips(state, COSTS.outpost)));
     }
     return { title: t('name.grass'), rows, buttons };
 }
 
 function describeNode(state, x, y, node, free) {
     const material = state.materials[MATERIAL_OF_NODE[node].id];
-    const rows = [text(t('info.node1', { name: materialName(material) })), text(t('info.node2', { s: EXTRACT_EVERY, cost: costText(state, COSTS.extractor) }))];
+    const rows = [
+        text(t('info.node1', { name: materialName(material) })), text(t('info.node2', { s: EXTRACT_EVERY })),
+        text(t('info.extractorCost'), '#ffcf3f'), chips(costChips(state, COSTS.extractor)),
+    ];
     if (!free) rows.push(text(t('info.nodeOutside'), '#ff8a8a'));
-    const buttons = free ? [{ label: t('button.extractor'), action: { type: 'extractor', x, y }, style: 'primary' }] : [];
+    const buttons = free ? [priced(state, COSTS.extractor, t('button.extractor'), { type: 'extractor', x, y }, 'primary')] : [];
     return { title: nodeName(node), icon: { material: material.id }, rows, buttons };
 }
 

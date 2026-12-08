@@ -2,7 +2,7 @@ import { PALETTE } from '../config/palette.js';
 import { FINAL_WAVE } from '../config/waves.js';
 import { describe } from '../app/describe.js';
 import { hintFor } from '../app/hints.js';
-import { MAP, NOTICE, NOTICE_CLOSE_ALL, PAUSE_BAR, SIDE } from '../app/layout.js';
+import { MAP, NOTICE, NOTICE_CLOSE_ALL, PAUSE_BAR, SIDE, TURN_RIGHT } from '../app/layout.js';
 import { drawEnemyIcon } from './SpriteArt.js';
 import { drawMaterial } from './MaterialArt.js';
 import { drawTower } from './SpriteArt.js';
@@ -169,21 +169,26 @@ export function drawToasts(ctx, font, app) {
     }
 }
 
+/** The strip a hint has under the valley: right of the turning arrows. */
+const HINT_LEFT = TURN_RIGHT.x + TURN_RIGHT.w + 10;
+const HINT_RIGHT = MAP.w - 14;
+
 function drawHint(ctx, font, app) {
     const hint = hintFor(app.state, app.ui);
     if (!hint || app.ui.screen !== 'play') return;
-    const w = font.measure(ctx, hint, 14) + 36;
+    const w = Math.min(font.measure(ctx, hint, 14) + 36, HINT_RIGHT - HINT_LEFT);
+    const cx = (HINT_LEFT + HINT_RIGHT) / 2;
     const y = MAP.h - 46;
     ctx.save();
     ctx.fillStyle = 'rgba(255, 207, 63, 0.95)';
     ctx.beginPath();
-    ctx.roundRect(MAP.w / 2 - w / 2, y, w, 32, 14);
+    ctx.roundRect(cx - w / 2, y, w, 32, 14);
     ctx.fill();
     ctx.strokeStyle = PALETTE.ink;
     ctx.lineWidth = 3;
     ctx.stroke();
     ctx.restore();
-    font.draw(ctx, hint, MAP.w / 2, y + 9, { size: 14, color: PALETTE.ink, align: 'center', outline: null });
+    font.draw(ctx, hint, cx, y + 9, { size: 14, color: PALETTE.ink, align: 'center', outline: null, maxWidth: w - 24 });
 }
 
 /** Paused, with nothing open: what a pause means, under the valley (its buttons are widgets). */

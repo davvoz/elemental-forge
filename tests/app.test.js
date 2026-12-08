@@ -334,3 +334,37 @@ test('the valley turns a quarter at a time, eases there, still picks the right t
     again.newGame();
     assert.equal(again.ui.turn, 3, 'a new game keeps the view');
 });
+
+function firstNode(app) {
+    for (let y = 0; y < app.grid.height; y++) {
+        for (let x = 0; x < app.grid.width; x++) if (siteKind(app.state, x, y) === 'extractor') return { x, y };
+    }
+    throw new Error('no free node in the territory');
+}
+
+const chipTexts = (info) => info.rows.filter((r) => r.type === 'chips').map((r) => r.chips.map((c) => c.text));
+
+test('the extractor and outpost prices show item by item, and their buttons grey with what is lacking', () => {
+    const { app } = makeApp();
+    app.newGame();
+    const node = firstNode(app);
+    app.ui.selection = { kind: 'tile', ...node };
+    app.state.stock.wood = 1;
+    app.state.stock.stone = 5;
+    assert.deepEqual(chipTexts(describe(app.state, app.ui.selection)), [['2 Wood (you have 1)', '2 Stone']]);
+    const extractor = () => app.widgets().find(byAction('extractor'));
+    assert.equal(extractor().enabled, false);
+    pressWidget(app, byAction('extractor'));
+    assert.equal(app.ui.toasts.at(-1).text, 'Still needed: 1 Wood');
+    assert.equal(app.state.buildings.length, 0);
+    app.state.stock.wood = 2;
+    assert.equal(extractor().enabled, true);
+    pressWidget(app, byAction('extractor'));
+    assert.equal(app.state.buildings.filter((b) => b.kind === 'extractor').length, 1);
+
+    app.state.unlocked.outpost = true;
+    app.ui.selection = { kind: 'tile', ...firstSite(app) };
+    app.state.stock = { stone: 4, wood: 3, iron: 0 };
+    assert.deepEqual(chipTexts(describe(app.state, app.ui.selection)), [['4 Stone', '3 Wood', '2 Iron (you have 0)']]);
+    assert.equal(app.widgets().find(byAction('outpost')).why, 'Still needed: 2 Iron');
+});

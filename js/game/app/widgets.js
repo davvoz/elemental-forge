@@ -99,7 +99,7 @@ function infoWidgets(app) {
     if (!info || info.buttons.length === 0) return [];
     const widths = info.buttons.map(() => (info.buttons.length > 1 ? 140 : 160));
     const rects = bottomButtons(SIDE.info, widths, 42, 12);
-    return info.buttons.map((b, i) => button(`info:${i}`, rects[i], b.label, b.action, b.style ?? 'secondary', b.enabled ?? true));
+    return info.buttons.map((b, i) => ({ ...button(`info:${i}`, rects[i], b.label, b.action, b.style ?? 'secondary', b.enabled ?? true), why: b.why ?? null }));
 }
 
 const closeButton = (rect = PANEL) => icon('close', { x: rect.x + rect.w - 58, y: rect.y + 12, w: 44, h: 44 }, 'close', { type: 'close' });

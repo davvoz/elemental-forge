@@ -21,11 +21,17 @@ export function messagesFor(state, event) {
         case 'called': return event.bonus > 0 ? [{ text: t('msg.called', { n: event.bonus }), colour: VIOLET }] : [];
         case 'leaked': return [{ text: t('msg.leaked'), colour: RED }];
         case 'destroyed': return [{ text: fellText(event), colour: RED }];
+        case 'dismantled': return [{ text: t('msg.dismantled', { cost: refundText(state, event.refund) }), colour: TEXT.good }];
         case 'ignited': return [{ text: t('msg.ignited'), colour: '#ff9a3c' }];
         case 'victory': return [{ text: t('msg.victory'), colour: GOLD }];
         case 'spawned': return firstSighting(state, event);
         default: return [];
     }
+}
+
+/** "2 Wood, 2 Stone". */
+function refundText(state, refund) {
+    return Object.entries(refund).map(([id, n]) => `${n} ${materialName(state.materials[id])}`).join(', ');
 }
 
 const FELL = Object.freeze({ tower: 'msg.towerFell', extractor: 'msg.extractorFell', outpost: 'msg.outpostFell' });

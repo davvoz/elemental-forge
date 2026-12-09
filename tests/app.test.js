@@ -337,6 +337,29 @@ function firstNode(app) {
 
 const chipTexts = (info) => info.rows.filter((r) => r.type === 'chips').map((r) => r.chips.map((c) => c.text));
 
+test('before taking a building down the panel says what comes back, and after it a message says it again', () => {
+    const { app } = makeApp();
+    app.newGame();
+    const node = firstNode(app);
+    app.ui.selection = { kind: 'tile', ...node };
+    pressWidget(app, byAction('extractor'));
+    app.ui.selection = { kind: 'tile', ...node };
+    const extractor = describe(app.state, app.ui.selection);
+    assert.ok(extractor.rows.some((r) => r.text === 'Taken down, it gives back:'));
+    assert.deepEqual(chipTexts(extractor).at(-1), ['+2 Wood', '+2 Stone']);
+    const site = firstSite(app);
+    perform(app, { type: 'openTower', ...site });
+    app.ui.towerSlots = ['stone', 'iron', 'iron'];
+    pressWidget(app, byAction('buildTower'));
+    app.ui.selection = { kind: 'tile', ...site };
+    const tower = describe(app.state, app.ui.selection);
+    assert.ok(tower.rows.some((r) => r.text === 'Taken down: its 3 materials back.'));
+    const wood = app.state.stock.wood;
+    pressWidget(app, byAction('dismantle'));
+    assert.ok(app.ui.notices.some((n) => n.text === 'Taken down: 1 Stone, 2 Iron back in your stores.'), JSON.stringify(app.ui.notices.map((n) => n.text)));
+    assert.equal(app.state.stock.wood, wood);
+});
+
 test('the extractor and outpost prices show item by item, and their buttons grey with what is lacking', () => {
     const { app } = makeApp();
     app.newGame();

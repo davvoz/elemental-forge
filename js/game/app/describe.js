@@ -5,7 +5,7 @@ import { BASE_MATERIALS } from '../config/materials.js';
 import { DAMAGE_TYPES } from '../config/towers.js';
 import { COSTS, EXTRACT_EVERY, FRAME } from '../config/tuning.js';
 import { ranked } from '../sim/alchemy.js';
-import { frameCost } from '../sim/commands.js';
+import { frameCost, refundOf } from '../sim/commands.js';
 import { gridFor, tileAt } from '../sim/grid.js';
 import { missing } from '../sim/stock.js';
 import { coreOf, mechanismOf, structureOf } from '../sim/towerSpec.js';
@@ -169,6 +169,17 @@ function describeEnemy(state, id) {
 
 const takeDown = (id) => ({ label: t('button.takeDown'), action: { type: 'dismantle', id }, style: 'secondary' });
 
+/**
+ * What taking a building down gives back, shown before it is done: a line,
+ * and the materials as chips; a tower's are the three named at the top of
+ * its card, so a line says so.
+ */
+function refundRows(state, b) {
+    if (b.kind === 'tower') return [text(t('info.refundTower'), TEXT.gold)];
+    const back = Object.entries(refundOf(b)).map(([id, n]) => ({ text: `+${n} ${materialName(state.materials[id])}`, colour: TEXT.good }));
+    return [text(t('info.refund'), TEXT.gold), chips(back)];
+}
+
 function describeTower(state, b) {
     const spec = b.spec;
     const names = b.materials.map((id) => materialName(state.materials[id]));
@@ -182,6 +193,7 @@ function describeTower(state, b) {
             text(t(burning ? 'info.healthOnFire' : 'info.health', { hp: Math.ceil(b.hp), max: b.maxHp }), burning ? '#ff6b2c' : undefined),
             text(splitText(spec.split)),
             { type: 'chips', chips: effectChips(spec.effects) },
+            ...refundRows(state, b),
         ],
         buttons: [takeDown(b.id)],
     };
@@ -191,11 +203,11 @@ function describeBuilding(state, id) {
     const b = state.buildings.find((x) => x.id === id);
     if (!b) return null;
     if (b.kind === 'tower') return describeTower(state, b);
-    if (b.kind === 'outpost') return { title: t('name.outpost'), rows: [text(t('info.outpost')), text(health(b.hp, b.maxHp))], buttons: [takeDown(id)] };
+    if (b.kind === 'outpost') return { title: t('name.outpost'), rows: [text(t('info.outpost')), text(health(b.hp, b.maxHp)), ...refundRows(state, b)], buttons: [takeDown(id)] };
     return {
         title: t('name.extractor'),
         icon: { material: b.material },
-        rows: [text(t('info.gathers', { name: materialName(state.materials[b.material]), s: EXTRACT_EVERY })), text(health(b.hp, b.maxHp))],
+        rows: [text(t('info.gathers', { name: materialName(state.materials[b.material]), s: EXTRACT_EVERY })), text(health(b.hp, b.maxHp)), ...refundRows(state, b)],
         buttons: [takeDown(id)],
     };
 }

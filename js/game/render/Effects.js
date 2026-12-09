@@ -1,4 +1,4 @@
-import { INK, PALETTE, DAMAGE_COLOURS } from '../config/palette.js';
+import { INK, PALETTE, DAMAGE_COLOURS, TEXT } from '../config/palette.js';
 import { inked } from './ink.js';
 import { TILE_H, TILE_W } from './iso.js';
 import { drawMaterial } from './MaterialArt.js';
@@ -63,7 +63,11 @@ export class Effects {
         killed: (e) => this.#push({ kind: 'poof', x: e.x, y: e.y, life: 0.6, essence: e.essence }),
         gathered: (e, state) => this.#push({ kind: 'gathered', x: e.x, y: e.y, life: 0.9, material: state.materials[e.material] }),
         built: (e) => this.#push({ kind: 'dust', x: e.x, y: e.y, life: 0.45 }),
-        dismantled: (e) => this.#push({ kind: 'dust', x: e.x, y: e.y, life: 0.45 }),
+        dismantled: (e, state) => {
+            this.#push({ kind: 'dust', x: e.x, y: e.y, life: 0.45 });
+            const back = Object.entries(e.refund ?? {}).map(([id, n]) => ({ material: state.materials[id], n }));
+            this.#push({ kind: 'refund', x: e.x, y: e.y, life: 1.4, back });
+        },
         destroyed: (e) => this.#push({ kind: 'dust', x: e.x, y: e.y, life: 0.8 }),
         smash: (e) => {
             this.#push({ kind: 'dust', x: e.x, y: e.y, life: 0.3 });
@@ -186,6 +190,7 @@ export class Effects {
             drawMaterial(ctx, item.material, p.x, p.y - 50 - k * 18, 14);
             ctx.restore();
         },
+        refund: (ctx, iso, item, font) => drawRefund(ctx, iso, item, font),
         slam: (ctx, iso, item, font) => drawSlam(ctx, iso, item, font),
         dust: (ctx, iso, item) => {
             const p = iso.toScreen(item.x, item.y);
@@ -210,6 +215,25 @@ const SLAM_SWING = 0.35;
  * An enemy hitting a building: a swipe from the enemy to it (while the blow
  * lands), a burst on the building, and the damage rising from it.
  */
+/** Spacing of the materials a building gives back, rising from its tile. */
+const REFUND_STEP = 40;
+
+/** What a building taken down gives back: each material with its count, rising and fading. */
+function drawRefund(ctx, iso, item, font) {
+    const p = iso.toScreen(item.x, item.y);
+    const k = item.age / item.life;
+    const left = p.x - ((item.back.length - 1) * REFUND_STEP) / 2;
+    const y = p.y - 44 - k * 26;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, 2.5 * (1 - k));
+    item.back.forEach(({ material, n }, i) => {
+        const x = left + i * REFUND_STEP;
+        drawMaterial(ctx, material, x, y, 14);
+        font.draw(ctx, `+${n}`, x, y + 14, { size: 12, color: TEXT.good, align: 'center', outline: INK });
+    });
+    ctx.restore();
+}
+
 function drawSlam(ctx, iso, item, font) {
     const to = iso.toScreen(item.x, item.y);
     const k = item.age / item.life;

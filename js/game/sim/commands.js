@@ -115,6 +115,15 @@ export function buildTower(state, x, y, materials, events) {
 }
 
 /**
+ * What taking a building down gives back: what it was made of (a tower's
+ * frame is lost). @param {import('./world.js').Building} building
+ * @returns {Record<string, number>}
+ */
+export function refundOf(building) {
+    return building.kind === 'tower' ? costOf(building.materials) : { ...COSTS[building.kind] };
+}
+
+/**
  * Takes a building down and gives back what it was made of (a tower's frame
  * is lost): experimenting costs little.
  * @param {State} state @param {number} id @param {object[]} events @returns {Result}
@@ -123,9 +132,9 @@ export function dismantle(state, id, events) {
     const index = state.buildings.findIndex((b) => b.id === id);
     if (index < 0) return no('nothingToTakeDown');
     const [building] = state.buildings.splice(index, 1);
-    const refund = building.kind === 'tower' ? costOf(building.materials) : COSTS[building.kind];
+    const refund = refundOf(building);
     for (const [material, n] of Object.entries(refund)) give(state.stock, material, n);
-    events.push({ type: 'dismantled', id, kind: building.kind, x: building.x, y: building.y });
+    events.push({ type: 'dismantled', id, kind: building.kind, x: building.x, y: building.y, refund });
     return OK;
 }
 

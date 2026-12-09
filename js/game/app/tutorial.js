@@ -9,7 +9,7 @@ import { ANCHOR, SIDE, TUTORIAL_CARD, bottomButtons } from './layout.js';
  * ring round what to press. The steps follow the game itself: one already
  * done (an extractor built, a tower standing) is passed by, and one done
  * out of turn is done; those that only tell something wait for "Next". The
- * world waits too until the first wave is called. Pure: it reads the app.
+ * first wave waits too until it is called (`hold`). Pure: it reads the app.
  *
  * @typedef {import('./layout.js').Rect} Rect
  * @typedef {{widget: string} | {action: string} | {tile: {x: number, y: number}} | {rect: Rect, anchor: number}} Target
@@ -57,11 +57,16 @@ function closeFirst(app, wanted = null) {
     return panel && panel !== wanted ? { text: 'close', target: { widget: 'close' } } : null;
 }
 
+/** The nodes to start on: what every building costs (Wood and Stone). */
+const FIRST_NODES = Object.freeze(['tree', 'rock']);
+
 function guideExtractor(app) {
     const shut = closeFirst(app);
     if (shut) return shut;
     if (selectedSite(app, 'extractor')) return { text: 'extractorBuild', target: { action: 'extractor' } };
-    const tile = nearestToHeart(app, (x, y) => siteKind(app.state, x, y) === 'extractor');
+    const grid = gridFor(app.state.mapId);
+    const first = (x, y) => siteKind(app.state, x, y) === 'extractor' && FIRST_NODES.includes(tileAt(grid, x, y).node);
+    const tile = nearestToHeart(app, first) ?? nearestToHeart(app, (x, y) => siteKind(app.state, x, y) === 'extractor');
     return { text: 'extractorPick', target: tile && { tile } };
 }
 

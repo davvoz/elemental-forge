@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ENEMIES } from '../js/game/config/enemies.js';
-import { COSTS, EXTRACT_EVERY, FIRST_WAVE_IN, START_STOCK, TICK_RATE } from '../js/game/config/tuning.js';
+import { COSTS, EXTRACT_EVERY, FIRST_WAVE_IN, HEART_SUPPLY, START_STOCK, TICK_RATE } from '../js/game/config/tuning.js';
 import { buildExtractor, buildOutpost, buildTower, callWave, dismantle, forge } from '../js/game/sim/commands.js';
 import { previewForge } from '../js/game/sim/codex.js';
 import { gridFor, pathTiles, pointAlong } from '../js/game/sim/grid.js';
@@ -105,6 +105,35 @@ test('building: extractors on nodes gather, towers on grass, dismantling gives i
     const iron = state.stock.iron;
     dismantle(state, tower.id, events);
     assert.equal(state.stock.iron, iron + 1);
+});
+
+test('extractors spent on other nodes never strand a player: the Heart tops Wood and Stone up to one more extractor, no further', () => {
+    const state = createWorld();
+    const events = [];
+    for (const node of ['iron', 'spring', 'vent']) {
+        const tile = nodeTile(state, node);
+        assert.ok(tile, `a ${node} on the starting land`);
+        assert.equal(buildExtractor(state, tile.x, tile.y, events).ok, true);
+    }
+    assert.equal(state.stock.wood ?? 0, 0, 'no Wood left');
+    assert.equal(state.stock.stone ?? 0, 0, 'no Stone left');
+    const rock = nodeTile(state, 'rock');
+    assert.equal(buildExtractor(state, rock.x, rock.y, events).ok, false);
+    run(state, 2 * HEART_SUPPLY.every + 0.1);
+    assert.deepEqual([state.stock.wood, state.stock.stone], [COSTS.extractor.wood, COSTS.extractor.stone], 'enough for one');
+    run(state, 3 * HEART_SUPPLY.every);
+    assert.deepEqual([state.stock.wood, state.stock.stone], [COSTS.extractor.wood, COSTS.extractor.stone], 'and no more');
+    assert.equal(buildExtractor(state, rock.x, rock.y, events).ok, true, 'a quarry, and the stores fill again');
+});
+
+test('the waves can wait (a new player being shown round) while the rest goes on', () => {
+    const state = createWorld();
+    const rock = nodeTile(state, 'rock');
+    buildExtractor(state, rock.x, rock.y, []);
+    const { stone } = state.stock;
+    for (let i = 0; i < (EXTRACT_EVERY + 0.1) * TICK_RATE; i++) step(state, { waveWaits: true });
+    assert.equal(state.wave.timer, FIRST_WAVE_IN, 'the clock to the first wave stands still');
+    assert.equal(state.stock.stone, stone + 1, 'the quarry gathers');
 });
 
 test('outposts wait for their wave, then claim land', () => {

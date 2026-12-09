@@ -132,7 +132,7 @@ export class App {
 
     /** Is the world stopped? Anything over the game, paused, or the guide's first steps: the player still forges and builds. */
     get halted() {
-        return this.screen !== 'play' || this.ui.paused || this.portrait || Boolean(tutorialStep(this)?.hold);
+        return this.screen !== 'play' || this.ui.paused || this.portrait;
     }
 
     widgets() {
@@ -149,7 +149,8 @@ export class App {
         this.#effects.update(dt);
         this.#easeTurn(dt);
         if (this.halted) return;
-        for (let i = 0; i < this.ui.speed; i++) this.take(step(this.state));
+        const waveWaits = Boolean(tutorialStep(this)?.hold);
+        for (let i = 0; i < this.ui.speed; i++) this.take(step(this.state, { waveWaits }));
         this.#dropStaleSelection();
         this.#sinceSave += dt;
         if (this.#sinceSave >= SAVE_EVERY) this.save();

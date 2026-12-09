@@ -25,15 +25,18 @@ function follow(app, step) {
     return pressWidget(app, (w) => w.kind === 'material' && w.enabled !== false);
 }
 
-test('the guide leads a new player through a first game by its own pointers, holding the world until the first wave is called', () => {
+test('the guide leads a new player through a first game by its own pointers, holding the first wave until it is called', () => {
     const app = firstGame();
     assert.equal(app.ui.notices.length, 0, 'the guide says what the starting message would');
     const walked = [];
     for (let step = tutorialStep(app); step && walked.length < 40; step = tutorialStep(app)) {
         walked.push(step.key);
-        const tick = app.state.tick;
+        const { tick, wave } = app.state;
+        const timer = wave.timer;
         app.update(1 / 60);
-        assert.equal(app.state.tick === tick, step.hold, `${step.key}: the world ${step.hold ? 'waits' : 'runs'}`);
+        assert.ok(app.state.tick > tick, `${step.key}: the world goes on`);
+        assert.equal(app.state.wave.timer === timer, step.hold, `${step.key}: the first wave ${step.hold ? 'waits' : 'comes on'}`);
+        if (step.key === 'extractorPick') assert.ok(['tree', 'rock'].includes(app.grid.tiles[step.target.tile.y][step.target.tile.x].node), 'a start on Wood or Stone');
         assert.ok(step.ack || step.target, `${step.key} points at something`);
         follow(app, step);
     }

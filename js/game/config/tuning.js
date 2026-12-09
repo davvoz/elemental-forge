@@ -35,6 +35,13 @@ export const FRAME = Object.freeze({ material: 'stone', base: 1, framePer: 2 });
 
 /** An extractor gathers one of its node's material every so many seconds. */
 export const EXTRACT_EVERY = 8;
+
+/**
+ * The Heart keeps the settlement able to start again: while the stores hold
+ * less Wood or Stone than an extractor costs, it gives one of each that is
+ * short every `every` seconds. Extractors on other nodes never strand a player.
+ */
+export const HEART_SUPPLY = Object.freeze({ every: EXTRACT_EVERY, upTo: COSTS.extractor });
 export const EXTRACTOR_HP = 40;
 export const OUTPOST_HP = 80;
 

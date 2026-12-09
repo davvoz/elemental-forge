@@ -1,8 +1,9 @@
 import { ENEMIES } from '../config/enemies.js';
-import { UNLOCKS, WAVE_GAP } from '../config/tuning.js';
+import { WAVE_GAP } from '../config/tuning.js';
 import { HP_GROWTH } from '../config/waves.js';
 import { worldOf } from '../config/worlds.js';
 import { gridFor } from './grid.js';
+import { openUnlocks } from './unlocks.js';
 import { newId } from './world.js';
 
 /**
@@ -45,12 +46,7 @@ export function startWave(state, events) {
     for (const g of groups) wave.spawns.push({ enemy: g.enemy, left: g.count, every: g.every ?? 1, wait: g.delay ?? 0, scale, wave: wave.number, from: g.from ?? 0 });
     wave.timer = spawnTime(groups) + WAVE_GAP;
     events.push({ type: 'wave', number: wave.number });
-    for (const unlock of UNLOCKS) {
-        if (unlock.wave === wave.number && !state.unlocked[unlock.id]) {
-            state.unlocked[unlock.id] = true;
-            events.push({ type: 'unlocked', id: unlock.id });
-        }
-    }
+    openUnlocks(state, events);
 }
 
 /**

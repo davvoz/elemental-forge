@@ -74,10 +74,11 @@ greyed button, pressed, says what it lacks.
 
 ## How it plays
 
-1. **Gather.** Tap a node inside your land (tree, rock, iron, spring, vent,
-   crystal) and build an Extractor (2 Wood, 2 Stone). While either is short of
-   that, the Heart gives one every 8 s, so no one is stranded. Beaten enemies
-   leave **Essence**.
+1. **Gather.** The land round the Heart holds only trees and rocks, away from
+   the path where no enemy reaches: tap one and build an Extractor (2 Wood,
+   2 Stone). A Wood extractor and a Stone one unlock **Outposts** (6 Wood,
+   6 Stone), which claim the land where iron, springs, vents and crystals lie,
+   nearer the path. Beaten enemies leave **Essence**.
 2. **Forge.** Put 2 materials in (3 from wave 5), see the blend, then fuse.
    The result is a new material with a name made from its properties (Water + Fire
    makes "Steam", Water + Crystal "Ice", Iron + Crystal "Piezo Steel"). It goes to your stores and the Codex.
@@ -88,8 +89,7 @@ greyed button, pressed, says what it lacks.
    the Colossus smash buildings near the path: each blow swipes red from the
    enemy to the building, rings its tile and shows the damage, and a fallen
    building's message names what brought it down. The Codex's Enemies page
-   lists every enemy's weaknesses, resistances and threats. From wave 3,
-   Outposts claim more land.
+   lists every enemy's weaknesses, resistances and threats.
 
 ### Properties (12)
 

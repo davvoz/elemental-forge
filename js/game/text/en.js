@@ -103,7 +103,7 @@ export const EN = {
         doused: 'Doused', quench: 'Quench!', stun: 'Stun', crit: 'Crit!',
     },
     unlocks: {
-        outpost: 'Outposts: build one to claim more land.',
+        outpost: 'Outposts unlocked: build one to claim more land, with iron, water, fire and crystals.',
         thirdSlot: 'The forge takes a third ingredient.',
     },
     ui: {
@@ -176,7 +176,7 @@ export const EN = {
         'info.bog': 'Flooded: whatever walks here comes out wet. Lightning strikes it twice as hard, frost freezes it, an Ember sets nothing alight. What flies stays dry.',
         'info.wild': 'Outside your land.',
         'info.wildOutpost': 'Build an outpost nearby to claim it.',
-        'info.wildSoon': 'Outposts, soon, will claim more.',
+        'info.wildSoon': 'Build a wood extractor and a stone one: then outposts can claim more.',
         'name.outpost': 'Outpost',
         'name.extractor': 'Extractor',
         'name.grass': 'Grass',
@@ -370,7 +370,7 @@ export const EN = {
         'howto.goal.text': 'Enemies come out of the portals and walk the path to the Heart. Each one that reaches it takes some of its health.\nHold for fifteen waves to win the world, then keep going as long as you can.\nWinning a world opens the next one, each with its own twist.',
         'howto.gather.tab': 'Gather',
         'howto.gather.title': 'Gather materials',
-        'howto.gather.text': 'Tap a resource inside your land (trees, rocks, iron, springs, vents, crystals) and build an Extractor: it fills your stores by itself.\nEvery Extractor costs wood and stone: when you run short, the Heart gives you a little at a time.\nBeaten enemies leave Essence. Call a wave early to earn more.\nFrom wave 3, Outposts claim more land.',
+        'howto.gather.text': 'Your land holds trees and rocks: tap one and build an Extractor, which fills your stores by itself.\nA wood extractor and a stone one unlock Outposts: they stretch your land to iron, springs, vents and crystals.\nBeaten enemies leave Essence. Call a wave early to earn more.',
         'howto.forge.tab': 'Forge',
         'howto.forge.title': 'Mix at the Forge',
         'howto.forge.text': 'Put two materials in the Forge (three from wave 5): you see the blend before you fuse.\nThere are no recipes: properties mix and react with each other. Water and Fire make Steam.\nEvery new material and reaction goes into the Codex, for every world.',

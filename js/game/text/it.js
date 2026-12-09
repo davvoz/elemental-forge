@@ -98,7 +98,7 @@ export const IT = {
         doused: 'Spento', quench: 'Sfrigola!', stun: 'Stordito', crit: 'Critico!',
     },
     unlocks: {
-        outpost: 'Avamposti: costruiscine uno per prendere altra terra.',
+        outpost: 'Avamposti sbloccati: costruiscine uno per prendere altra terra, con ferro, acqua, fuoco e cristalli.',
         thirdSlot: 'La forgia accetta un terzo ingrediente.',
     },
     ui: {
@@ -168,7 +168,7 @@ export const IT = {
         'info.bog': 'Allagato: chi cammina qui esce bagnato. Il fulmine lo colpisce il doppio, il gelo lo congela, la Fiammella non incendia. Chi vola resta asciutto.',
         'info.wild': 'Fuori dalla tua terra.',
         'info.wildOutpost': 'Costruisci un avamposto vicino per rivendicarla.',
-        'info.wildSoon': 'Presto gli avamposti ne rivendicheranno altra.',
+        'info.wildSoon': 'Costruisci un estrattore di legno e uno di pietra: poi gli avamposti ne rivendicheranno altra.',
         'name.outpost': 'Avamposto',
         'name.extractor': 'Estrattore',
         'name.grass': 'Prato',
@@ -355,7 +355,7 @@ export const IT = {
         'howto.goal.text': 'I nemici escono dai portali e seguono il sentiero fino al Cuore. Ognuno che lo raggiunge gli toglie vita.\nResisti per quindici ondate e vinci il mondo, poi continua finché puoi.\nOgni mondo vinto apre il successivo, ognuno con una sua sorpresa.',
         'howto.gather.tab': 'Raccogli',
         'howto.gather.title': 'Raccogli i materiali',
-        'howto.gather.text': "Tocca una risorsa nella tua terra (alberi, rocce, ferro, sorgenti, fumarole, cristalli) e costruisci un Estrattore: riempie le scorte da solo.\nOgni Estrattore costa legno e pietra: se ti mancano, il Cuore te ne dà un po' alla volta.\nI nemici sconfitti lasciano Essenza. Chiama un'ondata in anticipo per averne di più.\nDall'ondata 3 gli Avamposti ti danno altra terra.",
+        'howto.gather.text': "Nella tua terra ci sono alberi e rocce: tocca una risorsa e costruisci un Estrattore, che riempie le scorte da solo.\nCon un estrattore di legno e uno di pietra si sbloccano gli Avamposti: allargano la tua terra fino a ferro, sorgenti, fumarole e cristalli.\nI nemici sconfitti lasciano Essenza. Chiama un'ondata in anticipo per averne di più.",
         'howto.forge.tab': 'Forgia',
         'howto.forge.title': 'Mescola alla Forgia',
         'howto.forge.text': "Metti due materiali nella Forgia (tre dall'ondata 5): vedi la miscela prima di fondere.\nNon ci sono ricette: le proprietà si mescolano e reagiscono tra loro. Acqua e Fuoco fanno Vapore.\nOgni materiale e reazione nuovi vanno nel Codex, per tutti i mondi.",

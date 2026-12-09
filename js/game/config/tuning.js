@@ -23,7 +23,7 @@ export const EARLY_PER_ESSENCE = 10;
 /** Building costs, in base materials. */
 export const COSTS = Object.freeze({
     extractor: Object.freeze({ wood: 2, stone: 2 }),
-    outpost: Object.freeze({ stone: 4, wood: 3, iron: 2 }),
+    outpost: Object.freeze({ wood: 6, stone: 6 }),
 });
 
 /**
@@ -35,23 +35,22 @@ export const FRAME = Object.freeze({ material: 'stone', base: 1, framePer: 2 });
 
 /** An extractor gathers one of its node's material every so many seconds. */
 export const EXTRACT_EVERY = 8;
-
-/**
- * The Heart keeps the settlement able to start again: while the stores hold
- * less Wood or Stone than an extractor costs, it gives one of each that is
- * short every `every` seconds. Extractors on other nodes never strand a player.
- */
-export const HEART_SUPPLY = Object.freeze({ every: EXTRACT_EVERY, upTo: COSTS.extractor });
 export const EXTRACTOR_HP = 40;
 export const OUTPOST_HP = 80;
 
 /** The land the player may build on: so far round the Heart, so far round each outpost (tiles). */
 export const TERRITORY = Object.freeze({ heart: 5.5, outpost: 3.5 });
 
-/** What opens when a wave starts (the wave's number); what it says is in js/game/text/. */
+/**
+ * What opens, and when: as a wave starts (its number), or once extractors
+ * stand on these materials' nodes. What it says is in js/game/text/.
+ * The land round the Heart holds only Wood and Stone: outposts, made of
+ * them, reach the rest.
+ * @type {readonly {id: string, wave?: number, extractors?: readonly string[]}[]}
+ */
 export const UNLOCKS = Object.freeze([
-    { wave: 3, id: 'outpost' },
-    { wave: 5, id: 'thirdSlot' },
+    { id: 'outpost', extractors: Object.freeze(['wood', 'stone']) },
+    { id: 'thirdSlot', wave: 5 },
 ]);
 
 /** Burning buildings: damage a second, and for how long. */

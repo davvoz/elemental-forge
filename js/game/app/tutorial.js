@@ -57,16 +57,11 @@ function closeFirst(app, wanted = null) {
     return panel && panel !== wanted ? { text: 'close', target: { widget: 'close' } } : null;
 }
 
-/** The nodes to start on: what every building costs (Wood and Stone). */
-const FIRST_NODES = Object.freeze(['tree', 'rock']);
-
 function guideExtractor(app) {
     const shut = closeFirst(app);
     if (shut) return shut;
     if (selectedSite(app, 'extractor')) return { text: 'extractorBuild', target: { action: 'extractor' } };
-    const grid = gridFor(app.state.mapId);
-    const first = (x, y) => siteKind(app.state, x, y) === 'extractor' && FIRST_NODES.includes(tileAt(grid, x, y).node);
-    const tile = nearestToHeart(app, first) ?? nearestToHeart(app, (x, y) => siteKind(app.state, x, y) === 'extractor');
+    const tile = nearestToHeart(app, (x, y) => siteKind(app.state, x, y) === 'extractor');
     return { text: 'extractorPick', target: tile && { tile } };
 }
 

@@ -1,6 +1,6 @@
 import { BASE_MATERIALS } from '../../js/game/config/materials.js';
 import { ENEMIES } from '../../js/game/config/enemies.js';
-import { COSTS, TICK_RATE } from '../../js/game/config/tuning.js';
+import { COSTS, TERRITORY, TICK_RATE } from '../../js/game/config/tuning.js';
 import { combine } from '../../js/game/sim/alchemy.js';
 import { buildExtractor, buildOutpost, buildTower, forge, specOf, towerCost } from '../../js/game/sim/commands.js';
 import { gridFor, pathTiles, routeOf } from '../../js/game/sim/grid.js';
@@ -10,7 +10,7 @@ import { canAfford, costOf } from '../../js/game/sim/stock.js';
 import { towerSpec } from '../../js/game/sim/towerSpec.js';
 import { worldOf } from '../../js/game/config/worlds.js';
 import { wavePlan } from '../../js/game/sim/waves.js';
-import { createWorld, siteKind } from '../../js/game/sim/world.js';
+import { createWorld, inTerritory, siteKind } from '../../js/game/sim/world.js';
 
 /**
  * Players for the balance checks, using only the commands a player has.
@@ -52,12 +52,21 @@ function nodesOf(state, node) {
     return out;
 }
 
-function buildOutpostOnce(state, events) {
-    if (!state.unlocked.outpost || state.buildings.some((b) => b.kind === 'outpost')) return;
-    const crystals = nodesOf(state, 'crystal');
-    const near = (s) => Math.min(...crystals.map((c) => Math.hypot(c.x - s.x, c.y - s.y)));
-    const sites = tiles(state, 'site').sort((a, b) => near(a) - near(b));
-    if (sites[0] && canAfford(state.stock, COSTS.outpost)) buildOutpost(state, sites[0].x, sites[0].y, events);
+/**
+ * Reaches out for a material not gathered yet: an outpost on the free site
+ * nearest one of its nodes outside the land, if one is near enough to claim it.
+ */
+function buildOutposts(state, events) {
+    if (!state.unlocked.outpost || !canAfford(state.stock, COSTS.outpost)) return;
+    const gathered = new Set(state.buildings.filter((b) => b.kind === 'extractor').map((b) => b.material));
+    const wanted = NODE_ORDER.filter((node) => !gathered.has(BASE_MATERIALS.find((m) => m.node === node).id));
+    const sites = tiles(state, 'site');
+    for (const node of wanted) {
+        const far = nodesOf(state, node).filter((n) => !inTerritory(state, n.x, n.y));
+        const options = sites.flatMap((s) => far.map((n) => ({ s, d: Math.hypot(n.x - s.x, n.y - s.y) }))).filter((o) => o.d <= TERRITORY.outpost);
+        const best = options.sort((a, b) => a.d - b.d)[0];
+        if (best) return void buildOutpost(state, best.s.x, best.s.y, events);
+    }
 }
 
 /** How much of the coming enemies' health each type is (the next two waves). */
@@ -156,7 +165,7 @@ function buildTowers(state, style, events) {
 /** One decision of the bot. */
 export function think(state, style, events = []) {
     buildExtractors(state, events);
-    buildOutpostOnce(state, events);
+    buildOutposts(state, events);
     buildTowers(state, style, events);
 }
 

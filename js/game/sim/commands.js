@@ -5,6 +5,7 @@ import { learnMaterial, learnReactions } from './codex.js';
 import { gridFor, tileAt } from './grid.js';
 import { canAfford, costOf, give, pay } from './stock.js';
 import { towerSpec } from './towerSpec.js';
+import { openUnlocks } from './unlocks.js';
 import { startWave } from './waves.js';
 import { newId, siteKind } from './world.js';
 
@@ -57,6 +58,7 @@ export function buildExtractor(state, x, y, events) {
     const building = { id: newId(state), kind: 'extractor', x, y, hp: EXTRACTOR_HP, maxHp: EXTRACTOR_HP, burning: 0, material: MATERIAL_OF_NODE[node], timer: EXTRACT_EVERY };
     state.buildings.push(building);
     events.push({ type: 'built', id: building.id, kind: 'extractor', x, y });
+    openUnlocks(state, events);
     return OK;
 }
 

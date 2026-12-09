@@ -340,9 +340,9 @@ test('the extractor and outpost prices show item by item, and their buttons grey
 
     app.state.unlocked.outpost = true;
     app.ui.selection = { kind: 'tile', ...firstSite(app) };
-    app.state.stock = { stone: 4, wood: 3, iron: 0 };
-    assert.deepEqual(chipTexts(describe(app.state, app.ui.selection)), [['4 Stone', '3 Wood', '2 Iron (you have 0)']]);
-    assert.equal(app.widgets().find(byAction('outpost')).why, 'Still needed: 2 Iron');
+    app.state.stock = { wood: 6, stone: 1 };
+    assert.deepEqual(chipTexts(describe(app.state, app.ui.selection)), [['6 Wood', '6 Stone (you have 1)']]);
+    assert.equal(app.widgets().find(byAction('outpost')).why, 'Still needed: 5 Stone');
 });
 
 test('the codex has a page of enemies: weaknesses, and who smashes buildings', () => {

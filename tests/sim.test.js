@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ENEMIES } from '../js/game/config/enemies.js';
-import { COSTS, EXTRACT_EVERY, FIRST_WAVE_IN, HEART_SUPPLY, START_STOCK, TICK_RATE } from '../js/game/config/tuning.js';
+import { COSTS, EXTRACT_EVERY, FIRST_WAVE_IN, START_STOCK, TERRITORY, TICK_RATE } from '../js/game/config/tuning.js';
 import { buildExtractor, buildOutpost, buildTower, callWave, dismantle, forge } from '../js/game/sim/commands.js';
 import { previewForge } from '../js/game/sim/codex.js';
 import { gridFor, pathTiles, pointAlong } from '../js/game/sim/grid.js';
@@ -107,23 +107,22 @@ test('building: extractors on nodes gather, towers on grass, dismantling gives i
     assert.equal(state.stock.iron, iron + 1);
 });
 
-test('extractors spent on other nodes never strand a player: the Heart tops Wood and Stone up to one more extractor, no further', () => {
-    const state = createWorld();
-    const events = [];
-    for (const node of ['iron', 'spring', 'vent']) {
-        const tile = nodeTile(state, node);
-        assert.ok(tile, `a ${node} on the starting land`);
-        assert.equal(buildExtractor(state, tile.x, tile.y, events).ok, true);
+test('the land round the Heart holds only Wood and Stone, out of reach of the enemies; the other materials lie an outpost away', () => {
+    const reach = Math.max(...Object.values(ENEMIES).map((e) => e.smash?.range ?? 0));
+    for (const worldId of ['valley', 'marsh']) {
+        const state = createWorld({ worldId });
+        const grid = gridFor(state.mapId);
+        const ways = [...pathTiles(grid), grid.heart];
+        const all = (test) => grid.tiles.flatMap((row, y) => row.map((tile, x) => ({ ...tile, x, y }))).filter(test);
+        const home = all((t) => t.node && inTerritory(state, t.x, t.y));
+        assert.deepEqual([...new Set(home.map((t) => t.node))].sort(), ['rock', 'tree'], `${worldId}: Wood and Stone at home, nothing else`);
+        for (const t of home) assert.ok(Math.min(...ways.map((p) => Math.hypot(p.x - t.x, p.y - t.y))) > reach, `${worldId}: the ${t.node} at ${t.x},${t.y} is safe`);
+        const outpostSites = all((t) => siteKind(state, t.x, t.y) === 'site');
+        for (const node of ['iron', 'spring', 'vent', 'crystal']) {
+            const near = all((t) => t.node === node).some((n) => outpostSites.some((s) => Math.hypot(s.x - n.x, s.y - n.y) <= TERRITORY.outpost));
+            assert.ok(near, `${worldId}: a ${node} one outpost away`);
+        }
     }
-    assert.equal(state.stock.wood ?? 0, 0, 'no Wood left');
-    assert.equal(state.stock.stone ?? 0, 0, 'no Stone left');
-    const rock = nodeTile(state, 'rock');
-    assert.equal(buildExtractor(state, rock.x, rock.y, events).ok, false);
-    run(state, 2 * HEART_SUPPLY.every + 0.1);
-    assert.deepEqual([state.stock.wood, state.stock.stone], [COSTS.extractor.wood, COSTS.extractor.stone], 'enough for one');
-    run(state, 3 * HEART_SUPPLY.every);
-    assert.deepEqual([state.stock.wood, state.stock.stone], [COSTS.extractor.wood, COSTS.extractor.stone], 'and no more');
-    assert.equal(buildExtractor(state, rock.x, rock.y, events).ok, true, 'a quarry, and the stores fill again');
 });
 
 test('the waves can wait (a new player being shown round) while the rest goes on', () => {
@@ -136,12 +135,21 @@ test('the waves can wait (a new player being shown round) while the rest goes on
     assert.equal(state.stock.stone, stone + 1, 'the quarry gathers');
 });
 
-test('outposts wait for their wave, then claim land', () => {
+test('outposts open once a Wood and a Stone extractor stand, and stay open; then they claim land', () => {
     const state = createWorld();
+    const events = [];
     const site = siteNearPath(state);
-    assert.equal(buildOutpost(state, site.x, site.y, []).ok, false);
-    state.unlocked.outpost = true;
-    state.stock.iron = 5;
+    assert.equal(buildOutpost(state, site.x, site.y, events).ok, false);
+    const tree = nodeTile(state, 'tree');
+    buildExtractor(state, tree.x, tree.y, events);
+    assert.equal(state.unlocked.outpost, false, 'Wood alone is not enough');
+    const rock = nodeTile(state, 'rock');
+    buildExtractor(state, rock.x, rock.y, events);
+    assert.equal(state.unlocked.outpost, true);
+    assert.equal(events.filter((e) => e.type === 'unlocked' && e.id === 'outpost').length, 1, 'said once');
+    for (const b of [...state.buildings]) dismantle(state, b.id, events);
+    assert.equal(state.unlocked.outpost, true, 'taken down, they stay open');
+    state.stock.wood = 9;
     state.stock.stone = 9;
     const far = { x: site.x - 6, y: site.y };
     const wasIn = inTerritory(state, far.x, far.y);

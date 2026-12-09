@@ -1,6 +1,7 @@
 import { EARLY_PER_ESSENCE } from '../../config/tuning.js';
 import { forgeSlots, towerCost } from '../../sim/commands.js';
 import { costOf } from '../../sim/stock.js';
+import { waveOn } from '../../sim/waves.js';
 import { materialName, t } from '../../text/i18n.js';
 import { button, gated, icon, pin } from '../controls.js';
 import { describe, shortfallText } from '../describe.js';
@@ -18,6 +19,12 @@ import { inSlots, placeInForge, placeInTower, storeOrder } from '../uiState.js';
  * left, and the rest to the valley's middle.
  */
 
+/** Why the next wave cannot be called now, or null. */
+function callBlocked(app) {
+    if (app.state.outcome) return t('reason.gameOver');
+    return waveOn(app.state) ? t('reason.waveOn') : null;
+}
+
 /** The header: the wave's call, the forge, the codex, the speed, the pause. */
 function headerWidgets(app) {
     const { header } = SIDE;
@@ -25,7 +32,7 @@ function headerWidgets(app) {
     const label = bonus > 0 ? t('button.call', { n: bonus }) : t('button.callWave');
     const y = header.y + 104;
     return [
-        button('call', { x: header.x + 196, y: header.y + 52, w: 120, h: 40 }, label, { type: 'callWave' }, 'secondary', !app.state.outcome),
+        gated('call', { x: header.x + 196, y: header.y + 52, w: 120, h: 40 }, label, { type: 'callWave' }, 'secondary', callBlocked(app)),
         button('forge', { x: header.x + 12, y, w: 104, h: 44 }, t('button.forge'), { type: 'openForge' }, 'forge'),
         button('codex', { x: header.x + 122, y, w: 92, h: 44 }, t('button.codex'), { type: 'openCodex' }),
         button('speed', { x: header.x + 220, y, w: 50, h: 44 }, `${app.ui.speed}x`, { type: 'speed' }),

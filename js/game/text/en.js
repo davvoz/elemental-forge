@@ -246,6 +246,7 @@ export const EN = {
         'reason.towerSite': 'A tower needs free grass on your land.',
         'reason.nothingToTakeDown': 'Nothing to take down.',
         'reason.gameOver': 'The game is over.',
+        'reason.waveOn': 'You can call the next wave once this one is over.',
         'reason.missing': 'Still needed: {cost}',
         'reason.noFullscreen': 'This browser does not allow full screen.',
         'rotate.title': 'Turn your phone',

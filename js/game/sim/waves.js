@@ -82,6 +82,15 @@ function finalCleared(state) {
 }
 
 /**
+ * A wave is on while some of it has still to set out or is still walking:
+ * the next can be called early only once it is over.
+ * @param {import('./world.js').State} state
+ */
+export function waveOn(state) {
+    return state.wave.spawns.length > 0 || state.enemies.length > 0;
+}
+
+/**
  * The waves after the last written one wait until it is beaten: the final
  * battle is fought alone. @param {import('./world.js').State} state
  */

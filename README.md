@@ -60,7 +60,7 @@ settings turns it off; an iPhone's Safari has no full screen) and asks to
 be turned when held upright.
 
 Controls: tap or click everything. Keys: **F** forge, **C** codex,
-**S** speed (1x/2x), **N** call the next wave early (earns Essence for the time saved),
+**S** speed (1x/2x), **N** call the next wave early, once the last is over (earns Essence for the time saved),
 **Q**/**E** turn the valley (or the round arrows in its corner),
 **Space** pause, **Esc** back (with nothing open: the pause menu). On the
 menus, **Enter** presses the main button and the arrows turn the pages of

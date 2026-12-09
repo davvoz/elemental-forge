@@ -6,7 +6,7 @@ import { gridFor, tileAt } from './grid.js';
 import { canAfford, costOf, give, pay } from './stock.js';
 import { towerSpec } from './towerSpec.js';
 import { openUnlocks } from './unlocks.js';
-import { startWave } from './waves.js';
+import { startWave, waveOn } from './waves.js';
 import { newId, siteKind } from './world.js';
 
 /**
@@ -129,9 +129,10 @@ export function dismantle(state, id, events) {
     return OK;
 }
 
-/** Brings the next wave now, for a bonus of Essence. @param {State} state @param {object[]} events @returns {Result} */
+/** Brings the next wave now, for a bonus of Essence: one at a time, when the last is over. @param {State} state @param {object[]} events @returns {Result} */
 export function callWave(state, events) {
     if (state.outcome) return no('gameOver');
+    if (waveOn(state)) return no('waveOn');
     const bonus = Math.floor(state.wave.timer / EARLY_PER_ESSENCE);
     if (bonus > 0) give(state.stock, 'essence', bonus);
     startWave(state, events);

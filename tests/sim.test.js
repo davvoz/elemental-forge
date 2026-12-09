@@ -167,6 +167,18 @@ test('the first wave comes on time, and calling it early pays Essence', () => {
     assert.equal(other.wave.number, 1);
 });
 
+test('one wave at a time: the next can be called only once the last is over', () => {
+    const state = createWorld();
+    assert.equal(callWave(state, []).ok, true);
+    assert.deepEqual(callWave(state, []), { ok: false, reason: 'waveOn', params: {} }, 'still setting out');
+    run(state, 20);
+    assert.ok(state.enemies.length > 0);
+    assert.equal(callWave(state, []).ok, false, 'still walking');
+    state.enemies = [];
+    assert.equal(callWave(state, []).ok, true, 'over: the next may come');
+    assert.equal(state.wave.number, 2);
+});
+
 test('an enemy left alone walks to the Heart and hurts it', () => {
     const state = createWorld();
     spawnEnemy(state, 'ember', 1, []);

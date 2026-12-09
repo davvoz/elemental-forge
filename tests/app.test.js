@@ -116,6 +116,23 @@ test('a greyed Build button says why: a slot still empty, or what the stores lac
     assert.equal(app.widgets().find(byAction('buildTower')).enabled, true);
 });
 
+test('while a wave is on, the call is grey and says why; the N key is refused the same way', () => {
+    const { app } = makeApp();
+    app.newGame();
+    const call = () => app.widgets().find((w) => w.id === 'call');
+    assert.equal(call().enabled, true);
+    app.key('KeyN');
+    assert.equal(app.state.wave.number, 1);
+    assert.equal(call().enabled, false);
+    pressWidget(app, (w) => w.id === 'call');
+    assert.equal(app.ui.toasts.at(-1).text, 'You can call the next wave once this one is over.');
+    app.key('KeyN');
+    assert.equal(app.state.wave.number, 1, 'not two at once');
+    app.state.wave.spawns = [];
+    app.state.enemies = [];
+    assert.equal(call().enabled, true, 'over: it can be called again');
+});
+
 test('paused, the world waits but the player still forges and builds', () => {
     const { app } = makeApp();
     app.newGame();

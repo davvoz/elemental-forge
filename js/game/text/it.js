@@ -235,6 +235,7 @@ export const IT = {
         'reason.towerSite': 'Una torre va su un prato libero nella tua terra.',
         'reason.nothingToTakeDown': 'Niente da smantellare.',
         'reason.gameOver': 'La partita è finita.',
+        'reason.waveOn': 'Potrai chiamare la prossima ondata quando questa sarà finita.',
         'reason.missing': 'Da procurare: {cost}',
         'reason.noFullscreen': 'Questo browser non permette lo schermo intero.',
         'rotate.title': 'Gira il telefono',

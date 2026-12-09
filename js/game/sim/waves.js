@@ -2,7 +2,7 @@ import { ENEMIES } from '../config/enemies.js';
 import { WAVE_GAP } from '../config/tuning.js';
 import { HP_GROWTH } from '../config/waves.js';
 import { worldOf } from '../config/worlds.js';
-import { gridFor } from './grid.js';
+import { gridFor, routeIndex, routeOf } from './grid.js';
 import { openUnlocks } from './unlocks.js';
 import { newId } from './world.js';
 
@@ -43,14 +43,16 @@ export function startWave(state, events) {
     wave.number += 1;
     const groups = wavePlan(worldIn(state), wave.number);
     const scale = hpScale(wave.number);
-    for (const g of groups) wave.spawns.push({ enemy: g.enemy, left: g.count, every: g.every ?? 1, wait: g.delay ?? 0, scale, wave: wave.number, from: g.from ?? 0 });
+    for (const g of groups) {
+        wave.spawns.push({ enemy: g.enemy, left: g.count, every: g.every ?? 1, wait: g.delay ?? 0, scale, wave: wave.number, from: g.from ?? 0, way: g.way ?? 0 });
+    }
     wave.timer = spawnTime(groups) + WAVE_GAP;
     events.push({ type: 'wave', number: wave.number });
     openUnlocks(state, events);
 }
 
 /**
- * An enemy out of a portal (`route`: which one, as the map lists them).
+ * An enemy out of a portal (`route`: which portal and way, sim/grid.js routeIndex).
  * @param {import('./world.js').State} state @param {string} type @param {number} scale @param {number} [waveNumber] @param {number} [route]
  */
 export function spawnEnemy(state, type, scale, events, waveNumber = 0, route = 0) {
@@ -66,8 +68,9 @@ export function spawnEnemy(state, type, scale, events, waveNumber = 0, route = 0
 function updateSpawns(state, dt, events) {
     for (const group of state.wave.spawns) {
         group.wait -= dt;
+        const route = routeIndex(gridFor(state.mapId), group.from ?? 0, group.way ?? 0);
         while (group.wait <= 0 && group.left > 0) {
-            spawnEnemy(state, group.enemy, group.scale, events, group.wave, group.from ?? 0);
+            spawnEnemy(state, group.enemy, group.scale, events, group.wave, route);
             group.left -= 1;
             group.wait += group.every;
         }
@@ -88,6 +91,32 @@ function finalCleared(state) {
  */
 export function waveOn(state) {
     return state.wave.spawns.length > 0 || state.enemies.length > 0;
+}
+
+/**
+ * The ways whose gates stand open (sim/grid.js): those the enemies out walk
+ * or are still to set out on; between waves, those the next wave will take.
+ * Sorted; [0] on a map without gates.
+ * @param {import('./world.js').State} state @returns {number[]}
+ */
+export function openWays(state) {
+    const grid = gridFor(state.mapId);
+    if (grid.ways === 1) return [0];
+    const open = new Set(state.enemies.map((e) => routeOf(grid, e).way));
+    for (const g of state.wave.spawns) open.add(g.way ?? 0);
+    if (open.size === 0) for (const g of wavePlan(worldIn(state), state.wave.number + 1)) open.add(g.way ?? 0);
+    return [...open].sort((a, b) => a - b);
+}
+
+/**
+ * Says when the gates moved between waves (`before`: the open ways at the
+ * tick's start): the next wave takes another way.
+ * @param {import('./world.js').State} state @param {number[]} before @param {object[]} events
+ */
+export function gatesMoved(state, before, events) {
+    if (waveOn(state)) return;
+    const open = openWays(state);
+    if (open.join() !== before.join()) events.push({ type: 'gates', open });
 }
 
 /**

@@ -5,7 +5,8 @@ import { claims, inTerritory, siteKind } from '../sim/world.js';
 import { inked, makeCanvas } from './ink.js';
 import { drawMaterial } from './MaterialArt.js';
 import { drawEnemy, drawExtractor, drawOutpost, drawTower } from './SpriteArt.js';
-import { drawGround, drawGroundCircle, drawHeart, drawNode, drawPortal, drawTileMark } from './TileArt.js';
+import { openWays } from '../sim/waves.js';
+import { drawGate, drawGround, drawGroundCircle, drawHeart, drawNode, drawPortal, drawTileMark } from './TileArt.js';
 
 /**
  * The valley on screen: the ground (a picture made again only when the
@@ -13,10 +14,22 @@ import { drawGround, drawGroundCircle, drawHeart, drawNode, drawPortal, drawTile
  * the near, then what flies, the beams and the effects.
  */
 const ENEMY_SCALE = 40;
+/** How far a gate's grille goes up or down a second (1: all the way). */
+const GATE_SPEED = 1.5;
+/** How far from the middle of its tile a gate's posts stand. */
+const GATE_HALF = 0.45;
+
+/** Which way the path runs through a gate: along x, or along y. @param {import('../sim/grid.js').Grid} grid */
+function alongX(grid, gate) {
+    return [-1, 1].some((dx) => grid.tiles[gate.y]?.[gate.x + dx]?.ground === 'path');
+}
 
 export class WorldView {
     #ground = null;
     #groundKey = '';
+    /** each gate's grille, 0 down to 1 up, as drawn; and when it last moved */
+    #lifts = new Map();
+    #liftTime = null;
 
     /** @param {CanvasRenderingContext2D} ctx @param {import('../app/App.js').App} app */
     draw(ctx, app, effects, font, time) {
@@ -71,7 +84,8 @@ export class WorldView {
                 if (node) add(x, y, (p) => drawNode(ctx, node, p.x, p.y, time));
             }
         }
-        for (const { portal } of grid.routes) add(portal.x, portal.y, (p) => drawPortal(ctx, p.x, p.y, time));
+        for (const portal of grid.portals) add(portal.x, portal.y, (p) => drawPortal(ctx, p.x, p.y, time));
+        this.#addGates(add, ctx, app, grid, time);
         add(grid.heart.x, grid.heart.y, (p) => drawHeart(ctx, p.x, p.y, time, state.heart.hp / state.heart.maxHp));
         for (const b of state.buildings) add(b.x, b.y, (p) => drawBuilding(ctx, p, b, state, time), 0.01);
         const selected = app.ui.selection?.kind === 'enemy' ? app.ui.selection.id : null;
@@ -80,6 +94,23 @@ export class WorldView {
         }
         sprites.sort((a, b) => a.depth - b.depth);
         for (const s of sprites) s.draw(iso.toScreen(s.x, s.y));
+    }
+
+    /** The gates, their grilles going up or down towards the ways open now. */
+    #addGates(add, ctx, app, grid, time) {
+        if (grid.gates.length === 0) return;
+        const dt = this.#liftTime === null ? 1 : Math.min(0.1, Math.max(0, time - this.#liftTime));
+        this.#liftTime = time;
+        const open = openWays(app.state);
+        for (const gate of grid.gates) {
+            const key = `${grid.id}:${gate.x},${gate.y}`;
+            const wanted = open.includes(gate.way) ? 1 : 0;
+            const was = this.#lifts.get(key) ?? wanted;
+            const lift = was + Math.sign(wanted - was) * Math.min(Math.abs(wanted - was), GATE_SPEED * dt);
+            this.#lifts.set(key, lift);
+            const [dx, dy] = alongX(grid, gate) ? [0, GATE_HALF] : [GATE_HALF, 0];
+            add(gate.x, gate.y, () => drawGate(ctx, app.iso.toScreen(gate.x - dx, gate.y - dy), app.iso.toScreen(gate.x + dx, gate.y + dy), lift));
+        }
     }
 
     #drawBeams(ctx, app) {

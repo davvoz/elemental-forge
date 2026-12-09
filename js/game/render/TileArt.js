@@ -1,12 +1,12 @@
 import { MAPS } from '../config/map.js';
-import { INK, PALETTE } from '../config/palette.js';
-import { blob, poly, groundShadow, inked } from './ink.js';
+import { INK, PALETTE, TEXT } from '../config/palette.js';
+import { blob, box, poly, groundShadow, inked } from './ink.js';
 import { CLIFF, TILE_H, TILE_W } from './iso.js';
 
 /**
  * The valley's ground (drawn once into a picture, again when the land the
  * player holds changes) and the things that stand on it: trees, rocks,
- * veins, springs, vents, crystals, the portal and the Heart.
+ * veins, springs, vents, crystals, the portals, the gates and the Heart.
  */
 
 function fillDiamond(ctx, corners, fill, stroke = null, width = 1) {
@@ -216,6 +216,59 @@ export function drawPortal(ctx, x, y, time) {
         ctx.stroke();
     }
     ctx.restore();
+}
+
+const GATE_HEIGHT = 40;
+const GATE_BARS = Object.freeze([0.2, 0.4, 0.6, 0.8]);
+
+/** A gate's post: a stone pillar standing at p. */
+function gatePost(ctx, p) {
+    box(ctx, p.x - 6, p.y - GATE_HEIGHT, 12, GATE_HEIGHT + 3, 3, PALETTE.rock, { line: 3, shade: PALETTE.rockShade });
+}
+
+/** The grille between the posts, its foot `drop` below the beam. */
+function gateGrille(ctx, at, drop) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const [colour, width] of [[INK, 6], [PALETTE.ironVein, 3.5]]) {
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        for (const f of GATE_BARS) {
+            const from = at(f, -GATE_HEIGHT);
+            ctx.moveTo(from.x, from.y);
+            ctx.lineTo(from.x, from.y + drop);
+        }
+        for (const k of [0.45, 0.9]) {
+            const low = at(0.15, -GATE_HEIGHT + drop * k);
+            const high = at(0.85, -GATE_HEIGHT + drop * k);
+            ctx.moveTo(low.x, low.y);
+            ctx.lineTo(high.x, high.y);
+        }
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+/**
+ * A gate across a path: two stone posts (`a`, `b`, where they stand on
+ * screen), a beam over them and an iron grille that hangs down shut and is
+ * drawn up open (`lift`, 0 shut to 1 open); a lamp on the beam, green open,
+ * red shut.
+ */
+export function drawGate(ctx, a, b, lift) {
+    const [far, near] = a.y <= b.y ? [a, b] : [b, a];
+    const at = (f, dy) => ({ x: far.x + (near.x - far.x) * f, y: far.y + (near.y - far.y) * f + dy });
+    const span = Math.hypot(near.x - far.x, near.y - far.y) || 1;
+    groundShadow(ctx, (a.x + b.x) / 2, (a.y + b.y) / 2 + 2, span / 2 + 8, 0.2);
+    gatePost(ctx, far);
+    gateGrille(ctx, at, 6 + (1 - lift) * (GATE_HEIGHT - 8));
+    gatePost(ctx, near);
+    const out = 9 / span;
+    const [e1, e2] = [at(-out, -GATE_HEIGHT - 2), at(1 + out, -GATE_HEIGHT - 2)];
+    poly(ctx, [e1.x, e1.y - 4, e2.x, e2.y - 4, e2.x, e2.y + 4, e1.x, e1.y + 4], PALETTE.wood, { line: 3, shade: PALETTE.woodShade });
+    const lamp = at(0.5, -GATE_HEIGHT - 12);
+    blob(ctx, lamp.x, lamp.y, 6, 6, lift > 0.5 ? TEXT.good : TEXT.bad, { line: 2.5 });
 }
 
 /** The Heart: a crystal heart on a stone plinth, beating faster when hurt. */

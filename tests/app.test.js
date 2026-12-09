@@ -476,6 +476,18 @@ test('a flooded path says what it does to whoever walks it', () => {
     assert.ok(described.rows.some((r) => /comes out wet/.test(r.text)));
 });
 
+test('a gate says whether it is open, what that means, and the message says when the gates move', () => {
+    const { app } = makeApp();
+    app.newGame('gorge');
+    const [open, shut] = [0, 1].map((way) => app.grid.gates.find((g) => g.way === way));
+    const card = (gate) => describe(app.state, { kind: 'tile', x: gate.x, y: gate.y });
+    assert.equal(card(open).title, 'Gate');
+    assert.equal(card(open).rows[0].text, 'Open: the enemies come through here.');
+    assert.equal(card(shut).rows[0].text, 'Shut: the enemies take the other way.');
+    assert.match(card(open).rows[1].text, /open one shows where the next will come/);
+    assert.deepEqual(messagesFor(app.state, { type: 'gates', open: [1] }).map((m) => m.text), ['The gates moved: the next wave comes through the open one.']);
+});
+
 test('the Codex travels between games: what was found is known in the next one, the stores start afresh', () => {
     const slots = { gameSlot: memorySlot(), settingsSlot: memorySlot(), progressSlot: memorySlot() };
     const { app } = makeApp(slots);

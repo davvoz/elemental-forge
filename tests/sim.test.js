@@ -8,7 +8,8 @@ import { gridFor, pathTiles, pointAlong } from '../js/game/sim/grid.js';
 import { strike } from '../js/game/sim/hits.js';
 import { fromSave, toSave } from '../js/game/sim/save.js';
 import { step } from '../js/game/sim/simulation.js';
-import { spawnEnemy, startWave } from '../js/game/sim/waves.js';
+import { openWays, spawnEnemy, startWave } from '../js/game/sim/waves.js';
+import { WORLDS } from '../js/game/config/worlds.js';
 import { createWorld, inTerritory, siteKind } from '../js/game/sim/world.js';
 import { materialName } from '../js/game/text/i18n.js';
 
@@ -109,7 +110,7 @@ test('building: extractors on nodes gather, towers on grass, dismantling gives i
 
 test('the land round the Heart holds only Wood and Stone, out of reach of the enemies; the other materials lie an outpost away', () => {
     const reach = Math.max(...Object.values(ENEMIES).map((e) => e.smash?.range ?? 0));
-    for (const worldId of ['valley', 'marsh']) {
+    for (const { id: worldId } of WORLDS) {
         const state = createWorld({ worldId });
         const grid = gridFor(state.mapId);
         const ways = [...pathTiles(grid), grid.heart];
@@ -402,4 +403,62 @@ test('a marsh game saved and taken up again keeps its enemies on their ways', ()
     assert.ok(restored);
     assert.deepEqual(restored.enemies.map((e) => e.route), state.enemies.map((e) => e.route));
     assert.deepEqual(toSave(restored), toSave(state));
+});
+
+test('the gorge: one portal, a path that forks at two gates and meets again; each way goes through its own gate', () => {
+    const grid = gridFor('gorge');
+    assert.equal(grid.portals.length, 1);
+    assert.equal(grid.ways, 2);
+    assert.deepEqual(grid.gates.map((g) => g.way).sort(), [0, 1]);
+    assert.equal(grid.routes.length, 2);
+    const keys = grid.routes.map((r) => r.path.map((p) => `${p.x},${p.y}`));
+    grid.routes.forEach((route, way) => {
+        assert.equal(route.way, way);
+        assert.deepEqual(route.path[0], grid.portals[0]);
+        assert.deepEqual(route.path.at(-1), grid.heart);
+        const through = grid.gates.filter((g) => keys[way].includes(`${g.x},${g.y}`)).map((g) => g.way);
+        assert.deepEqual(through, [way], `way ${way} passes its own gate only`);
+    });
+    const [west, east] = keys;
+    const shared = west.filter((k) => east.includes(k));
+    assert.ok(shared.length < west.length / 2, 'the ways are mostly apart');
+    assert.deepEqual(shared.slice(-4), west.slice(-4), 'they meet before the Heart');
+    assert.equal(west[1], east[1], 'and leave the portal together');
+});
+
+test('the valley and the marsh have no gates: one route a portal, as before', () => {
+    for (const mapId of ['valley', 'marsh']) {
+        const grid = gridFor(mapId);
+        assert.equal(grid.ways, 1);
+        assert.equal(grid.routes.length, grid.portals.length);
+    }
+    assert.deepEqual(openWays(createWorld()), [0]);
+});
+
+test('in the gorge each wave takes one way; between waves the open gate shows the next, and says when it moves', () => {
+    const state = createWorld({ worldId: 'gorge' });
+    const grid = gridFor('gorge');
+    const plan = WORLDS.find((w) => w.id === 'gorge').waves;
+    const wayOf = (n) => plan[n - 1][0].way;
+    assert.notEqual(wayOf(1), wayOf(2), 'the first two waves go different ways');
+    assert.deepEqual(openWays(state), [wayOf(1)], 'before the first wave, its way is open');
+    startWave(state, []);
+    run(state, 10);
+    assert.ok(state.enemies.length > 0);
+    for (const e of state.enemies) assert.equal(grid.routes[e.route].way, wayOf(1));
+    assert.deepEqual(openWays(state), [wayOf(1)]);
+    assert.equal(state.wave.spawns.length, 0, 'all of the first wave is out');
+    for (const e of state.enemies) e.hp = 0;
+    const events = step(state);
+    assert.deepEqual(events.filter((e) => e.type === 'gates'), [{ type: 'gates', open: [wayOf(2)] }]);
+    assert.deepEqual(openWays(state), [wayOf(2)], 'now the next wave\'s way is open');
+    assert.deepEqual(run(state, 1).filter((e) => e.type === 'gates'), [], 'said once');
+});
+
+test('in the valley the gates never move: nothing is said', () => {
+    const state = createWorld();
+    startWave(state, []);
+    run(state, 12);
+    for (const e of state.enemies) e.hp = 0;
+    assert.deepEqual([...step(state), ...run(state, 1)].filter((e) => e.type === 'gates'), []);
 });

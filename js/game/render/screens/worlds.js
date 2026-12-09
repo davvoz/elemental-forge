@@ -49,13 +49,34 @@ export function drawWorldCard(ctx, font, widget, hover) {
 
 /**
  * Each world's little picture on its card: a patch of land, its portals and
- * the way from them to the Heart (two ways meet in the marsh). Offsets from
- * the banner's middle.
+ * the way from them to the Heart (two ways meet in the marsh; in the gorge
+ * the way forks round a lake, `bends`, and meets again). Offsets from the
+ * banner's middle.
  */
 const EMBLEMS = Object.freeze({
     valley: { portals: [[-58, -20]], join: [-4, 6], heart: [54, 20] },
     marsh: { portals: [[-70, -2], [-12, -32]], join: [8, 6], heart: [58, 22] },
+    gorge: { portals: [[-68, -14]], fork: [-40, -4], bends: [[-6, -28], [-10, 22]], lake: [-8, -2], join: [26, 8], heart: [60, 20] },
 });
+
+/** The emblem's ways: from each portal to where they meet, round the lake where there is one. */
+function traceEmblem(ctx, emblem, at) {
+    const join = at(emblem.join);
+    for (const portal of emblem.portals.map(at)) {
+        ctx.moveTo(portal.x, portal.y);
+        if (!emblem.fork) {
+            ctx.lineTo(join.x, join.y);
+            continue;
+        }
+        const fork = at(emblem.fork);
+        ctx.lineTo(fork.x, fork.y);
+        for (const bend of emblem.bends.map(at)) {
+            ctx.moveTo(fork.x, fork.y);
+            ctx.lineTo(bend.x, bend.y);
+            ctx.lineTo(join.x, join.y);
+        }
+    }
+}
 
 /** A world's little picture about (cx, cy). */
 export function drawWorldEmblem(ctx, id, cx, cy) {
@@ -70,6 +91,13 @@ export function drawWorldEmblem(ctx, id, cx, cy) {
     ctx.lineTo(cx, cy + 46);
     ctx.closePath();
     ctx.fill();
+    if (emblem.lake) {
+        const lake = at(emblem.lake);
+        ctx.fillStyle = PALETTE.pond;
+        ctx.beginPath();
+        ctx.ellipse(lake.x, lake.y, 20, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+    }
     ctx.strokeStyle = 'rgba(255, 244, 220, 0.85)';
     ctx.lineWidth = 7;
     ctx.lineCap = 'round';
@@ -77,10 +105,8 @@ export function drawWorldEmblem(ctx, id, cx, cy) {
     const join = at(emblem.join);
     const heart = at(emblem.heart);
     ctx.beginPath();
-    for (const portal of emblem.portals.map(at)) {
-        ctx.moveTo(portal.x, portal.y);
-        ctx.lineTo(join.x, join.y);
-    }
+    traceEmblem(ctx, emblem, at);
+    ctx.moveTo(join.x, join.y);
     ctx.lineTo(heart.x, heart.y);
     ctx.stroke();
     ctx.restore();

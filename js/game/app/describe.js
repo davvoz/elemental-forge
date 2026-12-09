@@ -9,6 +9,7 @@ import { frameCost, refundOf } from '../sim/commands.js';
 import { gridFor, tileAt } from '../sim/grid.js';
 import { missing } from '../sim/stock.js';
 import { coreOf, mechanismOf, structureOf } from '../sim/towerSpec.js';
+import { openWays } from '../sim/waves.js';
 import { buildingAt, siteKind } from '../sim/world.js';
 import { damageName, enemyName, enemyText, fmt, materialName, mechanismName, nodeName, propertyText, t } from '../text/i18n.js';
 
@@ -235,6 +236,13 @@ function describeNode(state, x, y, node, free) {
     return { title: nodeName(node), icon: { material: material.id }, rows, buttons };
 }
 
+/** A gate on a fork of the path: open or shut now, and what that says. */
+function describeGate(state, way) {
+    const open = openWays(state).includes(way);
+    const rows = [text(t(open ? 'info.gateOpen' : 'info.gateShut'), open ? TEXT.good : TEXT.bad), text(t('info.gate'))];
+    return { title: t('name.gate'), rows, buttons: [] };
+}
+
 function describeTile(state, x, y) {
     const grid = gridFor(state.mapId);
     const tile = tileAt(grid, x, y);
@@ -242,6 +250,7 @@ function describeTile(state, x, y) {
     const building = buildingAt(state, x, y);
     if (building) return describeBuilding(state, building.id);
     if (tile.ground === 'heart') return { title: t('name.heart'), rows: [text(health(state.heart.hp, state.heart.maxHp)), text(t('info.heart'))], buttons: [] };
+    if (tile.gate !== null) return describeGate(state, tile.gate);
     if (tile.wet) return { title: t('name.bog'), rows: [text(t('info.path')), text(t('info.bog'), TEXT.reaction)], buttons: [] };
     if (tile.ground === 'path') return { title: t('name.path'), rows: [text(t('info.path'))], buttons: [] };
     if (tile.ground === 'pond') return { title: t('name.pond'), rows: [text(t('info.pond'))], buttons: [] };

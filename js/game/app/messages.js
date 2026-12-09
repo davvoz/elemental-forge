@@ -23,6 +23,7 @@ export function messagesFor(state, event) {
         case 'destroyed': return [{ text: fellText(event), colour: RED }];
         case 'dismantled': return [{ text: t('msg.dismantled', { cost: refundText(state, event.refund) }), colour: TEXT.good }];
         case 'ignited': return [{ text: t('msg.ignited'), colour: '#ff9a3c' }];
+        case 'gates': return [{ text: t('msg.gates'), colour: GOLD }];
         case 'victory': return [{ text: t('msg.victory'), colour: GOLD }];
         case 'spawned': return firstSighting(state, event);
         default: return [];
@@ -78,6 +79,7 @@ const CUES = Object.freeze({
     leaked: 'alarm',
     destroyed: 'crumble',
     ignited: 'ignite',
+    gates: 'clang',
     victory: 'victory',
     defeat: 'defeat',
     arc: 'zap',

@@ -26,9 +26,18 @@ test('the last waves press: they get most of the way', () => {
 });
 
 const marsh = playGame('smith', { worldId: 'marsh' });
+const gorge = ['smith', 'plain'].map((style) => playGame(style, { worldId: 'gorge' }));
 
 test('the marsh: a player who forges and chooses wins it, the first waves do not reach the Heart, the last ones press', () => {
     assert.equal(marsh.won, true, JSON.stringify(marsh));
     assert.ok(marsh.reach.slice(0, 8).every((r) => r < 100), marsh.reach.join(' '));
     assert.ok(Math.max(...marsh.reach.slice(12, 15)) >= LAST_WAVES_REACH, marsh.reach.join(' '));
+});
+
+test('the gorge: both players win it, losing some of the Heart; the first waves do not reach it, the last ones press', () => {
+    for (const game of gorge) {
+        assert.equal(game.won, true, JSON.stringify(game));
+        assert.ok(game.reach.slice(0, 8).every((r) => r < 100), game.reach.join(' '));
+        assert.ok(Math.max(...game.reach.slice(12, 15)) >= LAST_WAVES_REACH, game.reach.join(' '));
+    }
 });

@@ -20,6 +20,7 @@ The stores start afresh each time.
 |---|---|
 | Ember Vale | One portal, one path. Open from the start |
 | Marsh of Two Portals | Two portals, two paths that meet before the Heart. Where they meet the path is flooded: whatever walks it comes out wet (shock strikes it twice, frost freezes it, an Emberling sets nothing alight); what flies stays dry. Opens when the Vale is won |
+| Gorge of Gates | One portal; the path forks round a lake and meets again before the Heart. A gate on each fork: each wave goes one way, the other gate shut. Between waves the open gate shows the next wave's way, and a message says when the gates move. Opens when the Marsh is won |
 
 Play is free: no accounts, no leaderboard. The game saves itself in the
 browser (localStorage) every few seconds, and when the tab is hidden. The
@@ -248,7 +249,9 @@ Anything new that has a name also needs its words in every file of
   `render/SpriteArt.js`.
 - **A world**: its map in `config/map.js` (as many `P` portals as it
   likes: each gets its route to the Heart in `sim/grid.js`; `=` is flooded
-  path; `look` tints its grass), its waves, and an entry in
+  path; `a` and `b` are gates where the path forks, and each portal gets a
+  route through each, a wave's groups choosing with `way`; `look` tints its
+  grass), its waves, and an entry in
   `config/worlds.js` (with `after`: the world that opens it), then its
   words under `worlds` in every text file. Its card's picture is in
   `EMBLEMS` in `render/screens/worlds.js`.

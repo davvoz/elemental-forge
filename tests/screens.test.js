@@ -116,7 +116,7 @@ test('a long screen: the column keeps to the right, the turning buttons to the l
 
 test('the field is enlarged to fill the valley of a long screen, and only there; it still fits in it', () => {
     const { app } = makeApp(allSlots());
-    for (const mapId of ['valley', 'marsh']) {
+    for (const mapId of ['valley', 'marsh', 'gorge']) {
         app.newGame(mapId);
         app.resize(WORLD.width);
         assert.equal(app.iso.zoom, 1, `${mapId}: drawn as designed on a 16:9 screen`);

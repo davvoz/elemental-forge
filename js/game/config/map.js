@@ -6,6 +6,7 @@
  *   .  grass (towers and outposts go here)
  *   #  path        P  portal (where a path starts)     H  the Heart
  *   =  flooded path: what walks it comes out wet
+ *   a b  gates on a path that forks: each wave goes through one, the other shut
  *   ~  pond (nothing goes here)
  *   T  trees (Wood)    R  rocks (Stone)     I  iron vein (Iron)
  *   W  spring (Water)  F  ember vent (Fire) C  crystals (Crystal)
@@ -55,6 +56,34 @@ export const MARSH = Object.freeze({
     ]),
 });
 
+/**
+ * The Gorge of Gates: one portal, a path that forks round the lake and meets
+ * again before the Heart. A gate on each fork: each wave goes one way, the
+ * other gate shut, and the open one shows the next wave's way.
+ */
+export const GORGE = Object.freeze({
+    id: 'gorge',
+    name: 'Gorge of Gates',
+    /** red earth, the colour of the gorge's rock (the path stays pale across it) */
+    look: Object.freeze({ grass: '#b98466', grassShade: '#ab775a', grassTuft: '#8a5a40' }),
+    rows: Object.freeze([
+        '.R.......P......TT..',
+        '.T.......#.......R..',
+        '..######a#b######...',
+        '..#.............#..W',
+        '..#.C.~~~~~~~.I.#...',
+        '..#..~~~~~~~~~..#...',
+        '..#...~~~F~~~...#...',
+        '..#..........C..#...',
+        '..#.............#...',
+        '..###############...',
+        '.........#..........',
+        '...I.....#.....W....',
+        '.....T...H...T......',
+        '.......R...R........',
+    ]),
+});
+
 /** What each letter is: its ground, and the node an extractor can stand on. */
 export const LEGEND = Object.freeze({
     '.': { ground: 'grass' },
@@ -62,6 +91,8 @@ export const LEGEND = Object.freeze({
     P: { ground: 'path', portal: true },
     H: { ground: 'heart' },
     '=': { ground: 'path', wet: true },
+    a: { ground: 'path', gate: 0 },
+    b: { ground: 'path', gate: 1 },
     '~': { ground: 'pond' },
     T: { ground: 'grass', node: 'tree' },
     R: { ground: 'grass', node: 'rock' },
@@ -75,4 +106,4 @@ export const LEGEND = Object.freeze({
  * @typedef {{id: string, name: string, rows: readonly string[], look?: {grass: string, grassShade: string, grassTuft: string}}} MapDef
  * @type {Readonly<Record<string, MapDef>>}
  */
-export const MAPS = Object.freeze({ valley: VALLEY, marsh: MARSH });
+export const MAPS = Object.freeze({ valley: VALLEY, marsh: MARSH, gorge: GORGE });

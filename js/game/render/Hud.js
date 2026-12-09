@@ -1,6 +1,7 @@
 import { GLASS, PALETTE, TEXT } from '../config/palette.js';
 import { describe } from '../app/describe.js';
 import { hintFor } from '../app/hints.js';
+import { tutorialStep } from '../app/tutorial.js';
 import { finalWave, holdingWaves } from '../sim/waves.js';
 import { ANCHOR, NOTICE, NOTICE_CLOSE_ALL, PAUSE_BAR, SIDE, TURN_RIGHT, pinned } from '../app/layout.js';
 import { drawEnemyIcon } from './SpriteArt.js';
@@ -178,7 +179,8 @@ const HINT_LEFT = TURN_RIGHT.x + TURN_RIGHT.w + 10;
 
 function drawHint(ctx, font, app) {
     const hint = hintFor(app.state, app.ui);
-    if (!hint || app.settings.hints === false) return;
+    // while the guide is on, it says what to do
+    if (!hint || app.settings.hints === false || tutorialStep(app)) return;
     const { map } = app;
     const right = map.w - 14;
     const w = Math.min(font.measure(ctx, hint, 14) + 36, right - HINT_LEFT);

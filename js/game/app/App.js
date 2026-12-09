@@ -11,6 +11,7 @@ import { WORLD, inside, mapArea } from './layout.js';
 import { cueFor, messagesFor } from './messages.js';
 import { close, open, restart, root, settle, top } from './nav.js';
 import { SCREENS } from './screens/index.js';
+import { freshTutorial, tutorialStep } from './tutorial.js';
 import { createUi } from './uiState.js';
 import { buildWidgets } from './widgets.js';
 import { DEFAULT_LANGUAGE, nextLanguage, setLanguage, t, worldName } from '../text/i18n.js';
@@ -86,7 +87,7 @@ export class App {
         this.#progressSlot = progressSlot;
         /** @type {import('../sim/progress.js').Progress} */
         this.progress = progressFromSave(progressSlot.load());
-        this.settings = { sound: true, volume: 0.8, hints: true, fullscreen: touch, language, ...(settingsSlot.load() ?? {}) };
+        this.settings = { sound: true, volume: 0.8, hints: true, fullscreen: touch, tutorial: freshTutorial(), language, ...(settingsSlot.load() ?? {}) };
         this.settings.language = setLanguage(this.settings.language);
         this.#audio.setMuted(!this.settings.sound);
         this.#audio.setVolume?.(this.settings.volume);
@@ -129,9 +130,9 @@ export class App {
         return top(this.ui.nav).id;
     }
 
-    /** Is the world stopped? Anything over the game, or paused: paused, the player still forges and builds. */
+    /** Is the world stopped? Anything over the game, paused, or the guide's first steps: the player still forges and builds. */
     get halted() {
-        return this.screen !== 'play' || this.ui.paused || this.portrait;
+        return this.screen !== 'play' || this.ui.paused || this.portrait || Boolean(tutorialStep(this)?.hold);
     }
 
     widgets() {
@@ -216,7 +217,8 @@ export class App {
         this.ui = { ...createUi('play'), speed, turn, angle, howtoPage };
         this.hasSave = true;
         this.save();
-        this.say(t('msg.start'), TEXT.gold);
+        // the guide says it, a step at a time
+        if (!tutorialStep(this)) this.say(t('msg.start'), TEXT.gold);
     }
 
     /** Back to the game left off. */
@@ -275,6 +277,30 @@ export class App {
     toggleHints() {
         this.settings.hints = !this.settings.hints;
         this.#settingsSlot.save(this.settings);
+    }
+
+    /** A step of the guide that only tells was read (once: a second press does not pass the next one). */
+    tutorialRead(id) {
+        const step = tutorialStep(this);
+        if (!step || step.id !== id) return;
+        const progress = this.settings.tutorial;
+        progress.seen.push(id);
+        if (step.number === step.total) progress.done = true;
+        this.#settingsSlot.save(this.settings);
+    }
+
+    /** No guide: the hints under the valley are still there. */
+    skipTutorial() {
+        this.settings.tutorial.done = true;
+        this.#settingsSlot.save(this.settings);
+    }
+
+    /** The guide from the start, in the game left off (or a new one). */
+    replayTutorial() {
+        this.settings.tutorial = freshTutorial();
+        this.#settingsSlot.save(this.settings);
+        if (this.hasSave) this.continueGame();
+        else this.newGame();
     }
 
     /** The full screen, on or off now; on, a touch goes back to it whenever it is left. */

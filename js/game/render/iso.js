@@ -79,6 +79,12 @@ export class Iso {
         ctx.scale(this.zoom, this.zoom);
     }
 
+    /** Where a tile's point is seen on screen, through the lens. */
+    seen(x, y) {
+        const p = this.toScreen(x, y);
+        return { x: this.cx + (p.x - this.cx) * this.zoom, y: this.cy + (p.y - this.cy) * this.zoom };
+    }
+
     /** A point seen on screen as the field's point under it (the lens undone), for toTile and picking. */
     unzoom(point) {
         return { x: this.cx + (point.x - this.cx) / this.zoom, y: this.cy + (point.y - this.cy) / this.zoom };

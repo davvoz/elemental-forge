@@ -8,6 +8,7 @@ import { drawWorldCard } from './screens/worlds.js';
 import { VIEWS } from './screens/index.js';
 import { fillScreen } from './screens/menuKit.js';
 import { drawRotate } from './screens/rotate.js';
+import { drawTutorialPointer } from './Tutorial.js';
 import { drawButton, drawIconButton, drawToggle } from './ui.js';
 import { WorldView } from './WorldView.js';
 
@@ -58,6 +59,7 @@ export class Renderer {
         const layers = visibleLayers(app);
         for (const layer of layers) this.#drawLayer(ctx, app, layer, time);
         const front = layers.at(-1).entry.id;
+        if (front === 'play') drawTutorialPointer(ctx, app, time);
         drawToasts(ctx, this.#scene.fonts.body, app, front === 'play');
         this.#ease(app, front);
     }

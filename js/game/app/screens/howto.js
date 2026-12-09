@@ -6,13 +6,15 @@ import { backButton } from './common.js';
 /**
  * How to play, a page at a time: what to defend, how to gather, forge,
  * build, defend, and the keys. A tab for each page, the way through at the
- * bottom; the arrow keys turn the pages too.
+ * bottom (and the guide, played in a game); the arrow keys turn the pages too.
  */
 
 /** The pages, in order: their words are howto.<page>.title, .tab and .lines. */
 export const HOWTO_PAGES = Object.freeze(['goal', 'gather', 'forge', 'build', 'defend', 'keys']);
 
 const last = HOWTO_PAGES.length - 1;
+/** The button that plays the guide in a game, between the page buttons. */
+const GUIDE_W = 260;
 
 function widgets(app) {
     const page = app.ui.howtoPage;
@@ -23,7 +25,11 @@ function widgets(app) {
     const forward = page < last
         ? button('howtoNext', next, t('button.next'), { type: 'howtoPage', page: page + 1 }, 'primary')
         : button('howtoDone', next, t('button.gotIt'), { type: 'back' }, 'primary');
-    return [backButton(), ...tabs, button('howtoPrev', prev, t('button.previous'), { type: 'howtoPage', page: page - 1 }, 'secondary', page > 0), forward];
+    const guide = { x: HOWTO.x + (HOWTO.w - GUIDE_W) / 2, y: nav.y, w: GUIDE_W, h: nav.h };
+    return [
+        backButton(), ...tabs, button('howtoPrev', prev, t('button.previous'), { type: 'howtoPage', page: page - 1 }, 'secondary', page > 0),
+        button('howtoTutorial', guide, t('button.tutorial'), { type: 'tutorialReplay' }), forward,
+    ];
 }
 
 const turn = (app, delta) => ({ type: 'howtoPage', page: Math.min(last, Math.max(0, app.ui.howtoPage + delta)) });

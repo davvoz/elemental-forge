@@ -11,6 +11,7 @@ export function memorySlot(value = null) {
     return { value, load() { return this.value; }, save(v) { this.value = v; } };
 }
 
+/** @param {object} [options] App's options, and `tutorial`: the first game's guide on */
 export function makeApp(slots = { gameSlot: memorySlot(), settingsSlot: memorySlot() }, options = {}) {
     const played = [];
     const volumes = [];
@@ -19,6 +20,8 @@ export function makeApp(slots = { gameSlot: memorySlot(), settingsSlot: memorySl
         audio: { play: (name) => played.push(name), setMuted() {}, setVolume: (level) => volumes.push(level) },
     };
     const app = new App(parts, slots, options);
+    // the first game's guide only where a test asks for it (`tutorial: true`): it holds the world
+    if (!options.tutorial) app.settings.tutorial = { done: true, seen: [] };
     return { app, played, volumes, slots };
 }
 

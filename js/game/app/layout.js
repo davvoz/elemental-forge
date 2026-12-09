@@ -50,6 +50,9 @@ export const NOTICE_CLOSE_ALL = Object.freeze({ x: NOTICE.x + NOTICE.w - 214, y:
 export const TURN_LEFT = Object.freeze({ x: 14, y: 662, w: 46, h: 46 });
 export const TURN_RIGHT = Object.freeze({ x: 66, y: 662, w: 46, h: 46 });
 
+/** The first game's guide (app/tutorial.js), in the valley's bottom left corner, which the field leaves free. */
+export const TUTORIAL_CARD = Object.freeze({ x: 14, y: 506, w: 352, h: 146 });
+
 /** The strip at the bottom of the valley while the game is paused. */
 export const PAUSE_BAR = Object.freeze({ x: 148, y: 650, w: 640, h: 60 });
 

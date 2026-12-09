@@ -88,19 +88,13 @@ test('on every screen, in every language, on a 16:9 screen and the longest, the 
     setLanguage('en');
 });
 
-/** Where a tile is seen: its point on the field, through the lens that enlarges the field. */
-function seenAt(iso, x, y) {
-    const p = iso.toScreen(x, y);
-    return { x: iso.cx + (p.x - iso.cx) * iso.zoom, y: iso.cy + (p.y - iso.cy) * iso.zoom };
-}
-
 test('a long screen: the column keeps to the right, the turning buttons to the left, the panel to the valley\'s middle, and the valley widens', () => {
     const { app } = makeApp(allSlots());
     app.newGame('valley');
     const byId = (id) => app.widgets().find((w) => w.id === id);
     const pressTile = (x, y) => {
         app.ui.selection = null;
-        app.press(seenAt(app.iso, x, y));
+        app.press(app.iso.seen(x, y));
         return app.ui.selection;
     };
     const { heart } = app.grid;
@@ -129,7 +123,7 @@ test('the field is enlarged to fill the valley of a long screen, and only there;
         app.resize(MAX_WIDTH);
         assert.ok(app.iso.zoom > 1.3, `${mapId}: bigger on a long one (${app.iso.zoom})`);
         const { width, height } = app.grid;
-        const corners = [[-0.5, -0.5], [width - 0.5, -0.5], [width - 0.5, height - 0.5], [-0.5, height - 0.5]].map(([x, y]) => seenAt(app.iso, x, y));
+        const corners = [[-0.5, -0.5], [width - 0.5, -0.5], [width - 0.5, height - 0.5], [-0.5, height - 0.5]].map(([x, y]) => app.iso.seen(x, y));
         for (const c of corners) assert.ok(c.x > 0 && c.x < app.map.w && c.y > 0 && c.y < app.map.h, `${mapId}: the field's corners stay in the valley`);
     }
 });

@@ -120,6 +120,10 @@ const ACTIONS = {
     sound: (app) => app.toggleSound(),
     volume: (app, { delta }) => app.changeVolume(delta),
     hints: (app) => app.toggleHints(),
+    // the first game's guide
+    tutorialNext: (app, { id }) => app.tutorialRead(id),
+    tutorialSkip: (app) => app.skipTutorial(),
+    tutorialReplay: (app) => app.replayTutorial(),
     fullscreen: (app) => app.toggleFullscreen(),
     language: (app, { code }) => app.switchLanguage(code),
     resetProgress: (app) => app.resetProgress(),

@@ -36,6 +36,12 @@ the progress). In a game, the **pause** stands over the valley: resume, the
 settings, how to play, restart the world, or back to the home. Restarting
 and wiping ask first. A won or lost game ends on a box with its numbers.
 
+The first game is **guided**: a card in the valley's corner says what to do
+next and a gold ring and arrow show what to press (gather, forge, build a
+tower, call the first wave). The world waits until that wave is called.
+Steps already done are passed by; "Skip" ends it, and "Tutorial in a game"
+in how to play brings it back.
+
 ## Run it
 
 ```
@@ -168,7 +174,7 @@ js/
                          state, no DOM, no clock, no Math.random
     app/                 the screen's logic: UI state, the stack of screens
                          (nav.js), widgets as data, actions, descriptions,
-                         messages, hints
+                         messages, hints, tutorial (the first game's guide)
       screens/           one module a screen: its widgets, its back, its keys
     render/              canvas drawing only: iso projection, tiles,
                          sprites, effects, HUD, panels, icons

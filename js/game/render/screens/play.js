@@ -1,12 +1,14 @@
 import { ANCHOR, pinned } from '../../app/layout.js';
 import { drawHud } from '../Hud.js';
 import { drawOpenPanel } from '../Panels.js';
+import { drawTutorialCard } from '../Tutorial.js';
 import { shiftedBy } from '../ui.js';
 import { drawSky } from './menuKit.js';
 
 /**
  * The game: the sky, the valley, a red edge when the Heart is hit, the
- * column on the right, the open panel (in the valley's middle).
+ * column on the right, the open panel (in the valley's middle), and the
+ * first game's guide's card (its pointer goes over the widgets: Renderer).
  */
 
 function drawHeartFlash(ctx, map, flash) {
@@ -26,4 +28,5 @@ export const PLAY_VIEW = (ctx, scene, app, entry, time) => {
     drawHeartFlash(ctx, app.map, scene.effects.heartFlash);
     drawHud(ctx, body, app, time);
     shiftedBy(ctx, pinned(app.width, ANCHOR.middle), () => drawOpenPanel(ctx, body, app));
+    drawTutorialCard(ctx, body, app);
 };

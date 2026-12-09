@@ -143,7 +143,6 @@ export const HOWTO_VIEW = (ctx, scene, app, entry, time) => {
     ctx.roundRect(art.x, art.y, art.w, art.h, 16);
     ctx.fill();
     ART[id](ctx, fonts.body, time);
+    // the page's number gave way to the guide's button: the tabs show the page
     drawText(ctx, fonts, id);
-    const { nav } = HOWTO;
-    fonts.body.draw(ctx, `${page + 1} / ${HOWTO_PAGES.length}`, HOWTO.x + HOWTO.w / 2, nav.y + 16, { size: 15, color: TEXT.muted, align: 'center', outline: null });
 };

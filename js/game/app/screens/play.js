@@ -7,6 +7,7 @@ import { describe, shortfallText } from '../describe.js';
 import {
     ANCHOR, NOTICE, NOTICE_CLOSE_ALL, PANEL, PAUSE_BAR, SIDE, STORE_PAGE, TOWER_SLOT_Y, TURN_LEFT, TURN_RIGHT, bottomButtons, slotRects, storeCell,
 } from '../layout.js';
+import { tutorialWidgets } from '../tutorial.js';
 import { inSlots, placeInForge, placeInTower, storeOrder } from '../uiState.js';
 
 /**
@@ -162,6 +163,7 @@ function panelWidgets(app) {
 function widgets(app) {
     const list = [...pin(headerWidgets(app), ANCHOR.right), ...pin(storeWidgets(app), ANCHOR.right), ...panelWidgets(app)];
     if (app.ui.panel !== 'forge' && app.ui.panel !== 'tower') list.push(...pin(infoWidgets(app), ANCHOR.right));
+    list.push(...tutorialWidgets(app));
     return list;
 }
 

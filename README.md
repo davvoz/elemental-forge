@@ -38,7 +38,8 @@ and wiping ask first. A won or lost game ends on a box with its numbers.
 
 The first game is **guided**: a card in the valley's corner says what to do
 next and a gold ring and arrow show what to press (gather, forge, build a
-tower, call the first wave). The world waits until that wave is called.
+tower, call the first wave). The first wave waits until it is called;
+extractors gather meanwhile.
 Steps already done are passed by; "Skip" ends it, and "Tutorial in a game"
 in how to play brings it back.
 
@@ -74,7 +75,9 @@ greyed button, pressed, says what it lacks.
 ## How it plays
 
 1. **Gather.** Tap a node inside your land (tree, rock, iron, spring, vent,
-   crystal) and build an Extractor. Beaten enemies leave **Essence**.
+   crystal) and build an Extractor (2 Wood, 2 Stone). While either is short of
+   that, the Heart gives one every 8 s, so no one is stranded. Beaten enemies
+   leave **Essence**.
 2. **Forge.** Put 2 materials in (3 from wave 5), see the blend, then fuse.
    The result is a new material with a name made from its properties (Water + Fire
    makes "Steam", Water + Crystal "Ice", Iron + Crystal "Piezo Steel"). It goes to your stores and the Codex.

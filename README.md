@@ -38,9 +38,10 @@ settings, how to play, restart the world, or back to the home. Restarting
 and wiping ask first. A won or lost game ends on a box with its numbers.
 
 The first game is **guided**: a card in the valley's corner says what to do
-next and a gold ring and arrow show what to press (gather, forge, build a
-tower, call the first wave). The first wave waits until it is called;
-extractors gather meanwhile.
+next and a gold ring and arrow show what to press (a Wood extractor, then a
+Stone one, which open the outposts it then shows; forge, build a tower, call
+the first wave). The first wave waits until it is called; extractors gather
+meanwhile, and a tower the stores cannot pay yet is waited for.
 Steps already done are passed by; "Skip" ends it, and "Tutorial in a game"
 in how to play brings it back.
 

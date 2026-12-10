@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { perform } from '../js/game/app/actions.js';
+import { EXTRACT_EVERY } from '../js/game/config/tuning.js';
 import { tutorialStep } from '../js/game/app/tutorial.js';
 import { siteKind } from '../js/game/sim/world.js';
 import { byAction, centre, makeApp, memorySlot, pressWidget } from './support/drive.js';
@@ -25,6 +26,28 @@ function follow(app, step) {
     return pressWidget(app, (w) => w.kind === 'material' && w.enabled !== false);
 }
 
+/** The node a step points at, if it points at a tile. */
+const nodeShown = (app, step) => (step.target && 'tile' in step.target ? app.grid.tiles[step.target.tile.y][step.target.tile.x].node : null);
+
+/** What a step must say or show, past pointing at something. */
+function checkStep(app, step) {
+    assert.ok(step.ack || step.target, `${step.key} points at something`);
+    const node = nodeShown(app, step);
+    if (step.key === 'woodPick') assert.equal(node, 'tree', 'Wood first');
+    if (step.key === 'stonePick') assert.equal(node, 'rock', 'then Stone');
+    if (step.id === 'outposts') {
+        assert.equal(app.state.unlocked.outpost, true, 'the two extractors have opened the outposts');
+        assert.ok(node && !['tree', 'rock'].includes(node), 'the guide shows a resource only an outpost reaches');
+        assert.match(step.text, /6/, 'and says what an outpost costs');
+    }
+    if (step.key === 'towerShort') assert.match(step.text, /\d/, 'it says what is missing');
+}
+
+/** The player waits for the extractors to gather. */
+function waitForExtractors(app) {
+    for (let tick = 0; tick < EXTRACT_EVERY * 60; tick++) app.update(1 / 60);
+}
+
 test('the guide leads a new player through a first game by its own pointers, holding the first wave until it is called', () => {
     const app = firstGame();
     assert.equal(app.ui.notices.length, 0, 'the guide says what the starting message would');
@@ -36,13 +59,13 @@ test('the guide leads a new player through a first game by its own pointers, hol
         app.update(1 / 60);
         assert.ok(app.state.tick > tick, `${step.key}: the world goes on`);
         assert.equal(app.state.wave.timer === timer, step.hold, `${step.key}: the first wave ${step.hold ? 'waits' : 'comes on'}`);
-        if (step.key === 'extractorPick') assert.ok(['tree', 'rock'].includes(app.grid.tiles[step.target.tile.y][step.target.tile.x].node), 'a start on Wood or Stone');
-        assert.ok(step.ack || step.target, `${step.key} points at something`);
-        follow(app, step);
+        checkStep(app, step);
+        if (step.key === 'towerShort') waitForExtractors(app);
+        else follow(app, step);
     }
     assert.deepEqual(walked, [
-        'welcome', 'portal', 'extractorPick', 'extractorBuild', 'stores', 'forgeOpen', 'forgePick', 'forgePick', 'forgeFuse', 'close',
-        'towerSite', 'towerOpen', 'towerPick', 'towerSlot', 'towerPick', 'towerSlot', 'towerPick', 'towerBuild', 'wave', 'end',
+        'welcome', 'portal', 'woodPick', 'woodBuild', 'stonePick', 'stoneBuild', 'outposts', 'stores', 'forgeOpen', 'forgePick', 'forgePick', 'forgeFuse', 'close',
+        'towerSite', 'towerOpen', 'towerPick', 'towerSlot', 'towerPick', 'towerSlot', 'towerPick', 'towerShort', 'towerBuild', 'wave', 'end',
     ]);
     assert.ok(app.state.buildings.some((b) => b.kind === 'tower'), 'a tower stands');
     assert.ok(app.state.wave.number > 0, 'the first wave is on');
@@ -68,20 +91,25 @@ test('a step done out of turn is passed by, and a "Next" pressed twice reads onl
     app.press(centre(next.rect));
     perform(app, next.action);
     assert.equal(tutorialStep(app).id, 'portal', 'the second "Next" (for the welcome) does not pass the portal');
-    // the player builds an extractor before being told
-    const site = freeNode(app);
-    app.ui.selection = { kind: 'tile', ...site };
-    pressWidget(app, byAction('extractor'));
+    // the player builds the Stone extractor before being told, then the Wood one
     pressWidget(app, (w) => w.id === 'tutorialNext');
-    assert.equal(tutorialStep(app).id, 'stores', 'the step of the extractor is passed by');
+    buildExtractorOn(app, 'rock');
+    assert.equal(tutorialStep(app).id, 'wood', 'Wood is still to do');
+    buildExtractorOn(app, 'tree');
+    assert.equal(tutorialStep(app).id, 'outposts', 'the step of the Stone extractor is passed by');
 });
 
-/** A node an extractor can stand on. */
-function freeNode(app) {
+/** Builds an extractor on the first free `node` of the land. */
+function buildExtractorOn(app, node) {
     for (let y = 0; y < app.grid.height; y++) {
-        for (let x = 0; x < app.grid.width; x++) if (siteKind(app.state, x, y) === 'extractor') return { x, y };
+        for (let x = 0; x < app.grid.width; x++) {
+            if (siteKind(app.state, x, y) !== 'extractor' || app.grid.tiles[y][x].node !== node) continue;
+            app.ui.selection = { kind: 'tile', x, y };
+            pressWidget(app, byAction('extractor'));
+            return;
+        }
     }
-    throw new Error('no node on the land');
+    throw new Error(`no ${node} on the land`);
 }
 
 test('the guide again from how to play: from the start, in the game left off', () => {

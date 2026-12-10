@@ -1,13 +1,19 @@
+import { COSTS } from '../config/tuning.js';
+import { towerCost } from '../sim/commands.js';
 import { gridFor, tileAt } from '../sim/grid.js';
-import { siteKind } from '../sim/world.js';
+import { missing } from '../sim/stock.js';
+import { inTerritory, siteKind } from '../sim/world.js';
 import { t } from '../text/i18n.js';
 import { button, pin } from './controls.js';
+import { costText } from './describe.js';
 import { ANCHOR, SIDE, TUTORIAL_CARD, bottomButtons } from './layout.js';
 
 /**
  * The first game's guide: a step at a time, a card saying what to do and a
- * ring round what to press. The steps follow the game itself: one already
- * done (an extractor built, a tower standing) is passed by, and one done
+ * ring round what to press. A Wood and a Stone extractor come first, as the
+ * game wants them: together they open the outposts, which the guide then
+ * shows. The steps follow the game itself: one already done (an extractor
+ * built, a tower standing) is passed by, and one done
  * out of turn is done; those that only tell something wait for "Next". The
  * first wave waits too until it is called (`hold`). Pure: it reads the app.
  *
@@ -25,6 +31,8 @@ export const freshTutorial = () => ({ done: false, seen: [] });
 const STORES = Object.freeze({ rect: SIDE.stores, anchor: ANCHOR.right });
 
 const has = (app, kind) => app.state.buildings.some((b) => b.kind === kind);
+
+const extracts = (app, material) => app.state.buildings.some((b) => b.kind === 'extractor' && b.material === material);
 
 /** The free tile nearest the Heart that passes `test` (stable: ties go to the first in reading order). */
 function nearestToHeart(app, test) {
@@ -57,12 +65,33 @@ function closeFirst(app, wanted = null) {
     return panel && panel !== wanted ? { text: 'close', target: { widget: 'close' } } : null;
 }
 
-function guideExtractor(app) {
+/**
+ * The way to an extractor on a `node` ('tree', 'rock'): the nearest such
+ * node, then its button. `name` names the step's sayings (woodPick, woodBuild).
+ */
+const guideExtractor = (node, name) => (app) => {
     const shut = closeFirst(app);
     if (shut) return shut;
-    if (selectedSite(app, 'extractor')) return { text: 'extractorBuild', target: { action: 'extractor' } };
-    const tile = nearestToHeart(app, (x, y) => siteKind(app.state, x, y) === 'extractor');
-    return { text: 'extractorPick', target: tile && { tile } };
+    const grid = gridFor(app.state.mapId);
+    const isNode = (x, y) => siteKind(app.state, x, y) === 'extractor' && tileAt(grid, x, y).node === node;
+    const s = selectedSite(app, 'extractor');
+    if (s && isNode(s.x, s.y)) return { text: `${name}Build`, target: { action: 'extractor' } };
+    const tile = nearestToHeart(app, isNode);
+    return { text: `${name}Pick`, target: tile && { tile } };
+};
+
+/** The nodes the land round the Heart already holds. */
+const HOME_NODES = Object.freeze(['tree', 'rock']);
+
+/** The new resource (no tree, no rock) nearest the Heart beyond the land: what an outpost is for. */
+function guideOutposts(app) {
+    const grid = gridFor(app.state.mapId);
+    const wild = (x, y) => {
+        const { node } = tileAt(grid, x, y);
+        return Boolean(node) && !HOME_NODES.includes(node) && !inTerritory(app.state, x, y);
+    };
+    const tile = nearestToHeart(app, wild);
+    return { target: tile && { tile }, params: { cost: costText(app.state, COSTS.outpost) } };
 }
 
 function guideForge(app) {
@@ -73,9 +102,16 @@ function guideForge(app) {
     return { text: 'forgeFuse', target: { widget: 'fuse' } };
 }
 
+/** Three materials in: build, or, while the stores lack some, wait for the extractors (or change one). */
+function guideTowerReady(app) {
+    const short = missing(app.state.stock, towerCost(app.state, app.ui.towerSlots));
+    if (Object.keys(short).length === 0) return { text: 'towerBuild', target: { widget: 'build' } };
+    return { text: 'towerShort', target: STORES, params: { cost: costText(app.state, short) } };
+}
+
 function guideTowerPanel(app) {
     const slots = app.ui.towerSlots;
-    if (slots.every(Boolean)) return { text: 'towerBuild', target: { widget: 'build' } };
+    if (slots.every(Boolean)) return guideTowerReady(app);
     if (!slots[app.ui.activeSlot]) return { text: 'towerPick', target: STORES };
     return { text: 'towerSlot', target: { widget: `towerSlot:${slots.indexOf(null)}` } };
 }
@@ -98,7 +134,9 @@ function guideTower(app) {
 const STEPS = Object.freeze([
     { id: 'welcome', ack: true, guide: (app) => ({ target: { tile: gridFor(app.state.mapId).heart } }) },
     { id: 'portal', ack: true, guide: (app) => ({ target: { tile: gridFor(app.state.mapId).routes[0].portal } }) },
-    { id: 'extractor', done: (app) => has(app, 'extractor'), guide: guideExtractor },
+    { id: 'wood', done: (app) => extracts(app, 'wood'), guide: guideExtractor('tree', 'wood') },
+    { id: 'stone', done: (app) => extracts(app, 'stone'), guide: guideExtractor('rock', 'stone') },
+    { id: 'outposts', ack: true, guide: guideOutposts },
     { id: 'stores', ack: true, guide: () => ({ target: STORES }) },
     { id: 'forge', done: (app) => app.state.stats.forged > 0, guide: guideForge },
     { id: 'tower', done: (app) => has(app, 'tower'), guide: guideTower },
@@ -119,9 +157,9 @@ export function tutorialStep(app) {
     const index = STEPS.findIndex((s) => (s.ack ? !progress.seen.includes(s.id) : !s.done(app)));
     if (index < 0) return null;
     const step = STEPS[index];
-    const { text = step.id, target } = step.guide(app);
+    const { text = step.id, target, params } = step.guide(app);
     return {
-        id: step.id, number: index + 1, total: STEPS.length, key: text, text: t(`tutorial.${text}`), target,
+        id: step.id, number: index + 1, total: STEPS.length, key: text, text: t(`tutorial.${text}`, params), target,
         ack: Boolean(step.ack), hold: index < RUNS_FROM,
     };
 }

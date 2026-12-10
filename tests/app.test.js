@@ -7,7 +7,7 @@ import { hintFor } from '../js/game/app/hints.js';
 import { towerCost } from '../js/game/sim/commands.js';
 import { siteKind } from '../js/game/sim/world.js';
 import { WAVES } from '../js/game/config/waves.js';
-import { byAction, centre, makeApp, memorySlot, pressWidget } from './support/drive.js';
+import { byAction, centre, makeApp, memorySlot, pressWidget, tap } from './support/drive.js';
 
 const FINAL_WAVE = WAVES.length;
 
@@ -60,7 +60,7 @@ test('building a tower: tap a free tile, open the tower panel, pick three, build
     const { app } = makeApp();
     app.newGame();
     const site = firstSite(app);
-    app.press(app.iso.toScreen(site.x, site.y));
+    tap(app, app.iso.toScreen(site.x, site.y));
     assert.deepEqual(app.ui.selection, { kind: 'tile', x: site.x, y: site.y });
     pressWidget(app, byAction('openTower'));
     assert.equal(app.ui.panel, 'tower');
@@ -151,7 +151,7 @@ test('paused, the world waits but the player still forges and builds', () => {
     pressWidget(app, byAction('fuse', { times: 1 }));
     assert.equal(app.state.codex.materials.length, 1);
     pressWidget(app, byAction('openForge'));
-    app.press(app.iso.toScreen(site.x, site.y));
+    tap(app, app.iso.toScreen(site.x, site.y));
     assert.deepEqual(app.ui.selection, { kind: 'tile', x: site.x, y: site.y }, 'the valley answers presses');
     pressWidget(app, byAction('openTower'));
     app.ui.towerSlots = ['stone', 'wood', 'fire'];
@@ -316,7 +316,7 @@ test('the valley turns a quarter at a time, eases there, still picks the right t
     assert.equal(app.ui.angle, Math.PI / 2);
     const after = app.iso.toScreen(site.x, site.y);
     assert.notDeepEqual(after, before);
-    app.press(after);
+    tap(app, after);
     assert.deepEqual(app.ui.selection, { kind: 'tile', x: site.x, y: site.y });
     app.key('KeyQ');
     app.key('KeyQ');

@@ -1,3 +1,4 @@
+import { freshCamera } from './camera.js';
 import { createNav } from './nav.js';
 
 /**
@@ -22,6 +23,7 @@ import { createNav } from './nav.js';
  * @property {boolean} paused the world waits; the player can still forge and build
  * @property {number} turn the valley's quarter turns the view is heading for (any whole number: the way it went is kept)
  * @property {number} angle how far the view is turned now (radians), easing towards `turn`
+ * @property {import('./camera.js').Camera} camera how much the valley is enlarged and moved (app/camera.js)
  * @property {{text: string, colour: string, count: number}[]} notices what happened, oldest first, until the player closes them
  * @property {{text: string, colour: string, age: number}[]} toasts the answers to a press (why not), gone in a few seconds
  * @property {{x: number, y: number}|null} hoverTile
@@ -46,6 +48,7 @@ export function createUi(screen = 'home') {
         paused: false,
         turn: 0,
         angle: 0,
+        camera: freshCamera(),
         notices: [],
         toasts: [],
         hoverTile: null,

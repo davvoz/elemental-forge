@@ -18,6 +18,20 @@ const ENEMY_SCALE = 40;
 const GATE_SPEED = 1.5;
 /** How far from the middle of its tile a gate's posts stand. */
 const GATE_HALF = 0.45;
+/**
+ * The ground's picture is drawn as fine as the screen shows it (device pixels
+ * a world unit), in steps of this much so a small change does not redraw it,
+ * and no finer than `GROUND_MAX_SHARPNESS` (memory).
+ */
+const GROUND_SHARPNESS_STEP = 0.25;
+const GROUND_MAX_SHARPNESS = 3;
+
+/** How many device pixels a world unit takes under the context's transform, in steps. @param {CanvasRenderingContext2D} ctx */
+function sharpnessOf(ctx) {
+    const { a, b } = ctx.getTransform();
+    const steps = Math.ceil(Math.hypot(a, b) / GROUND_SHARPNESS_STEP);
+    return Math.min(GROUND_MAX_SHARPNESS, Math.max(1, steps * GROUND_SHARPNESS_STEP));
+}
 
 /** Which way the path runs through a gate: along x, or along y. @param {import('../sim/grid.js').Grid} grid */
 function alongX(grid, gate) {
@@ -36,7 +50,7 @@ export class WorldView {
         const { state, iso } = app;
         const grid = gridFor(state.mapId);
         const { map } = app;
-        ctx.drawImage(this.#groundFor(state, iso, grid, app.ui.angle, map), map.x, map.y);
+        ctx.drawImage(this.#groundFor(state, iso, grid, app.ui.angle, map, sharpnessOf(ctx)), map.x, map.y, map.w, map.h);
         ctx.save();
         iso.lens(ctx);
         this.#drawMarks(ctx, app);
@@ -47,14 +61,18 @@ export class WorldView {
         ctx.restore();
     }
 
-    /** The ground's picture, as big as the valley (wider on a long screen), the field enlarged in it. */
-    #groundFor(state, iso, grid, angle, map) {
-        const key = `${angle}|${map.w}x${map.h}|${iso.zoom}|${JSON.stringify(claims(state))}`;
+    /**
+     * The ground's picture, as big as the valley (wider on a long screen), the
+     * field enlarged in it, `sharpness` device pixels a world unit.
+     */
+    #groundFor(state, iso, grid, angle, map, sharpness) {
+        const key = `${angle}|${map.w}x${map.h}|${iso.cx},${iso.cy}|${iso.zoom}|${sharpness}|${JSON.stringify(claims(state))}`;
         if (this.#ground && key === this.#groundKey) return this.#ground;
         this.#groundKey = key;
-        if (this.#ground?.width !== map.w || this.#ground?.height !== map.h) this.#ground = makeCanvas(map.w, map.h);
+        const [w, h] = [Math.ceil(map.w * sharpness), Math.ceil(map.h * sharpness)];
+        if (this.#ground?.width !== w || this.#ground?.height !== h) this.#ground = makeCanvas(w, h);
         const g = this.#ground.getContext('2d');
-        g.setTransform(1, 0, 0, 1, -map.x, -map.y);
+        g.setTransform(sharpness, 0, 0, sharpness, -map.x * sharpness, -map.y * sharpness);
         g.clearRect(map.x, map.y, map.w, map.h);
         iso.lens(g);
         drawGround(g, iso, grid, (x, y) => inTerritory(state, x, y));

@@ -8,7 +8,7 @@ import { HOWTO_PAGES } from '../js/game/app/screens/howto.js';
 import { visibleLayers } from '../js/game/app/widgets.js';
 import { VIEWS } from '../js/game/render/screens/index.js';
 import { LANGUAGES, setLanguage } from '../js/game/text/i18n.js';
-import { byAction, centre, makeApp, memorySlot, pressWidget } from './support/drive.js';
+import { byAction, centre, makeApp, memorySlot, pressWidget, tap } from './support/drive.js';
 
 /**
  * The screens and the way between them: the stack (app/nav.js), the home,
@@ -94,7 +94,7 @@ test('a long screen: the column keeps to the right, the turning buttons to the l
     const byId = (id) => app.widgets().find((w) => w.id === id);
     const pressTile = (x, y) => {
         app.ui.selection = null;
-        app.press(app.iso.seen(x, y));
+        tap(app, app.iso.seen(x, y));
         return app.ui.selection;
     };
     const { heart } = app.grid;

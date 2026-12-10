@@ -401,6 +401,6 @@ export const EN = {
         'howto.defend.text': 'Towers aim at the enemy nearest the Heart.\nEvery enemy has a weakness: the Codex lists them on its Enemies page. Wet enemies take double shock, and frost freezes them.\nGolems and the Colossus smash buildings near the path: build sturdy towers.',
         'howto.keys.tab': 'Controls',
         'howto.keys.title': 'Controls',
-        'howto.keys.text': 'Tap or click everything. A greyed button, pressed, says what it lacks.\nF forge · C codex · S speed · N call the next wave\nQ / E turn the valley · Space pause · Esc back',
+        'howto.keys.text': 'Tap or click everything. A greyed button, pressed, says what it lacks.\nWheel or two fingers: zoom the valley · drag to move it\nF forge · C codex · S speed · N call the next wave\nQ / E turn the valley · Space pause · Esc back',
     },
 };

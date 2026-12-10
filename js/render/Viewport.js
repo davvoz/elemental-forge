@@ -5,7 +5,8 @@
  * up to that wide) instead of bars: `world` tells how wide it came out.
  * Draws in world units and converts presses back to world points.
  */
-const MAX_PIXEL_RATIO = 2;
+/** Phones are 2.6 to 3.5 device pixels a CSS pixel: drawn at less, the browser enlarges the canvas and it blurs. */
+const MAX_PIXEL_RATIO = 3;
 
 /** @typedef {{top: number, right: number, bottom: number, left: number}} Insets CSS pixels */
 const NO_INSETS = Object.freeze({ top: 0, right: 0, bottom: 0, left: 0 });

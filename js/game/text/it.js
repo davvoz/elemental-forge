@@ -386,6 +386,6 @@ export const IT = {
         'howto.defend.text': 'Le torri mirano al nemico più vicino al Cuore.\nOgni nemico ha un punto debole: il Codex li elenca nella pagina Nemici. I bagnati prendono doppio dal fulmine e il gelo li congela.\nGolem e Colosso colpiscono gli edifici vicino al sentiero: fai torri robuste.',
         'howto.keys.tab': 'Comandi',
         'howto.keys.title': 'Comandi',
-        'howto.keys.text': "Tocca o clicca tutto. Un pulsante grigio, se lo premi, dice cosa manca.\nF forgia · C codex · S velocità · N chiama l'ondata\nQ / E ruota la valle · Spazio pausa · Esc indietro",
+        'howto.keys.text': "Tocca o clicca tutto. Un pulsante grigio, se lo premi, dice cosa manca.\nRotella o due dita: ingrandisci la valle · trascina per spostarla\nF forgia · C codex · S velocità · N chiama l'ondata\nQ / E ruota la valle · Spazio pausa · Esc indietro",
     },
 };

@@ -4,7 +4,7 @@ import { perform } from '../js/game/app/actions.js';
 import { EXTRACT_EVERY } from '../js/game/config/tuning.js';
 import { tutorialStep } from '../js/game/app/tutorial.js';
 import { siteKind } from '../js/game/sim/world.js';
-import { byAction, centre, makeApp, memorySlot, pressWidget } from './support/drive.js';
+import { byAction, centre, makeApp, memorySlot, pressWidget, tap } from './support/drive.js';
 
 const newSlots = () => ({ gameSlot: memorySlot(), settingsSlot: memorySlot() });
 
@@ -19,7 +19,7 @@ function firstGame(slots = newSlots()) {
 function follow(app, step) {
     if (step.ack) return pressWidget(app, (w) => w.id === 'tutorialNext');
     const { target } = step;
-    if ('tile' in target) return app.press(app.iso.seen(target.tile.x, target.tile.y));
+    if ('tile' in target) return tap(app, app.iso.seen(target.tile.x, target.tile.y));
     if ('widget' in target) return pressWidget(app, (w) => w.id === target.widget);
     if ('action' in target) return pressWidget(app, byAction(target.action));
     // the stores: the first material that can still go in

@@ -29,6 +29,12 @@ export function centre(rect) {
     return { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
 }
 
+/** A press on the valley lifted where it came down: a tap, which chooses what is there. */
+export function tap(app, point) {
+    app.press(point);
+    app.release();
+}
+
 /** Presses the widget that matches, through its place on screen. */
 export function pressWidget(app, match) {
     const widget = app.widgets().find(match);

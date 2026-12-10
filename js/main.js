@@ -32,6 +32,19 @@ function createAudio(pointer) {
     };
 }
 
+/** The pointer to the app: presses, drags and lifts, the wheel and pinches (the view), hover, a right click. */
+function listen(pointer, app, viewport) {
+    const at = (x, y) => viewport.toWorld(x, y);
+    pointer.onPress((x, y) => app.press(at(x, y)));
+    pointer.onDrag((x, y) => app.drag(at(x, y)));
+    pointer.onRelease(() => app.release());
+    pointer.onWheel((x, y, factor) => app.zoomView(at(x, y), factor));
+    pointer.onPinchStart(() => app.pinchStart());
+    pointer.onPinch((from, to, factor) => app.pinch(at(from.x, from.y), at(to.x, to.y), factor));
+    pointer.onHover((x, y) => app.hover(x === null ? null : at(x, y)));
+    pointer.onSecondary(() => app.back());
+}
+
 async function main() {
     const canvas = document.getElementById('game');
     guardPage(globalThis);
@@ -76,9 +89,7 @@ async function main() {
     new ResizeObserver(fit).observe(canvas);
     fit();
 
-    pointer.onPress((x, y) => app.press(viewport.toWorld(x, y)));
-    pointer.onHover((x, y) => app.hover(x === null ? null : viewport.toWorld(x, y)));
-    pointer.onSecondary(() => app.back());
+    listen(pointer, app, viewport);
     globalThis.addEventListener('keydown', (event) => {
         if (event.code === 'Escape') app.back();
         else app.key(event.code);

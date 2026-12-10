@@ -7,6 +7,7 @@ import { step } from '../sim/simulation.js';
 import { gridFor } from '../sim/grid.js';
 import { buildingAt, createWorld } from '../sim/world.js';
 import { perform } from './actions.js';
+import { clampCamera, panBy, zoomAbout } from './camera.js';
 import { WORLD, inside, mapArea } from './layout.js';
 import { cueFor, messagesFor } from './messages.js';
 import { close, open, restart, root, settle, top } from './nav.js';
@@ -35,6 +36,8 @@ const MAX_TOASTS = 4;
 const MAX_NOTICES = 12;
 const SAVE_EVERY = 10;
 const PICK_RADIUS = 22;
+/** A press on the valley that moves this far (world units) drags the view instead of choosing. */
+const DRAG_SLOP = 12;
 const MAX_CUES_A_TICK = 3;
 const QUARTER = Math.PI / 2;
 /** The effects' volume, in tenths. */
@@ -69,6 +72,8 @@ export class App {
     #progressSlot;
     #sinceSave = 0;
     #cuesThisTick = 0;
+    /** a press on the valley not yet lifted: where it began, where it is, whether it drags the view */
+    #gesture = null;
 
     /**
      * @param {{effects: {add: Function, update: Function}, audio: {play: Function, setMuted: Function, setVolume?: Function}, display?: Display}} parts
@@ -122,6 +127,7 @@ export class App {
     resize(width, portrait = false) {
         this.width = width;
         this.portrait = portrait;
+        this.ui.camera = clampCamera(this.ui.camera, this.map);
         this.#placeView();
     }
 
@@ -216,6 +222,7 @@ export class App {
         this.state = createWorld({ seed: (Date.now() ^ (this.time * 1000)) >>> 0, worldId, known: knownFrom(this.progress) });
         const { speed, turn, angle, howtoPage } = this.ui;
         this.ui = { ...createUi('play'), speed, turn, angle, howtoPage };
+        this.#placeView();
         this.hasSave = true;
         this.save();
         // the guide says it, a step at a time
@@ -360,7 +367,57 @@ export class App {
             this.ui.panel = null;
             return;
         }
-        this.#pressMap(point);
+        // chosen when lifted, unless it drags the view first
+        this.#gesture = { start: point, last: point, dragging: false };
+    }
+
+    /** The pressed pointer moved: past a little way on the valley, the view follows it. @param {{x: number, y: number}} point world units */
+    drag(point) {
+        const gesture = this.#gesture;
+        if (!gesture) return;
+        gesture.dragging ||= Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) > DRAG_SLOP;
+        if (gesture.dragging) this.#moveView(point.x - gesture.last.x, point.y - gesture.last.y);
+        gesture.last = point;
+    }
+
+    /** The pressed pointer lifted: a press on the valley that did not drag chooses what is there. */
+    release() {
+        const gesture = this.#gesture;
+        this.#gesture = null;
+        if (gesture && !gesture.dragging && this.screen === 'play' && !this.ui.panel) this.#pressMap(gesture.start);
+    }
+
+    /** A second finger came: the press under the first is a pinch, not a choice. */
+    pinchStart() {
+        this.#gesture = null;
+    }
+
+    /**
+     * Two fingers moved: the view enlarges by `factor` about their middle,
+     * then follows it from `from` to `to`, so the field under them stays under
+     * them. World units.
+     */
+    pinch(from, to, factor) {
+        if (!this.#viewMoves(to)) return;
+        this.ui.camera = zoomAbout(this.ui.camera, this.map, from, factor);
+        this.#moveView(to.x - from.x, to.y - from.y);
+    }
+
+    /** Enlarges the valley by `factor` about a point (the wheel, a pinch). @param {{x: number, y: number}} point world units */
+    zoomView(point, factor) {
+        if (!this.#viewMoves(point)) return;
+        this.ui.camera = zoomAbout(this.ui.camera, this.map, point, factor);
+        this.#placeView();
+    }
+
+    /** The view moves in the game, over the valley, with nothing open on it. */
+    #viewMoves(point) {
+        return this.screen === 'play' && !this.portrait && !this.ui.panel && inside(this.map, point);
+    }
+
+    #moveView(dx, dy) {
+        this.ui.camera = panBy(this.ui.camera, this.map, dx, dy);
+        this.#placeView();
     }
 
     hover(point) {
@@ -410,9 +467,13 @@ export class App {
         this.#placeView();
     }
 
+    /** The field in the valley: fitted, then enlarged and moved as the player's view says. */
     #placeView() {
         const { map, grid } = this;
-        this.iso.place({ cx: map.cx, cy: map.cy, width: grid.width, height: grid.height, angle: this.ui.angle, zoom: fitZoom(map, grid.width, grid.height) });
+        const { zoom, x, y } = this.ui.camera;
+        this.iso.place({
+            cx: map.cx + x, cy: map.cy + y, width: grid.width, height: grid.height, angle: this.ui.angle, zoom: fitZoom(map, grid.width, grid.height) * zoom,
+        });
     }
 
     /** The tile under a point seen on screen. */

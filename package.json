@@ -8,6 +8,7 @@
     "types": "tsc -p tsconfig.json",
     "check": "npm run lint && npm run types && npm test",
     "serve": "node tools/serve.js",
+    "build": "node tools/build.js",
     "alchemy": "node tools/alchemy.js"
   },
   "devDependencies": {

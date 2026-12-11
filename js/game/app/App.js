@@ -93,7 +93,7 @@ export class App {
         this.#progressSlot = progressSlot;
         /** @type {import('../sim/progress.js').Progress} */
         this.progress = progressFromSave(progressSlot.load());
-        this.settings = { sound: true, volume: 0.8, hints: true, fullscreen: touch, tutorial: freshTutorial(), language, ...(settingsSlot.load() ?? {}) };
+        this.settings = { sound: true, volume: 0.8, hints: true, fullscreen: touch, tutorial: freshTutorial(), language, ...settingsSlot.load() };
         this.settings.language = setLanguage(this.settings.language);
         this.#audio.setMuted(!this.settings.sound);
         this.#audio.setVolume?.(this.settings.volume);
@@ -105,6 +105,14 @@ export class App {
         this.ui.turn = this.settings.turn ?? 0;
         this.ui.angle = this.ui.turn * QUARTER;
         this.#placeView();
+        // a new player is in the guided game at once, no menu in front: until the guide is ended or skipped
+        if (!this.settings.tutorial?.done) this.#startGuided();
+    }
+
+    /** Into the guide's game: the one left off, or a new one in the first world. */
+    #startGuided() {
+        if (this.hasSave) this.continueGame();
+        else this.newGame();
     }
 
     get grid() {

@@ -12,16 +12,18 @@ export function memorySlot(value = null) {
 }
 
 /** @param {object} [options] App's options, and `tutorial`: the first game's guide on */
-export function makeApp(slots = { gameSlot: memorySlot(), settingsSlot: memorySlot() }, options = {}) {
+export function makeApp(slots, options = {}) {
+    slots ??= { gameSlot: memorySlot(), settingsSlot: memorySlot() };
     const played = [];
     const volumes = [];
     const parts = {
         effects: { add() {}, update() {} },
         audio: { play: (name) => played.push(name), setMuted() {}, setVolume: (level) => volumes.push(level) },
     };
+    // the first game's guide only where a test asks for it (`tutorial: true`): it holds the world, and
+    // a new player starts in it; without it the app starts at the home, as for a player who knows the game
+    if (!options.tutorial) slots.settingsSlot.value = { ...slots.settingsSlot.value, tutorial: { done: true, seen: [] } };
     const app = new App(parts, slots, options);
-    // the first game's guide only where a test asks for it (`tutorial: true`): it holds the world
-    if (!options.tutorial) app.settings.tutorial = { done: true, seen: [] };
     return { app, played, volumes, slots };
 }
 

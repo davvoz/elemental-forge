@@ -72,6 +72,25 @@ test('the guide leads a new player through a first game by its own pointers, hol
     assert.equal(app.settings.tutorial.done, true);
 });
 
+test('a new player is in the guided game at once, in the first world; back there while the guide lasts, at the home once it is over', () => {
+    const slots = newSlots();
+    const { app } = makeApp(slots, { tutorial: true });
+    assert.equal(app.screen, 'play', 'no menu in front');
+    assert.equal(app.state.worldId, 'valley');
+    assert.equal(tutorialStep(app).id, 'welcome');
+    assert.equal(app.halted, false, 'play has started');
+    pressWidget(app, (w) => w.id === 'tutorialNext');
+    const seed = app.state.seed;
+    app.save();
+
+    const { app: again } = makeApp(slots, { tutorial: true });
+    assert.equal(again.screen, 'play', 'the guide not over: straight back in');
+    assert.equal(again.state.seed, seed, 'the same game');
+    assert.equal(tutorialStep(again).id, 'portal');
+    pressWidget(again, (w) => w.id === 'tutorialSkip');
+    assert.equal(makeApp(slots, { tutorial: true }).app.screen, 'home', 'skipped: the home, as for anyone who knows the game');
+});
+
 test('the guide is kept: read steps stay read after a reload, and skipped it is gone (the hints are not)', () => {
     const slots = newSlots();
     const app = firstGame(slots);

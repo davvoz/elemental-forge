@@ -1,6 +1,7 @@
 import { Synth } from './audio/Synth.js';
 import { GameLoop } from './core/GameLoop.js';
 import { SaveSlot } from './core/SaveSlot.js';
+import { RELEASE } from './config/release.js';
 import { App } from './game/app/App.js';
 import { MAX_WIDTH, WORLD } from './game/app/layout.js';
 import { createProgressReport } from './game/app/report.js';
@@ -38,6 +39,7 @@ function createAudio(pointer, platform) {
         play: (name) => synth.play(SOUNDS[name]),
         setMuted: (muted) => synth.setUserMuted(muted),
         setVolume: (level) => synth.setVolumes({ effects: level }),
+        setAdPlaying: (playing) => synth.setAdPlaying(playing),
     };
 }
 
@@ -96,7 +98,7 @@ async function loadFonts() {
 async function main(canvas) {
     guardPage(globalThis);
     const query = new URLSearchParams(location.search);
-    const platform = await createPlatform({ savePrefix: SAVE_PREFIX, query });
+    const platform = await createPlatform({ release: RELEASE, savePrefix: SAVE_PREFIX, query });
     platform.loadingStart();
     const fonts = await loadFonts();
     const viewport = new Viewport(WORLD, { maxWidth: MAX_WIDTH });
@@ -130,6 +132,8 @@ async function main(canvas) {
     fit();
 
     listen(pointer, app, viewport);
+    // an ad on screen: the game waits, silent, until it is gone
+    platform.onLifecycle({ onPause: () => app.setAdPlaying(true), onResume: () => app.setAdPlaying(false) });
     // the game is played with presses; Esc alone steps back (and, in the game, pauses)
     globalThis.addEventListener('keydown', (event) => {
         if (event.code === 'Escape') app.back();
@@ -156,7 +160,7 @@ async function main(canvas) {
     loop.start();
     // for the screenshot tool and the console
     if (query.has('debug')) Object.assign(globalThis, { app, renderer, platform });
-    console.info(`[game] running on ${platform.name}`);
+    console.info(`[game] running on ${platform.name}, ads ${RELEASE.ads ? 'on' : 'off'}`);
 }
 
 /** Even a failed start is drawn on the canvas, in English and plain letters (the fonts may be what failed). */

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { SaveSlot } from '../js/core/SaveSlot.js';
+import { CrazyGamesAds } from '../js/platform/CrazyGamesAds.js';
 import { CrazyGamesPlatform } from '../js/platform/CrazyGamesPlatform.js';
 import { createPlatform } from '../js/platform/createPlatform.js';
 import { LocalPlatform } from '../js/platform/LocalPlatform.js';
@@ -29,6 +30,109 @@ function quietErrors(body) {
         console.error = original;
     }
 }
+
+/** The SDK's `ad` module, playing out a script: 'finish', 'silent' (never starts), 'throw', or an error code. */
+function fakeAd(script = 'finish') {
+    const ad = {
+        requests: [],
+        pending: null,
+        adblock: false,
+        script,
+        hasAdblock: async () => ad.adblock,
+        requestAd(type, callbacks) {
+            ad.requests.push(type);
+            ad.pending = callbacks;
+            if (ad.script === 'throw') throw new Error('boom');
+            if (ad.script === 'finish') {
+                callbacks.adStarted();
+                callbacks.adFinished();
+            } else if (ad.script !== 'silent') {
+                callbacks.adError({ code: ad.script, message: ad.script });
+            }
+        },
+    };
+    return ad;
+}
+
+/** A recording lifecycle. */
+function lifecycleLog() {
+    const calls = [];
+    return { calls, onPause: () => calls.push('pause'), onResume: () => calls.push('resume') };
+}
+
+describe('CrazyGamesAds', () => {
+    function ads(script, { enabled = true, startTimeoutMs = 50 } = {}) {
+        const ad = fakeAd(script);
+        const lifecycle = lifecycleLog();
+        const service = new CrazyGamesAds({ ad, enabled, startTimeoutMs });
+        service.setLifecycle(lifecycle);
+        return { ad, lifecycle, service };
+    }
+
+    it('never asks for an ad in a build without ads', async () => {
+        const { ad, service } = ads('finish', { enabled: false });
+        assert.equal(service.available(), false);
+        assert.equal(await service.showRewarded(), false);
+        await service.breakPoint();
+        assert.deepEqual(ad.requests, []);
+    });
+
+    it('pays a finished rewarded ad and pauses the game only while it plays', async () => {
+        const { ad, lifecycle, service } = ads('finish');
+        assert.equal(await service.showRewarded(), true);
+        assert.deepEqual(ad.requests, ['rewarded']);
+        assert.deepEqual(lifecycle.calls, ['pause', 'resume']);
+    });
+
+    it('turns ads off for the session once they are disabled', async () => {
+        const { ad, lifecycle, service } = ads('adsDisabled');
+        assert.equal(await service.showRewarded(), false);
+        assert.equal(service.available(), false);
+        await service.breakPoint();
+        assert.equal(ad.requests.length, 1);
+        assert.deepEqual(lifecycle.calls, [], 'an ad that never started never paused the game');
+    });
+
+    it('keeps ads on after an unfilled request', async () => {
+        const { service } = ads('unfilled');
+        assert.equal(await service.showRewarded(), false);
+        assert.equal(service.available(), true);
+    });
+
+    it('gives up on an ad that never starts', async () => {
+        const { service } = ads('silent', { startTimeoutMs: 10 });
+        assert.equal(await service.showRewarded(), false);
+        assert.equal(service.available(), true);
+    });
+
+    it('still pauses and resumes the game for an ad that starts after the timeout', async () => {
+        const { ad, lifecycle, service } = ads('silent', { startTimeoutMs: 10 });
+        assert.equal(await service.showRewarded(), false);
+        ad.pending.adStarted();
+        ad.pending.adFinished();
+        assert.deepEqual(lifecycle.calls, ['pause', 'resume']);
+    });
+
+    it('survives an SDK that throws', async () => {
+        const { service } = ads('throw');
+        assert.equal(await service.showRewarded(), false);
+    });
+
+    it('refuses a second request while one is running', async () => {
+        const { ad, service } = ads('silent', { startTimeoutMs: 20 });
+        const first = service.showRewarded();
+        assert.equal(await service.showRewarded(), false);
+        await first;
+        assert.equal(ad.requests.length, 1);
+    });
+
+    it('turns ads off when an adblocker is detected', async () => {
+        const { ad, service } = ads('finish');
+        ad.adblock = true;
+        await service.detectAdblock();
+        assert.equal(service.available(), false);
+    });
+});
 
 describe('LocalStore', () => {
     it('round-trips JSON and ignores corrupt values', () => {
@@ -156,7 +260,7 @@ describe('SdkStore', () => {
 });
 
 describe('createPlatform', () => {
-    const fakeSdk = (environment, init = async () => {}) => ({ environment, init, data: memoryStorage() });
+    const fakeSdk = (environment, init = async () => {}) => ({ environment, init, data: memoryStorage(), ad: fakeAd('finish') });
 
     it('uses CrazyGames, and its Data module, when the SDK knows where it is', async () => {
         const sdk = fakeSdk('crazygames');
@@ -165,6 +269,25 @@ describe('createPlatform', () => {
         platform.store.set('game', { wave: 3 });
         platform.store.flush();
         assert.equal(sdk.data.getItem('t.game'), '{"wave":3}');
+    });
+
+    it('asks for ads only in a build that has them (config/release.js)', async () => {
+        const basic = fakeSdk('crazygames');
+        const withoutAds = await createPlatform({ savePrefix: 't.', sdk: basic });
+        assert.equal(withoutAds.adsAvailable(), false, 'none unless the build says so');
+        assert.equal(await withoutAds.showRewarded(), false);
+        await withoutAds.breakPoint();
+        assert.deepEqual(basic.ad.requests, [], 'the SDK never asked');
+
+        const full = fakeSdk('crazygames');
+        const withAds = await createPlatform({ release: { ads: true }, savePrefix: 't.', sdk: full });
+        const lifecycle = lifecycleLog();
+        withAds.onLifecycle(lifecycle);
+        assert.equal(withAds.adsAvailable(), true);
+        assert.equal(await withAds.showRewarded(), true);
+        await withAds.breakPoint();
+        assert.deepEqual(full.ad.requests, ['rewarded', 'midgame']);
+        assert.deepEqual(lifecycle.calls, ['pause', 'resume', 'pause', 'resume']);
     });
 
     it('runs alone on other domains, without the SDK, or when asked', async () => {
@@ -204,6 +327,7 @@ function fakeSdk({ throwing = false } = {}) {
         environment: 'crazygames',
         changeSettings: (settings) => settingsListener(settings),
         data: memoryStorage(),
+        ad: fakeAd('finish'),
         user: { systemInfo: { locale: 'it-IT', device: { type: 'mobile' } } },
         game: {
             settings: { muteAudio: true },
@@ -325,6 +449,13 @@ describe('LocalPlatform', () => {
             platform.gameplayStop();
             platform.loadingStop();
         });
+    });
+
+    it('has no ads: nothing is offered for a video, and a pause for one ends at once', async () => {
+        const platform = new LocalPlatform({ savePrefix: 't.', store: new LocalStore('t.', memoryStorage()) });
+        assert.equal(platform.adsAvailable(), false);
+        assert.equal(await platform.showRewarded(), false);
+        await platform.breakPoint();
     });
 
     it('is a desktop, not muted, when the query says nothing', () => {

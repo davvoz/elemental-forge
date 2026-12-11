@@ -41,6 +41,22 @@ test('the home leads to the worlds, and a world starts a new game', () => {
     assert.equal(app.ui.notices.length, 1);
 });
 
+test('an ad on screen: the world and the sound wait for it, and go on once it is gone', () => {
+    const { app, adSound } = makeApp();
+    app.newGame();
+    app.update(1 / 60);
+    const tick = app.state.tick;
+    app.setAdPlaying(true);
+    assert.ok(app.halted, 'play stops for the platform too');
+    app.update(1 / 60);
+    assert.equal(app.state.tick, tick, 'the world waits');
+    app.setAdPlaying(false);
+    app.update(1 / 60);
+    assert.ok(app.state.tick > tick);
+    assert.ok(!app.halted);
+    assert.deepEqual(adSound, [true, false], 'silent while it plays');
+});
+
 test('forging through the panel: open, fill two slots, fuse', () => {
     const { app, played } = makeApp();
     app.newGame();

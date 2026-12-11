@@ -64,6 +64,8 @@ export class App {
     width = WORLD.width;
     /** A phone held upright: the game waits until it is turned. */
     portrait = false;
+    /** An ad on screen: the game waits, silent, until it is gone. */
+    adPlaying = false;
     #effects;
     #audio;
     #display;
@@ -76,7 +78,7 @@ export class App {
     #gesture = null;
 
     /**
-     * @param {{effects: {add: Function, update: Function}, audio: {play: Function, setMuted: Function, setVolume?: Function}, display?: Display}} parts
+     * @param {{effects: {add: Function, update: Function}, audio: {play: Function, setMuted: Function, setVolume?: Function, setAdPlaying?: Function}, display?: Display}} parts
      * @param {{gameSlot: Slot, settingsSlot: Slot, progressSlot?: Slot}} slots
      * @param {{language?: string, openAll?: boolean, touch?: boolean}} [options] `openAll`: every world playable, to try them (nothing is saved as won); `touch`: a phone or a tablet (full screen at first)
      * @typedef {{load: Function, save: Function}} Slot
@@ -150,9 +152,15 @@ export class App {
         return top(this.ui.nav).id;
     }
 
-    /** Is the world stopped? Anything over the game, paused, or the guide's first steps: the player still forges and builds. */
+    /** Is the world stopped? Anything over the game, paused, an upright phone, an ad on screen. */
     get halted() {
-        return this.screen !== 'play' || this.ui.paused || this.portrait;
+        return this.screen !== 'play' || this.ui.paused || this.portrait || this.adPlaying;
+    }
+
+    /** An ad starts (true) or ends: the world and the sound wait for it. */
+    setAdPlaying(playing) {
+        this.adPlaying = playing;
+        this.#audio.setAdPlaying?.(playing);
     }
 
     widgets() {

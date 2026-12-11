@@ -11,6 +11,10 @@
  * @property {string} locale BCP 47 tag, e.g. 'en-US': the game's first language comes from here
  * @property {DeviceType} device
  *
+ * @typedef {Object} Lifecycle
+ * @property {() => void} onPause an ad is on screen: freeze the game, silence the sound
+ * @property {() => void} onResume the ad is gone
+ *
  * @typedef {Object} SaveStore progress, as plain JSON values
  * @property {(key: string) => any} get null when nothing was saved
  * @property {(key: string, value: any) => void} set may reach the storage later (see `flush`)
@@ -30,6 +34,11 @@
  * @property {() => void} gameplayStop a break: a menu, the pause, a game's end; repeated calls are ignored
  * @property {() => void} happytime a rare achievement (a world won the first time): the site celebrates it
  * @property {(percent: number) => void} reportCompletion how much of the game is done, 0 to 100
+ * @property {(lifecycle: Lifecycle) => void} onLifecycle told when an ad starts and ends
+ * @property {() => boolean} adsAvailable can a video be offered now? Never in a build without ads,
+ *   nor once the platform has said there are none this session (adblock, ads disabled)
+ * @property {() => Promise<boolean>} showRewarded a video for a reward: true when it was watched to the end
+ * @property {() => Promise<void>} breakPoint a natural pause where a midgame ad may come; it always ends
  */
 
 /** Tells if a device type is a touch-first one (a phone or a tablet). @param {string} device */

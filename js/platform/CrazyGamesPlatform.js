@@ -1,3 +1,4 @@
+import { CrazyGamesAds } from './CrazyGamesAds.js';
 import { SdkStore } from './stores.js';
 
 /** @typedef {import('./PlatformGateway.js').PlatformGateway} PlatformGateway */
@@ -21,6 +22,7 @@ export class CrazyGamesPlatform {
     /** the site's own button: a game's full-screen button is not allowed there */
     hasOwnFullscreen = true;
     #sdk;
+    #ads;
     /** what the SDK was last told, and what the game wants now */
     #sentPlaying = false;
     #wantPlaying = false;
@@ -33,10 +35,14 @@ export class CrazyGamesPlatform {
      * @param {any} sdk `window.CrazyGames.SDK`, after `init()`
      * @param {object} options
      * @param {string} options.savePrefix
+     * @param {boolean} [options.adsEnabled] false in the Basic Launch build (config/release.js): no ad is ever asked for
      * @param {() => number} [options.now] ms clock, for the spacing of the writes and of the gameplay calls
      */
-    constructor(sdk, { savePrefix, now = () => performance.now() }) {
+    constructor(sdk, { savePrefix, adsEnabled = false, now = () => performance.now() }) {
         this.#sdk = sdk;
+        this.#ads = new CrazyGamesAds({ ad: sdk.ad, enabled: adsEnabled });
+        // an adblocker known early: nothing is offered for a video that cannot play
+        this.#ads.detectAdblock();
         this.#now = now;
         this.store = new SdkStore(sdk.data, savePrefix, now);
     }
@@ -78,6 +84,22 @@ export class CrazyGamesPlatform {
 
     reportCompletion(percent) {
         this.#call('completion', () => this.#sdk.game.reportGameCompletedPercentage(percent));
+    }
+
+    onLifecycle(lifecycle) {
+        this.#ads.setLifecycle(lifecycle);
+    }
+
+    adsAvailable() {
+        return this.#ads.available();
+    }
+
+    showRewarded() {
+        return this.#ads.showRewarded();
+    }
+
+    breakPoint() {
+        return this.#ads.breakPoint();
     }
 
     /**

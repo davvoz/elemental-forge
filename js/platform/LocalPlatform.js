@@ -66,4 +66,20 @@ export class LocalPlatform {
     reportCompletion() {
         // no portal to tell
     }
+
+    onLifecycle() {
+        // no ads alone: nothing ever pauses the game for one
+    }
+
+    adsAvailable() {
+        return false;
+    }
+
+    async showRewarded() {
+        return false;
+    }
+
+    async breakPoint() {
+        // no ads alone
+    }
 }

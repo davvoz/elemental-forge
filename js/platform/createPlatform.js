@@ -10,15 +10,16 @@ import { LocalPlatform } from './LocalPlatform.js';
  * CrazyGames progress lives only in the Data module.
  *
  * @param {object} options
+ * @param {{ads: boolean}} [options.release] what this build may do (config/release.js)
  * @param {string} options.savePrefix
  * @param {URLSearchParams} [options.query]
  * @param {object} [options.sdk] `window.CrazyGames.SDK`
  * @returns {Promise<import('./PlatformGateway.js').PlatformGateway>}
  */
-export async function createPlatform({ savePrefix, query = new URLSearchParams(), sdk = globalThis.CrazyGames?.SDK }) {
+export async function createPlatform({ release = { ads: false }, savePrefix, query = new URLSearchParams(), sdk = globalThis.CrazyGames?.SDK }) {
     if (sdk && query.get('platform') !== 'local') {
         await sdk.init();
-        if (sdk.environment !== 'disabled') return new CrazyGamesPlatform(sdk, { savePrefix });
+        if (sdk.environment !== 'disabled') return new CrazyGamesPlatform(sdk, { savePrefix, adsEnabled: release.ads });
     }
     return new LocalPlatform({ savePrefix, query });
 }

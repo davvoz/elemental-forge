@@ -5,6 +5,12 @@
  *
  * Every method fails soft: a platform that misbehaves never stops the game.
  *
+ * @typedef {'desktop'|'tablet'|'mobile'} DeviceType
+ *
+ * @typedef {Object} SystemInfo
+ * @property {string} locale BCP 47 tag, e.g. 'en-US': the game's first language comes from here
+ * @property {DeviceType} device
+ *
  * @typedef {Object} SaveStore progress, as plain JSON values
  * @property {(key: string) => any} get null when nothing was saved
  * @property {(key: string, value: any) => void} set may reach the storage later (see `flush`)
@@ -13,6 +19,16 @@
  * @typedef {Object} PlatformGateway
  * @property {string} name for the logs
  * @property {SaveStore} store
+ * @property {() => SystemInfo} systemInfo
+ * @property {(listener: (muted: boolean) => void) => void} onMuteChange the platform's own
+ *   mute: it wins over the game's sound switch. Called at once with the current value.
+ * @property {() => void} loadingStart
+ * @property {() => void} loadingStop
+ * @property {() => void} gameplayStart the player is playing (again); repeated calls are ignored
+ * @property {() => void} gameplayStop a break: a menu, the pause, a game's end; repeated calls are ignored
  */
 
-export {};
+/** Tells if a device type is a touch-first one (a phone or a tablet). @param {string} device */
+export function isHandheld(device) {
+    return device === 'mobile' || device === 'tablet';
+}

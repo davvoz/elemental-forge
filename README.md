@@ -30,7 +30,16 @@ module, at most once every 30 seconds plus once when the tab is hidden
 (`js/platform/stores.js`); anywhere else, or with `?platform=local`, to the
 browser's localStorage, under the same keys as before.
 
-It speaks English and Italian. It starts in the browser's language; the
+On CrazyGames the game also tells the SDK when the loading starts and ends,
+and when play starts and stops (`gameplayStart` when the valley runs,
+`gameplayStop` when any screen stands over it, in the pause, or with a phone
+held upright; at least a second apart). The site's mute wins over the
+game's sound switch, and CrazyGames says whether this is a phone or a tablet.
+Alone, `?lang=it`, `?device=mobile` and `?mute=1` stand in for it
+(`js/platform/LocalPlatform.js`).
+
+It speaks English and Italian. It starts in the player's language (CrazyGames'
+locale, or the browser's when alone); the
 button at the top of the home and the settings switch it, and the choice is
 kept.
 

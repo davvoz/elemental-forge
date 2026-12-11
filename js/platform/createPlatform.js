@@ -20,5 +20,5 @@ export async function createPlatform({ savePrefix, query = new URLSearchParams()
         await sdk.init();
         if (sdk.environment !== 'disabled') return new CrazyGamesPlatform(sdk, { savePrefix });
     }
-    return new LocalPlatform({ savePrefix });
+    return new LocalPlatform({ savePrefix, query });
 }

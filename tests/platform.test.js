@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { SaveSlot } from '../js/core/SaveSlot.js';
+import { CrazyGamesPlatform } from '../js/platform/CrazyGamesPlatform.js';
 import { createPlatform } from '../js/platform/createPlatform.js';
+import { LocalPlatform } from '../js/platform/LocalPlatform.js';
+import { isHandheld } from '../js/platform/PlatformGateway.js';
 import { LocalStore, SDK_WRITE_GAP_MS, SdkStore } from '../js/platform/stores.js';
 
 /** Looks like localStorage (and like the SDK's Data module, which has the same API). */
@@ -185,5 +188,136 @@ describe('SaveSlot', () => {
         slot.save({ sound: false });
         assert.deepEqual(slot.load(), { sound: false });
         assert.deepEqual(store.get('settings'), { sound: false });
+    });
+});
+
+/** The SDK's game and user modules, recording the calls; `throwing` makes every call fail. */
+function fakeSdk({ throwing = false } = {}) {
+    const calls = [];
+    const record = (name) => () => {
+        calls.push(name);
+        if (throwing) throw new Error(name);
+    };
+    let settingsListener = null;
+    return {
+        calls,
+        environment: 'crazygames',
+        changeSettings: (settings) => settingsListener(settings),
+        data: memoryStorage(),
+        user: { systemInfo: { locale: 'it-IT', device: { type: 'mobile' } } },
+        game: {
+            settings: { muteAudio: true },
+            addSettingsChangeListener: (listener) => (settingsListener = listener),
+            gameplayStart: record('gameplayStart'),
+            gameplayStop: record('gameplayStop'),
+            loadingStart: record('loadingStart'),
+            loadingStop: record('loadingStop'),
+        },
+    };
+}
+
+describe('CrazyGamesPlatform', () => {
+    /** A platform on a hand-driven clock: `advance(ms)` moves both the clock and the timers. */
+    function clockedPlatform(t) {
+        t.mock.timers.enable({ apis: ['setTimeout'] });
+        let now = 0;
+        const sdk = fakeSdk();
+        const platform = new CrazyGamesPlatform(sdk, { savePrefix: 't.', now: () => now });
+        const advance = (ms) => {
+            now += ms;
+            t.mock.timers.tick(ms);
+        };
+        return { sdk, platform, advance };
+    }
+
+    it('sends gameplayStart and gameplayStop once per change, never a stop before the first start', (t) => {
+        const { sdk, platform, advance } = clockedPlatform(t);
+        platform.gameplayStop();
+        platform.gameplayStart();
+        platform.gameplayStart();
+        advance(1500);
+        platform.gameplayStop();
+        platform.gameplayStop();
+        assert.deepEqual(sdk.calls, ['gameplayStart', 'gameplayStop']);
+    });
+
+    it('keeps gameplay calls a second apart, sending only the latest state', (t) => {
+        const { sdk, platform, advance } = clockedPlatform(t);
+        platform.gameplayStart();
+        advance(200);
+        platform.gameplayStop();
+        assert.deepEqual(sdk.calls, ['gameplayStart'], 'too soon: held back');
+        advance(800);
+        assert.deepEqual(sdk.calls, ['gameplayStart', 'gameplayStop']);
+    });
+
+    it('sends nothing when the game comes back to the state the SDK knows', (t) => {
+        const { sdk, platform, advance } = clockedPlatform(t);
+        platform.gameplayStart();
+        advance(100);
+        platform.gameplayStop();
+        advance(100);
+        platform.gameplayStart();
+        advance(2000);
+        assert.deepEqual(sdk.calls, ['gameplayStart']);
+    });
+
+    it('never lets a throwing SDK reach the game', () => {
+        const original = console.warn;
+        console.warn = () => {};
+        try {
+            const platform = new CrazyGamesPlatform(fakeSdk({ throwing: true }), { savePrefix: 't.' });
+            assert.doesNotThrow(() => {
+                platform.loadingStart();
+                platform.gameplayStart();
+                platform.loadingStop();
+            });
+        } finally {
+            console.warn = original;
+        }
+    });
+
+    it('reads the system info and the platform mute, and hears the mute change', () => {
+        const sdk = fakeSdk();
+        const platform = new CrazyGamesPlatform(sdk, { savePrefix: 't.' });
+        assert.deepEqual(platform.systemInfo(), { locale: 'it-IT', device: 'mobile' });
+        const heard = [];
+        platform.onMuteChange((muted) => heard.push(muted));
+        sdk.changeSettings({ muteAudio: false });
+        assert.deepEqual(heard, [true, false]);
+    });
+
+    it('falls back to a desktop when the SDK knows no device', () => {
+        const sdk = { ...fakeSdk(), user: { systemInfo: { locale: 'en-US', device: { type: 'console' } } } };
+        assert.equal(new CrazyGamesPlatform(sdk, { savePrefix: 't.' }).systemInfo().device, 'desktop');
+    });
+});
+
+describe('LocalPlatform', () => {
+    it('stands in for the platform with the query: language, device, mute', () => {
+        const query = new URLSearchParams('lang=it&device=tablet&mute=1');
+        const platform = new LocalPlatform({ savePrefix: 't.', query, store: new LocalStore('t.', memoryStorage()) });
+        assert.deepEqual(platform.systemInfo(), { locale: 'it', device: 'tablet' });
+        const heard = [];
+        platform.onMuteChange((muted) => heard.push(muted));
+        assert.deepEqual(heard, [true]);
+        assert.doesNotThrow(() => {
+            platform.loadingStart();
+            platform.gameplayStart();
+            platform.gameplayStop();
+            platform.loadingStop();
+        });
+    });
+
+    it('is a desktop, not muted, when the query says nothing', () => {
+        const platform = new LocalPlatform({ savePrefix: 't.', store: new LocalStore('t.', memoryStorage()) });
+        assert.equal(platform.systemInfo().device, 'desktop');
+        const heard = [];
+        platform.onMuteChange((muted) => heard.push(muted));
+        assert.deepEqual(heard, [false]);
+    });
+
+    it('takes phones and tablets as touch-first devices', () => {
+        assert.deepEqual(['mobile', 'tablet', 'desktop'].map(isHandheld), [true, true, false]);
     });
 });

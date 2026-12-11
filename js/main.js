@@ -12,6 +12,7 @@ import { guardPage, Pointer } from './input/Pointer.js';
 import { Font, loadFace } from './render/Font.js';
 import { Fullscreen } from './render/Fullscreen.js';
 import { createPlatform } from './platform/createPlatform.js';
+import { isHandheld } from './platform/PlatformGateway.js';
 import { readSafeArea, Viewport } from './render/Viewport.js';
 
 /** Composition root: the only place that knows the concrete classes. */
@@ -21,9 +22,13 @@ const BODY_STACK = '"Nunito", system-ui, -apple-system, "Segoe UI", sans-serif';
 /** Each saved value's key starts with this: the same keys the game always had in localStorage. */
 const SAVE_PREFIX = 'elemental-forge.';
 
-/** Synthesised sound (no files); browsers allow it after a gesture, so every gesture unlocks it. */
-function createAudio(pointer) {
+/**
+ * Synthesised sound (no files); browsers allow it after a gesture, so every
+ * gesture unlocks it. The platform's mute wins over the game's sound switch.
+ */
+function createAudio(pointer, platform) {
     const synth = new Synth();
+    platform.onMuteChange((muted) => synth.setPlatformMuted(muted));
     synth.start();
     pointer.onAnyInput(() => synth.unlock());
     for (const type of ['touchend', 'click', 'keydown']) document.addEventListener(type, () => synth.unlock(), { capture: true });
@@ -48,26 +53,47 @@ function listen(pointer, app, viewport) {
     pointer.onSecondary(() => app.back());
 }
 
-async function main(canvas) {
-    guardPage(globalThis);
-    const query = new URLSearchParams(location.search);
-    const platform = await createPlatform({ savePrefix: SAVE_PREFIX, query });
+/**
+ * A phone or a tablet? CrazyGames' own detection decides (a touch laptop is
+ * no phone); alone, a coarse pointer stands in for it.
+ */
+function isTouchDevice(platform) {
+    const coarse = platform.name === 'local' && Boolean(globalThis.matchMedia?.('(pointer: coarse)').matches);
+    return isHandheld(platform.systemInfo().device) || coarse;
+}
+
+/** The platform hears when play stops (any screen over the game, the pause, an upright phone) and starts again. */
+function reportGameplay(platform, app) {
+    if (app.halted) platform.gameplayStop();
+    else platform.gameplayStart();
+}
+
+/** The two faces, loaded before the first frame: the title's and the body's. */
+async function loadFonts() {
     await Promise.all([
         loadFace('Lilita One', 'assets/fonts/lilita-one-latin.woff2', '400'),
         loadFace('Nunito', 'assets/fonts/nunito-latin.woff2', '800'),
     ]);
-    const fonts = {
+    return {
         // plain lettering on the glass; only words over the valley ask for an outline
         title: new Font({ stack: TITLE_STACK, outline: null, weight: 400, minSize: 9 }),
         body: new Font({ stack: BODY_STACK, outline: null, weight: 800, minSize: 8 }),
     };
+}
+
+async function main(canvas) {
+    guardPage(globalThis);
+    const query = new URLSearchParams(location.search);
+    const platform = await createPlatform({ savePrefix: SAVE_PREFIX, query });
+    platform.loadingStart();
+    const fonts = await loadFonts();
     const viewport = new Viewport(WORLD, { maxWidth: MAX_WIDTH });
-    const touch = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
+    const touch = isTouchDevice(platform);
     const fullscreen = new Fullscreen(document);
     const display = { canFullscreen: fullscreen.supported, setFullscreen: (on) => fullscreen.set(on) };
     const effects = new Effects();
     const pointer = new Pointer(canvas);
-    const audio = createAudio(pointer);
+    const audio = createAudio(pointer, platform);
     const slots = {
         gameSlot: new SaveSlot(platform.store, 'game', null),
         settingsSlot: new SaveSlot(platform.store, 'settings', null),
@@ -75,7 +101,7 @@ async function main(canvas) {
     };
     // ?allworlds: every world open, to try them without winning the one before
     const app = new App({ effects, audio, display }, slots, {
-        language: pickLanguage(navigator.languages ?? [navigator.language]), openAll: query.has('allworlds'), touch,
+        language: pickLanguage([platform.systemInfo().locale]), openAll: query.has('allworlds'), touch,
     });
     // a phone goes (back) to the full screen at a touch lifted: browsers allow it only then
     document.addEventListener('pointerup', (event) => {
@@ -107,9 +133,13 @@ async function main(canvas) {
     const started = performance.now();
     const loop = new GameLoop({
         rate: TICK_RATE,
-        tick: () => app.update(1 / TICK_RATE),
+        tick: () => {
+            app.update(1 / TICK_RATE);
+            reportGameplay(platform, app);
+        },
         frame: () => renderer.draw(app, (performance.now() - started) / 1000),
     });
+    platform.loadingStop();
     loop.start();
     // for the screenshot tool and the console
     if (query.has('debug')) Object.assign(globalThis, { app, renderer, platform });

@@ -27,7 +27,7 @@ import { DEFAULT_LANGUAGE, nextLanguage, setLanguage, t, worldName } from '../te
  * `audio` (`play(name)`), `display` (the full screen, where there is one),
  * the saved slots (the game, the settings, and the progress kept across
  * worlds), and the language to start in when the settings name none (the
- * browser's). main.js also says how wide the world is on this screen
+ * platform's: CrazyGames', or the browser's). main.js also says how wide the world is on this screen
  * (`resize`) and whether a phone is held upright.
  */
 const TOAST_LIFE = 5;

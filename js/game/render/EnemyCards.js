@@ -26,8 +26,10 @@ const PORTRAIT = 68;
 const CELL_GAP = 5;
 const CELL = Object.freeze({ w: (CARD_W - 2 * PAD - 5 * CELL_GAP) / 6, h: 40 });
 const PILL_H = 26;
+/** The smallest words (the numbers' names, the headings): as small as stays readable. */
+const SMALL = 13.5;
 /** Where, down a card, each part starts. */
-const AT = Object.freeze({ stats: 46, lore: 96, rule: 142, table: 166, smash: 236 });
+const AT = Object.freeze({ stats: 46, lore: 98, rule: 142, table: 168, smash: 240 });
 const FLYING_BLUE = '#cfe3ff';
 const HAIRLINE = 'rgba(255, 255, 255, 0.08)';
 /** A cell's ground, by what the damage does: a weakness stands out, the rest stay quiet. */
@@ -90,26 +92,27 @@ function drawPortrait(ctx, type, x, y, time) {
 
 /** A small outlined label at the card's top right (it flies). Returns its width. */
 function drawTag(ctx, font, icon, word, right, y) {
-    const w = 30 + font.measure(ctx, word, 12);
-    roundBox(ctx, right - w, y, w, 24, 12, 'rgba(207, 227, 255, 0.1)', 'rgba(207, 227, 255, 0.35)');
-    drawIcon(ctx, icon, right - w + 14, y + 12, 6.5, FLYING_BLUE, 1.7);
-    font.draw(ctx, word, right - w + 23, y + 5, { size: 12, color: FLYING_BLUE, outline: null });
+    const w = 32 + font.measure(ctx, word, SMALL);
+    roundBox(ctx, right - w, y, w, 26, 13, 'rgba(207, 227, 255, 0.1)', 'rgba(207, 227, 255, 0.35)');
+    drawIcon(ctx, icon, right - w + 14, y + 13, 6.5, FLYING_BLUE, 1.7);
+    font.draw(ctx, word, right - w + 24, y + 6, { size: SMALL, color: FLYING_BLUE, outline: null });
     return w;
 }
 
-/** The numbers in a row of blocks: the word for it small on top, then its picture and the number; closer together if the row is long. */
+/** The numbers in a row of blocks: the word for it on top, then its picture and the number; closer together if the row is long. */
 function drawStats(ctx, font, stats, x, y, width) {
     const blocks = stats.map((stat) => {
-        const word = stat.word.toLocaleUpperCase();
-        return { ...stat, word, w: Math.max(font.measure(ctx, word, 11), 19 + font.measure(ctx, stat.value, 20)) };
+        // a label of its own: a capital first, as the headings
+        const word = stat.word.charAt(0).toLocaleUpperCase() + stat.word.slice(1);
+        return { ...stat, word, w: Math.max(font.measure(ctx, word, SMALL), 19 + font.measure(ctx, stat.value, 20)) };
     });
     const room = width - blocks.reduce((sum, b) => sum + b.w, 0);
     const gap = blocks.length > 1 ? Math.max(6, Math.min(20, room / (blocks.length - 1))) : 0;
     let cx = x;
     for (const stat of blocks) {
-        font.draw(ctx, stat.word, cx, y, { size: 11, color: TEXT.muted, outline: null });
-        drawIcon(ctx, stat.icon, cx + 7, y + 26, 7.5, stat.colour, 2);
-        font.draw(ctx, stat.value, cx + 19, y + 15, { size: 20, color: '#ffffff', outline: null });
+        font.draw(ctx, stat.word, cx, y - 2, { size: SMALL, color: TEXT.muted, outline: null });
+        drawIcon(ctx, stat.icon, cx + 7, y + 28, 7.5, stat.colour, 2);
+        font.draw(ctx, stat.value, cx + 19, y + 18, { size: 20, color: '#ffffff', outline: null });
         cx += stat.w + gap;
     }
 }
@@ -123,7 +126,7 @@ function drawLore(ctx, font, text, x, y, width) {
 
 /** The table of damage taken: a heading, then a cell for each kind of damage, across the card. */
 function drawTaken(ctx, font, cells, x, y) {
-    drawHeading(ctx, font, t('codex.damageTaken'), x, y - 16);
+    drawHeading(ctx, font, t('codex.damageTaken'), x, y - 20);
     cells.forEach((cell, i) => {
         const left = x + i * (CELL.w + CELL_GAP);
         roundBox(ctx, left, y, CELL.w, CELL.h, 8, CELL_GROUND[cell.verdict]);
@@ -134,7 +137,7 @@ function drawTaken(ctx, font, cells, x, y) {
 
 /** How it smashes buildings, under the table: what a blow takes, how often, how far, as pills in a row. */
 function drawSmash(ctx, font, chips, x, y) {
-    drawHeading(ctx, font, t('codex.smashes'), x, y - 16);
+    drawHeading(ctx, font, t('codex.smashes'), x, y - 20);
     let left = x;
     for (const chip of chips) {
         const w = 32 + font.measure(ctx, chip.text, 14);
@@ -146,5 +149,5 @@ function drawSmash(ctx, font, chips, x, y) {
 }
 
 function drawHeading(ctx, font, text, x, y) {
-    font.draw(ctx, text.toLocaleUpperCase(), x, y, { size: 11, color: TEXT.muted, outline: null });
+    font.draw(ctx, text, x, y, { size: SMALL, color: TEXT.muted, outline: null });
 }

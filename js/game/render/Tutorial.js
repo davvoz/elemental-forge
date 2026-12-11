@@ -17,10 +17,15 @@ const TILE_LIFT = 44;
 /** A target wider than this (the stores) is plain enough with its ring alone. */
 const ARROW_UP_TO = 200;
 
-/** The card: the step's number, what to do. */
+/** Under the words, the room the card's buttons take (they keep to its bottom). */
+const BUTTON_ROOM = 56;
+
+/** The card: the step's number, what to do; taller upwards when the words need it, its bottom (and buttons) where they were. */
 function drawCard(ctx, font, app, step) {
     const { rect, anchor } = tutorialCard(app);
-    const box = { ...rect, x: rect.x + pinned(app.width, anchor) };
+    const lines = wrapLines(ctx, font, step.text, TEXT_SIZE, rect.w - 32);
+    const h = Math.max(rect.h, 36 + lines.length * LINE + BUTTON_ROOM);
+    const box = { ...rect, x: rect.x + pinned(app.width, anchor), y: rect.y + rect.h - h, h };
     // solid: over the column it hides what the column says beneath
     drawPanel(ctx, box, { fill: 'rgb(30, 24, 44)', radius: 14 });
     ctx.save();
@@ -31,8 +36,8 @@ function drawCard(ctx, font, app, step) {
     ctx.stroke();
     ctx.restore();
     const title = t('tutorial.title', { n: step.number, total: step.total });
-    font.draw(ctx, title, box.x + 16, box.y + 12, { size: 13, color: PALETTE.gold, outline: null });
-    wrapLines(ctx, font, step.text, TEXT_SIZE, box.w - 32).forEach((line, i) => {
+    font.draw(ctx, title, box.x + 16, box.y + 12, { size: 13.5, color: PALETTE.gold, outline: null });
+    lines.forEach((line, i) => {
         font.draw(ctx, line, box.x + 16, box.y + 36 + i * LINE, { size: TEXT_SIZE, color: TEXT.body, outline: null });
     });
 }

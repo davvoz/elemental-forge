@@ -3,14 +3,19 @@
  * the height of the capitals in world units and `y` the top of the capitals,
  * so layouts do not depend on a typeface's own metrics.
  *
- * Text never overflows its box: `maxWidth` shrinks it (translations are
- * longer than English), but never below `minSize`, the smallest size that
- * stays readable in the smallest CrazyGames window at pixel ratio 1.
+ * No text is drawn smaller than `minSize`, the least that stays readable in
+ * the smallest CrazyGames window at pixel ratio 1: a smaller size asked for
+ * is raised to it, and measured raised. `maxWidth` shrinks a text to fit its
+ * box (translations are longer than English), but never below it either.
  */
 const DEFAULT_STACK = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 /** Capital height of common faces, as a fraction of their font size. */
 const CAP = 0.7;
-const DEFAULT_MIN_SIZE = 11;
+/**
+ * 12 CSS px of font size in an 800 x 450 window, the smallest CrazyGames
+ * plays at, when the world is 720 tall: 12 x 0.7 x 720 / 450 = 13.44.
+ */
+export const READABLE = 13.5;
 
 /**
  * @typedef {Object} TextStyle
@@ -47,7 +52,7 @@ export class Font {
     #outlineScale;
 
     /** @param {{stack?: string, minSize?: number, outline?: string}} [options] */
-    constructor({ stack = DEFAULT_STACK, minSize = DEFAULT_MIN_SIZE, outline = '#14101f', weight = 700, outlineScale = 0.22 } = {}) {
+    constructor({ stack = DEFAULT_STACK, minSize = READABLE, outline = '#14101f', weight = 700, outlineScale = 0.22 } = {}) {
         this.#weight = weight;
         this.#outlineScale = outlineScale;
         this.#stack = stack;
@@ -55,21 +60,27 @@ export class Font {
         this.#outline = outline;
     }
 
-    /** Width of a text at a capital height, in world units. */
+    /** The capital height a text asked at `size` is drawn at: never below the readable minimum. */
+    readable(size) {
+        return Math.max(this.#minSize, size);
+    }
+
+    /** Width of a text at a capital height (raised to the readable minimum), in world units. */
     measure(ctx, text, size, weight = this.#weight) {
         ctx.save();
-        this.#setFace(ctx, size, weight);
+        this.#setFace(ctx, this.readable(size), weight);
         const width = ctx.measureText(text).width;
         ctx.restore();
         return width;
     }
 
-    /** The capital height at which `text` fits `maxWidth`: never below the readable minimum, never above `size`. */
+    /** The capital height at which `text` fits `maxWidth`: never below the readable minimum, never above `size` (raised to it). */
     fitSize(ctx, text, size, maxWidth, weight = this.#weight) {
-        if (!maxWidth) return size;
-        const width = this.measure(ctx, text, size, weight);
-        if (width <= maxWidth) return size;
-        return Math.max(Math.min(this.#minSize, size), size * (maxWidth / width));
+        const wanted = this.readable(size);
+        if (!maxWidth) return wanted;
+        const width = this.measure(ctx, text, wanted, weight);
+        if (width <= maxWidth) return wanted;
+        return this.readable(wanted * (maxWidth / width));
     }
 
     /**

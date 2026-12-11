@@ -87,8 +87,8 @@ async function loadFonts() {
     ]);
     return {
         // plain lettering on the glass; only words over the valley ask for an outline
-        title: new Font({ stack: TITLE_STACK, outline: null, weight: 400, minSize: 9 }),
-        body: new Font({ stack: BODY_STACK, outline: null, weight: 800, minSize: 8 }),
+        title: new Font({ stack: TITLE_STACK, outline: null, weight: 400 }),
+        body: new Font({ stack: BODY_STACK, outline: null, weight: 800 }),
     };
 }
 

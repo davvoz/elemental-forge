@@ -34,8 +34,8 @@ export function mapArea(width) {
 /** The column on the right. */
 export const SIDE = Object.freeze({
     header: Object.freeze({ x: 942, y: 8, w: 330, h: 156 }),
-    stores: Object.freeze({ x: 942, y: 172, w: 330, h: 296 }),
-    info: Object.freeze({ x: 942, y: 476, w: 330, h: 236 }),
+    stores: Object.freeze({ x: 942, y: 172, w: 330, h: 232 }),
+    info: Object.freeze({ x: 942, y: 412, w: 330, h: 300 }),
 });
 
 /** The big panels (the forge, a tower) over the valley. */
@@ -50,7 +50,7 @@ export const CODEX = SHEET;
 /** The message at the top of the valley, waiting to be closed. */
 export const NOTICE = Object.freeze({ x: 108, y: 10, w: 720, h: 84 });
 /** Its 'close all' button, when more are waiting. */
-export const NOTICE_CLOSE_ALL = Object.freeze({ x: NOTICE.x + NOTICE.w - 214, y: NOTICE.y + 21, w: 150, h: 42 });
+export const NOTICE_CLOSE_ALL = Object.freeze({ x: NOTICE.x + NOTICE.w - 228, y: NOTICE.y + 21, w: 164, h: 42 });
 
 /** The buttons that turn the valley, in its bottom left corner. */
 export const TURN_LEFT = Object.freeze({ x: 14, y: 662, w: 46, h: 46 });
@@ -60,10 +60,10 @@ export const TURN_RIGHT = Object.freeze({ x: 66, y: 662, w: 46, h: 46 });
 export const TUTORIAL_CARD = Object.freeze({ x: 14, y: 506, w: 352, h: 146 });
 
 /** The strip at the bottom of the valley while the game is paused. */
-export const PAUSE_BAR = Object.freeze({ x: 148, y: 650, w: 640, h: 60 });
+export const PAUSE_BAR = Object.freeze({ x: 148, y: 634, w: 640, h: 76 });
 
 /** The stores' grid. */
-export const STORE_GRID = Object.freeze({ x: 954, y: 212, cell: 52, gap: 1, columns: 6, rows: 4 });
+export const STORE_GRID = Object.freeze({ x: 954, y: 212, cell: 52, gap: 1, columns: 6, rows: 3 });
 export const STORE_PAGE = STORE_GRID.columns * STORE_GRID.rows;
 
 /** A material cell of the stores by its place on the page. @returns {Rect} */
@@ -101,7 +101,7 @@ export function inside(rect, p) {
 }
 
 /** The choice of world: its cards in a row across the screen. */
-const WORLD_CARD = Object.freeze({ w: 320, h: 360, gap: 28, y: 176 });
+const WORLD_CARD = Object.freeze({ w: 320, h: 400, gap: 28, y: 166 });
 
 /** The card of the `i`th of `n` worlds. @returns {Rect} */
 export function worldCardRect(i, n) {

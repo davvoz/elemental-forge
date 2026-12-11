@@ -6,6 +6,7 @@ import { t } from '../text/i18n.js';
 import { drawIcon } from './icons.js';
 import { drawMaterial } from './MaterialArt.js';
 import { drawTower } from './SpriteArt.js';
+import { wrapLines } from './ui.js';
 
 /**
  * The info panel while nothing is selected: the game in three pictures
@@ -30,9 +31,10 @@ function pictures() {
     return art;
 }
 
-const GEM = 24;
+const GEM = 22;
 const SIGN = 16;
-const WORDS = Object.freeze({ size: 13, outline: null });
+const WORDS = Object.freeze({ size: 13.5, outline: null });
+const LINE = 20;
 
 /** A '+' or '=' in the room between two pictures; returns the left edge after it. */
 function sign(ctx, font, text, left, cy) {
@@ -51,9 +53,12 @@ function gemsFrom(ctx, font, gems, left, cy, signFor) {
     return edge;
 }
 
+/** Tap to look, on as many lines as it needs; returns the height used. */
 function drawLook(ctx, font, x, y, width) {
     drawIcon(ctx, 'target', x + 10, y + 8, 9, PALETTE.gold, 2.5);
-    font.draw(ctx, t('help.look'), x + 28, y, { ...WORDS, color: TEXT.body, maxWidth: width - 28 });
+    const lines = wrapLines(ctx, font, t('help.look'), WORDS.size, width - 28);
+    lines.forEach((line, i) => font.draw(ctx, line, x + 28, y + i * LINE, { ...WORDS, color: TEXT.body }));
+    return lines.length * LINE;
 }
 
 function drawForgeLine(ctx, font, x, y, width) {
@@ -70,8 +75,11 @@ function drawTowerLine(ctx, font, x, y, width, time) {
     ctx.scale(0.5, 0.5);
     drawTower(ctx, 0, 0, tower, BASE, time);
     ctx.restore();
-    const left = edge + 34;
-    font.draw(ctx, t('help.towers'), left, y + 2, { ...WORDS, color: TEXT.body, maxWidth: x + width - left });
+    const left = edge + 32;
+    // one line beside the pictures, or two centred on them
+    const lines = wrapLines(ctx, font, t('help.towers'), WORDS.size, x + width - left);
+    const top = y + 2 - ((lines.length - 1) * LINE) / 2;
+    lines.forEach((line, i) => font.draw(ctx, line, left, top + i * LINE, { ...WORDS, color: TEXT.body }));
 }
 
 /**
@@ -80,7 +88,7 @@ function drawTowerLine(ctx, font, x, y, width, time) {
 export function drawHelpCard(ctx, font, panel, time) {
     const x = panel.x + 16;
     const width = panel.w - 32;
-    drawLook(ctx, font, x, panel.y + 16, width);
-    drawForgeLine(ctx, font, x, panel.y + 50, width);
-    drawTowerLine(ctx, font, x, panel.y + 88, width, time);
+    const forgeY = panel.y + 16 + drawLook(ctx, font, x, panel.y + 16, width) + 14;
+    drawForgeLine(ctx, font, x, forgeY, width);
+    drawTowerLine(ctx, font, x, forgeY + 44, width, time);
 }

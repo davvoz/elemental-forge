@@ -93,16 +93,17 @@ function infoWidgets(app) {
 
 const CLOSE = Object.freeze({ type: 'close' });
 
-const CODEX_TABS = Object.freeze(['lore', 'enemies']);
+/** The codex's pages, each with its tab's word. */
+const CODEX_TABS = Object.freeze({ reactions: 'codex.reactions', properties: 'codex.properties', enemies: 'codex.enemies' });
 const TAB_W = 150;
 
-/** The codex's tabs (what was found, the enemies) and its close button (which does `close`: shuts the panel, or goes back). */
+/** The codex's tabs (the reactions, the properties, the enemies) and its close button (which does `close`: shuts the panel, or goes back). */
 export function codexWidgets(app, close = CLOSE) {
     const right = CODEX.x + CODEX.w - 70;
-    const tabs = CODEX_TABS.map((page, i) => {
-        const rect = { x: right - (CODEX_TABS.length - i) * (TAB_W + 8), y: CODEX.y + 10, w: TAB_W, h: 40 };
-        const label = t(page === 'lore' ? 'codex.tabLore' : 'codex.tabEnemies');
-        return button(`codexTab:${page}`, rect, label, { type: 'codexPage', page }, app.ui.codexPage === page ? 'chosen' : 'secondary');
+    const pages = Object.entries(CODEX_TABS);
+    const tabs = pages.map(([page, word], i) => {
+        const rect = { x: right - (pages.length - i) * (TAB_W + 8), y: CODEX.y + 10, w: TAB_W, h: 40 };
+        return button(`codexTab:${page}`, rect, t(word), { type: 'codexPage', page }, app.ui.codexPage === page ? 'chosen' : 'secondary');
     });
     return [...tabs, closeButton(CODEX, close)];
 }
@@ -153,7 +154,7 @@ function valleyWidgets(app) {
         list.push(button('closeNotices', NOTICE_CLOSE_ALL, t('button.closeAll', { n: app.ui.notices.length }), { type: 'closeNotices' }));
     }
     if (app.ui.paused) {
-        const [menu, resume] = bottomButtons(PAUSE_BAR, [110, 140], 44, 8);
+        const [menu, resume] = bottomButtons(PAUSE_BAR, [110, 140], 46, 15);
         list.push(button('menu', menu, t('button.menu'), { type: 'menu' }), button('resume', resume, t('button.resume'), { type: 'resume' }, 'primary'));
     }
     return [icon('turnLeft', TURN_LEFT, 'turnLeft', { type: 'turn', delta: -1 }), icon('turnRight', TURN_RIGHT, 'turnRight', { type: 'turn', delta: 1 }), ...pin(list, ANCHOR.middle)];

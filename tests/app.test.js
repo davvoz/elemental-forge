@@ -485,8 +485,10 @@ test('the codex has a page of enemies: weaknesses, and who smashes buildings', (
     assert.deepEqual(slime.taken.map((c) => c.verdict), ['resists', 'weak', 'even', 'even', 'resists', 'even']);
     assert.equal(wisp.taken[0].verdict, 'immune');
     assert.equal(enemyCard('colossus').taken.find((c) => c.damage === 'arcane').text, '×1');
-    pressWidget(app, byAction('codexPage', { page: 'lore' }));
-    assert.equal(app.ui.codexPage, 'lore');
+    pressWidget(app, byAction('codexPage', { page: 'properties' }));
+    assert.equal(app.ui.codexPage, 'properties');
+    pressWidget(app, byAction('codexPage', { page: 'reactions' }));
+    assert.equal(app.ui.codexPage, 'reactions');
 });
 
 test('the codex draws a reaction as a recipe; one not found keeps only how many properties it takes', () => {

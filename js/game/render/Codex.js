@@ -10,71 +10,68 @@ import { drawPanel, roundBox, wrapLines } from './ui.js';
 import { propertyName, propertyText, t } from '../text/i18n.js';
 
 /**
- * The codex, over the whole screen: what was found (this game's, or every
- * game's from the home), or the enemies. The tabs and the close button are
- * drawn from the widgets.
+ * The codex, over the whole screen, a page at a time: the reactions (this
+ * game's, or every game's from the home), the properties, or the enemies.
+ * The tabs and the close button are drawn from the widgets.
  *
- * What was found is two grids of cards: the reactions, each with its recipe
- * drawn (the properties it needs, an arrow, what it makes), the ones not
- * found yet face down (how many properties they take, no more); and the properties, each with its sign.
+ * The reactions are cards with their recipe drawn (the properties each needs,
+ * an arrow, what it makes), the ones not found yet face down (how many
+ * properties they take, no more); the properties are cards with their sign.
  */
 
 const VIOLET = TEXT.reaction;
-const GAP = 10;
-const TOP = CODEX.y + 96;
-const BOTTOM = CODEX.y + CODEX.h - 18;
-/** The two sections side by side: the reactions take the wider. */
-const REACTION_AREA = Object.freeze({ x: CODEX.x + 24, w: 640, columns: 2, rows: 7 });
-const PROPERTY_AREA = Object.freeze({ x: REACTION_AREA.x + REACTION_AREA.w + 24, w: CODEX.w - 72 - REACTION_AREA.w, columns: 2, rows: 6 });
-/** Under a section's heading, where its cards start. */
-const CARDS_TOP = TOP + 30;
-const PAD = 14;
-const GLYPH = 17;
+/** The cards' grid, under the page's line, three across. */
+const GRID = Object.freeze({ x: CODEX.x + 24, top: CODEX.y + 90, w: CODEX.w - 48, bottom: CODEX.y + CODEX.h - 22, columns: 3, gap: 12 });
+const PAD = 16;
+const GLYPH = 19;
 /** How wide each part of a recipe is. */
-const PART_W = Object.freeze({ glyph: 22, plus: 16, arrow: 22 });
+const PART_W = Object.freeze({ glyph: 25, plus: 18, arrow: 24 });
+/** The cards' words: as small as stays readable, a line apart. */
+const WORDS = Object.freeze({ size: 13.5, line: 20 });
 
 /** @param {{reactions: string[], materials: string[]}} codex */
 export function drawCodexPanel(ctx, font, app, codex) {
     drawPanel(ctx, CODEX, { radius: 20 });
     font.draw(ctx, t('codex.title'), CODEX.x + 26, CODEX.y + 20, { size: 26, color: PALETTE.gold });
     if (app.ui.codexPage === 'enemies') drawEnemyPage(ctx, font, app.time ?? 0);
-    else drawFound(ctx, font, codex);
+    else if (app.ui.codexPage === 'properties') drawProperties(ctx, font);
+    else drawReactions(ctx, font, codex);
 }
 
-function drawFound(ctx, font, codex) {
-    const sub = t('codex.sub', { made: codex.materials.length });
-    font.draw(ctx, sub, CODEX.x + 26, CODEX.y + 56, { size: 14, color: TEXT.soft, outline: null, maxWidth: CODEX.w - 420 });
-    drawHeading(ctx, font, t('codex.reactions'), `${codex.reactions.length} / ${REACTIONS.length}`, REACTION_AREA);
+/** The page's line, under the codex's name. */
+function drawSub(ctx, font, text) {
+    font.draw(ctx, text, CODEX.x + 26, CODEX.y + 56, { size: 14, color: TEXT.soft, outline: null, maxWidth: CODEX.w - 560 });
+}
+
+function drawReactions(ctx, font, codex) {
+    drawSub(ctx, font, t('codex.reactionsSub', { found: codex.reactions.length, total: REACTIONS.length, made: codex.materials.length }));
     REACTIONS.forEach((reaction, i) => {
-        drawReaction(ctx, font, reactionCard(reaction, codex.reactions.includes(reaction.id)), cardRect(REACTION_AREA, i));
+        drawReaction(ctx, font, reactionCard(reaction, codex.reactions.includes(reaction.id)), cardRect(i, REACTIONS.length));
     });
-    drawHeading(ctx, font, t('codex.properties'), String(PROPERTIES.length), PROPERTY_AREA);
-    PROPERTIES.forEach((property, i) => drawProperty(ctx, font, property, cardRect(PROPERTY_AREA, i)));
 }
 
-/** The `i`th card of a section's grid, filled row by row. */
-function cardRect(area, i) {
-    const w = (area.w - (area.columns - 1) * GAP) / area.columns;
-    const h = (BOTTOM - CARDS_TOP - (area.rows - 1) * 8) / area.rows;
-    return { x: area.x + (i % area.columns) * (w + GAP), y: CARDS_TOP + Math.floor(i / area.columns) * (h + 8), w, h };
+function drawProperties(ctx, font) {
+    drawSub(ctx, font, t('codex.propertiesSub'));
+    PROPERTIES.forEach((property, i) => drawProperty(ctx, font, property, cardRect(i, PROPERTIES.length)));
 }
 
-/** A section's name on the left, how many on the right, a hairline under them. */
-function drawHeading(ctx, font, word, count, area) {
-    font.draw(ctx, word.toLocaleUpperCase(), area.x + 2, TOP, { size: 13, color: TEXT.muted, outline: null });
-    font.draw(ctx, count, area.x + area.w - 2, TOP, { size: 13, color: PALETTE.gold, outline: null, align: 'right' });
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-    ctx.fillRect(area.x, TOP + 21, area.w, 1);
+/** The `i`th of `count` cards, filled row by row, the rows sharing the grid's height. */
+function cardRect(i, count) {
+    const { x, top, w, bottom, columns, gap } = GRID;
+    const rows = Math.ceil(count / columns);
+    const cw = (w - (columns - 1) * gap) / columns;
+    const ch = (bottom - top - (rows - 1) * gap) / rows;
+    return { x: x + (i % columns) * (cw + gap), y: top + Math.floor(i / columns) * (ch + gap), w: cw, h: ch };
 }
 
 /** A reaction: its name, its recipe on the right, what it does; face down while not found. */
 function drawReaction(ctx, font, card, rect) {
     const { x, y, w, h } = rect;
     roundBox(ctx, x, y, w, h, 12, card.known ? GLASS.card : 'rgba(255, 255, 255, 0.02)', GLASS.cardEdge);
-    const recipeW = drawRecipe(ctx, font, card, x + w - PAD, y + 20);
+    const recipeW = drawRecipe(ctx, font, card, x + w - PAD, y + 24);
     const name = card.known ? card.name : '???';
-    font.draw(ctx, name, x + PAD, y + 11, { size: 15, color: card.known ? VIOLET : TEXT.faint, outline: null, maxWidth: w - 2 * PAD - recipeW - 10 });
-    if (card.known) lines(ctx, font, card.text, { x: x + PAD, y: y + 34, width: w - 2 * PAD, max: 2, colour: TEXT.body });
+    font.draw(ctx, name, x + PAD, y + 15, { size: 17, color: card.known ? VIOLET : TEXT.faint, outline: null, maxWidth: w - 2 * PAD - recipeW - 10 });
+    if (card.known) lines(ctx, font, card.text, { x: x + PAD, y: y + 46, width: w - 2 * PAD, max: Math.floor((h - 52) / WORDS.line), colour: TEXT.body });
 }
 
 /** The recipe, right-aligned on `right`: each property needed, '+' between, an arrow, what comes of it. Returns its width. */
@@ -102,12 +99,12 @@ function outcome(card) {
 }
 
 function drawPart(ctx, font, part, cx, cy) {
-    if (part.kind === 'plus') font.draw(ctx, '+', cx, cy - 8, { size: 14, color: TEXT.muted, outline: null, align: 'center' });
+    if (part.kind === 'plus') font.draw(ctx, '+', cx, cy - 8, { size: 15, color: TEXT.muted, outline: null, align: 'center' });
     else if (part.kind === 'arrow') drawArrow(ctx, cx, cy);
     else if (part.kind === 'strongest') drawIcon(ctx, 'up', cx, cy, 7, PALETTE.gold, 2.2);
     else if (part.kind === 'nothing') drawIcon(ctx, 'close', cx, cy, 5, TEXT.muted, 2);
     else if (part.id) drawGlyph(ctx, part.id, cx, cy, GLYPH);
-    else font.draw(ctx, '?', cx, cy - 8, { size: 14, color: TEXT.faint, outline: null, align: 'center' });
+    else font.draw(ctx, '?', cx, cy - 8, { size: 15, color: TEXT.faint, outline: null, align: 'center' });
 }
 
 /** An arrow right: becomes. */
@@ -129,19 +126,19 @@ function drawArrow(ctx, cx, cy) {
 
 /** A property: its sign on a dark well, its name in its colour, what it does. */
 function drawProperty(ctx, font, property, rect) {
-    const { x, y, w } = rect;
-    roundBox(ctx, x, y, w, rect.h, 12, GLASS.card, GLASS.cardEdge);
-    const well = 36;
-    roundBox(ctx, x + 12, y + 12, well, well, 10, GLASS.deep);
-    drawGlyph(ctx, property.id, x + 12 + well / 2, y + 12 + well / 2, 20);
-    const tx = x + 12 + well + 12;
-    font.draw(ctx, propertyName(property.id), tx, y + 11, { size: 15, color: property.colour, outline: null, maxWidth: x + w - tx - 10 });
-    lines(ctx, font, propertyText(property.id), { x: tx, y: y + 32, width: x + w - tx - 10, max: 3, colour: TEXT.body });
+    const { x, y, w, h } = rect;
+    roundBox(ctx, x, y, w, h, 12, GLASS.card, GLASS.cardEdge);
+    const well = 44;
+    roundBox(ctx, x + PAD, y + PAD, well, well, 10, GLASS.deep);
+    drawGlyph(ctx, property.id, x + PAD + well / 2, y + PAD + well / 2, 24);
+    const tx = x + PAD + well + 14;
+    font.draw(ctx, propertyName(property.id), tx, y + 16, { size: 18, color: property.colour, outline: null, maxWidth: x + w - tx - PAD });
+    lines(ctx, font, propertyText(property.id), { x: tx, y: y + 46, width: x + w - tx - PAD, max: Math.floor((h - 52) / WORDS.line), colour: TEXT.body });
 }
 
 /** Words wrapped within a width, `max` lines at most. */
 function lines(ctx, font, text, { x, y, width, max, colour }) {
-    wrapLines(ctx, font, text, 12, width).slice(0, max).forEach((line, i) => {
-        font.draw(ctx, line, x, y + i * 16, { size: 12, color: colour, outline: null });
+    wrapLines(ctx, font, text, WORDS.size, width).slice(0, max).forEach((line, i) => {
+        font.draw(ctx, line, x, y + i * WORDS.line, { size: WORDS.size, color: colour, outline: null });
     });
 }

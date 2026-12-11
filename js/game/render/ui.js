@@ -150,11 +150,14 @@ export function shiftedBy(ctx, dx, draw) {
 const leadRoom = (chip, size) => (chip.material || chip.icon ? size + 9 : 0);
 
 export function chipWidth(ctx, font, chip, size) {
-    return font.measure(ctx, chip.text, size) + 14 + leadRoom(chip, size);
+    const drawn = font.readable(size);
+    return font.measure(ctx, chip.text, drawn) + 14 + leadRoom(chip, drawn);
 }
 
 /** A coloured pill with a word, and its gem or icon first if it has one. Returns its width. @param {Chip} chip */
-export function drawChip(ctx, font, chip, x, y, size = 11) {
+export function drawChip(ctx, font, chip, x, y, asked = 11) {
+    // sized round its words as drawn: raised to the readable minimum
+    const size = font.readable(asked);
     const w = chipWidth(ctx, font, chip, size);
     const h = size + 10;
     box(ctx, x, y, w, h, 7, chip.colour, { line: 0 });
@@ -166,7 +169,8 @@ export function drawChip(ctx, font, chip, x, y, size = 11) {
 }
 
 /** Chips in rows within a width. Returns the height used. @param {Chip[]} chips */
-export function drawChips(ctx, font, chips, x, y, maxWidth, size = 11) {
+export function drawChips(ctx, font, chips, x, y, maxWidth, asked = 11) {
+    const size = font.readable(asked);
     let cx = x;
     let cy = y;
     for (const chip of chips) {
@@ -186,19 +190,23 @@ export function drawChips(ctx, font, chips, x, y, maxWidth, size = 11) {
  * `ghost` (other properties) draws dashed pips where they differ.
  * @returns {number} the height used
  */
+/** A property bar's name, as wide as the longest; its pips after it. */
+const BAR_NAME_W = 122;
+const BARS_AT = 22 + BAR_NAME_W + 6;
+
 export function drawPropertyBars(ctx, font, props, x, y, width, { rowH = 22, ghost = null } = {}) {
     const ids = ranked(props);
     const extra = ghost ? ranked(ghost).filter((id) => !ids.includes(id)) : [];
     const all = [...ids, ...extra];
-    const pip = Math.min(14, (width - 128) / 9 - 2);
+    const pip = Math.min(14, (width - BARS_AT - 4) / 9 - 2);
     all.forEach((id, row) => {
         const ry = y + row * rowH;
         drawGlyph(ctx, id, x + 9, ry + rowH / 2, 15);
-        font.draw(ctx, propertyName(id), x + 22, ry + rowH / 2 - 6, { size: 12, color: '#ffffff', outline: null, maxWidth: 96 });
+        font.draw(ctx, propertyName(id), x + 22, ry + rowH / 2 - 7, { size: 13.5, color: '#ffffff', outline: null, maxWidth: BAR_NAME_W });
         const value = props[id] ?? 0;
         const before = ghost?.[id] ?? value;
         for (let i = 0; i < 9; i++) {
-            const px = x + 124 + i * (pip + 2);
+            const px = x + BARS_AT + i * (pip + 2);
             const filled = i < value;
             ctx.fillStyle = filled ? PROPERTY[id].colour : 'rgba(255,255,255,0.1)';
             ctx.fillRect(px, ry + 5, pip, rowH - 10);

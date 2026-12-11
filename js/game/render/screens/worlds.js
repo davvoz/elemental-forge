@@ -4,7 +4,7 @@ import { t, worldName, worldWords } from '../../text/i18n.js';
 import { mixColour } from '../colour.js';
 import { blob } from '../ink.js';
 import { paragraph } from '../Panels.js';
-import { drawHeartIcon, drawPanel } from '../ui.js';
+import { drawHeartIcon, drawPanel, wrapLines } from '../ui.js';
 import { drawBackdrop, drawTopTitle } from './menuKit.js';
 
 /** The choice of world: the land behind, the heading, and (as widgets) a card each. */
@@ -40,10 +40,11 @@ export function drawWorldCard(ctx, font, widget, hover) {
     ctx.fill();
     drawWorldEmblem(ctx, widget.world, x + w / 2, y + 74);
     font.draw(ctx, worldName(widget.world), x + 22, y + 150, { size: 20, color: '#ffffff', maxWidth: w - 44 });
-    paragraph(ctx, font, words.text, x + 22, y + 184, w - 44, TEXT.body, 13);
-    font.draw(ctx, words.twist, x + 22, y + h - 92, { size: 13, color: PALETTE.gold, outline: null, maxWidth: w - 44 });
+    const after = paragraph(ctx, font, words.text, x + 22, y + 184, w - 44, TEXT.body, 13.5);
+    paragraph(ctx, font, words.twist, x + 22, after + 12, w - 44, PALETTE.gold, 13.5);
     const status = widget.status === 'locked' ? widget.why : t(`worlds.${widget.status}`);
-    font.draw(ctx, status, x + 22, y + h - 48, { size: 14, color: STATUS_COLOURS[widget.status], maxWidth: w - 44 });
+    const lines = wrapLines(ctx, font, status, 14, w - 44).slice(0, 2);
+    lines.forEach((line, i) => font.draw(ctx, line, x + 22, y + h - 42 - (lines.length - 1 - i) * 20, { size: 14, color: STATUS_COLOURS[widget.status] }));
     ctx.restore();
 }
 

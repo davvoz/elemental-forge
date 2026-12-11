@@ -29,7 +29,8 @@ function title(ctx, font, text) {
 }
 
 /** Words wrapped within a width; returns the y under them. */
-export function paragraph(ctx, font, text, x, y, width, colour = TEXT.body, size = 13) {
+export function paragraph(ctx, font, text, x, y, width, colour = TEXT.body, asked = 13) {
+    const size = font.readable(asked);
     let yy = y;
     for (const line of wrapLines(ctx, font, text, size, width)) {
         font.draw(ctx, line, x, yy, { size, color: colour, outline: null });
@@ -143,13 +144,26 @@ function slotSummary(index, props) {
     return damageChips(coreOf(props).split);
 }
 
-/** Chips on one line, centred on `cx`. */
-function drawChipsCentred(ctx, font, chips, cx, y, size) {
-    const widths = chips.map((chip) => chipWidth(ctx, font, chip, size));
-    let x = cx - (widths.reduce((a, b) => a + b, 0) + 5 * (chips.length - 1)) / 2;
-    chips.forEach((chip, i) => {
-        drawChip(ctx, font, chip, x, y, size);
-        x += widths[i] + 5;
+/** Chips in lines no wider than `width`, each line centred on `cx`. */
+function drawChipsCentred(ctx, font, chips, cx, y, size, width) {
+    const lines = [];
+    for (const chip of chips) {
+        const w = chipWidth(ctx, font, chip, size);
+        const line = lines.at(-1);
+        if (line && line.w + 5 + w <= width) {
+            line.chips.push({ chip, w });
+            line.w += 5 + w;
+        } else {
+            lines.push({ chips: [{ chip, w }], w });
+        }
+    }
+    const step = font.readable(size) + 14;
+    lines.forEach((line, row) => {
+        let x = cx - line.w / 2;
+        for (const { chip, w } of line.chips) {
+            drawChip(ctx, font, chip, x, y + row * step, size);
+            x += w + 5;
+        }
     });
 }
 
@@ -198,7 +212,7 @@ function drawSlotNotes(ctx, font, app, slots, ids) {
         if (ids[i]) {
             const summary = slotSummary(i, app.state.materials[ids[i]].props);
             if (typeof summary === 'string') font.draw(ctx, summary, cx, rect.y + rect.h + 30, { size: 11, color: TEXT.body, align: 'center', outline: null, maxWidth: 160 });
-            else drawChipsCentred(ctx, font, summary, cx, rect.y + rect.h + 27, 10);
+            else drawChipsCentred(ctx, font, summary, cx, rect.y + rect.h + 27, 10, rect.w + 64);
             return;
         }
         SLOT_LEGEND[i].forEach((line, k) => drawLegendLine(ctx, font, line, cx, rect.y + rect.h + 44 + k * LEGEND_ROW));

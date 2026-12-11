@@ -127,7 +127,7 @@ test('the codex covers the whole screen: only its tabs and close button, the gui
     assert.ok(app.widgets().some((w) => w.id === 'tutorialSkip'), 'the guide is on');
     pressWidget(app, byAction('openCodex'));
     const ids = app.widgets().map((w) => w.id);
-    assert.deepEqual(ids, ['codexTab:lore', 'codexTab:enemies', 'close'], 'nothing of the game under it can be pressed');
+    assert.deepEqual(ids, ['codexTab:reactions', 'codexTab:properties', 'codexTab:enemies', 'close'], 'nothing of the game under it can be pressed');
     assert.ok(tutorialStep(app), 'the guide is still where it was');
     pressWidget(app, (w) => w.id === 'close');
     assert.equal(app.ui.panel, null);

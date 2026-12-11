@@ -7,7 +7,7 @@ import { ANCHOR, NOTICE, NOTICE_CLOSE_ALL, PAUSE_BAR, SIDE, TURN_RIGHT, pinned }
 import { drawHelpCard } from './HelpCard.js';
 import { drawEnemyIcon, drawTower } from './SpriteArt.js';
 import { drawMaterial } from './MaterialArt.js';
-import { drawBar, drawChips, drawHeartIcon, drawPanel, drawPropertyBars, shiftedBy, wrapLines } from './ui.js';
+import { chipWidth, drawBar, drawChips, drawHeartIcon, drawPanel, drawPropertyBars, shiftedBy, wrapLines } from './ui.js';
 import { t } from '../text/i18n.js';
 
 /**
@@ -16,6 +16,9 @@ import { t } from '../text/i18n.js';
  * under it. On a wide screen the column keeps to the right, the messages and
  * the strip to the valley's middle, and the hint stretches along the valley.
  */
+
+/** The smallest words: as small as stays readable in the smallest window. */
+const TEXT_SIZE = 13.5;
 
 const clock = (seconds) => {
     const s = Math.max(0, Math.ceil(seconds));
@@ -27,8 +30,8 @@ function drawHeader(ctx, font, app) {
     const { state } = app;
     drawPanel(ctx, header);
     drawHeartIcon(ctx, header.x + 24, header.y + 26, 11);
-    drawBar(ctx, header.x + 42, header.y + 18, 118, 16, state.heart.hp / state.heart.maxHp, PALETTE.heart);
-    font.draw(ctx, `${state.heart.hp}`, header.x + 101, header.y + 20, { size: 10, align: 'center', color: PALETTE.ink });
+    drawBar(ctx, header.x + 42, header.y + 16, 118, 20, state.heart.hp / state.heart.maxHp, PALETTE.heart);
+    font.draw(ctx, `${state.heart.hp}`, header.x + 101, header.y + 19, { size: 13.5, align: 'center', color: PALETTE.ink });
     const wave = state.wave.number;
     const total = finalWave(app.state);
     const label = wave > total ? t('hud.waveEndless', { n: wave }) : t('hud.wave', { n: wave, total });
@@ -71,7 +74,7 @@ export function drawStoreCell(ctx, font, widget, app, hover) {
     ctx.save();
     if (widget.enabled === false) ctx.globalAlpha = 0.4;
     drawMaterial(ctx, material, rect.x + rect.w / 2, rect.y + rect.h / 2 - 5, 32);
-    font.draw(ctx, String(widget.count), rect.x + rect.w - 5, rect.y + rect.h - 17, { size: 11, align: 'right' });
+    font.draw(ctx, String(widget.count), rect.x + rect.w - 5, rect.y + rect.h - 18, { size: TEXT_SIZE, align: 'right' });
     ctx.restore();
 }
 
@@ -89,23 +92,25 @@ function drawInfoIcon(ctx, app, icon, x, y, time) {
     }
 }
 
-/** A price on one line: what it buys in gold, then its chips. Returns the height used. */
+/** A labelled row: its word in gold, then its chips, beside it if they fit on one line, else under it across the width. Returns the height used. */
 function drawCostRow(ctx, font, row, x, y, width) {
-    font.draw(ctx, row.label, x, y + 3, { size: 13, color: TEXT.gold, outline: null });
-    const label = font.measure(ctx, row.label, 13) + 10;
-    return drawChips(ctx, font, row.chips, x + label, y, width - label, 11);
+    font.draw(ctx, row.label, x, y + 4, { size: TEXT_SIZE, color: TEXT.gold, outline: null });
+    const label = font.measure(ctx, row.label, TEXT_SIZE) + 10;
+    const chipsW = row.chips.reduce((sum, chip) => sum + chipWidth(ctx, font, chip, TEXT_SIZE) + 6, -6);
+    if (chipsW <= width - label) return drawChips(ctx, font, row.chips, x + label, y, width - label, TEXT_SIZE);
+    return 24 + drawChips(ctx, font, row.chips, x, y + 24, width, TEXT_SIZE);
 }
 
 function drawRows(ctx, font, rows, x, top, width) {
     let y = top;
     for (const row of rows) {
-        if (row.type === 'props') y += drawPropertyBars(ctx, font, row.props, x, y, width, { rowH: 19 }) + 4;
+        if (row.type === 'props') y += drawPropertyBars(ctx, font, row.props, x, y, width, { rowH: 20 }) + 4;
         else if (row.type === 'chips') y += drawChips(ctx, font, row.chips, x, y, width, 10) + 2;
         else if (row.type === 'labelled') y += drawCostRow(ctx, font, row, x, y, width) + 4;
         else {
-            for (const line of wrapLines(ctx, font, row.text, 12, width)) {
-                font.draw(ctx, line, x, y, { size: 12, color: row.colour ?? TEXT.body, outline: null });
-                y += 18;
+            for (const line of wrapLines(ctx, font, row.text, TEXT_SIZE, width)) {
+                font.draw(ctx, line, x, y, { size: TEXT_SIZE, color: row.colour ?? TEXT.body, outline: null });
+                y += 20;
             }
         }
     }
@@ -134,10 +139,9 @@ export function drawNotice(ctx, font, widget, hover) {
     const { rect, notice } = widget;
     drawPanel(ctx, rect, { fill: hover ? GLASS.raised : GLASS.fill, radius: 14 });
     const text = notice.count > 1 ? `${notice.text}  ×${notice.count}` : notice.text;
-    let size = 14;
-    let lines = wrapLines(ctx, font, text, size, NOTICE_TEXT);
-    if (lines.length > 3) [size, lines] = [12, wrapLines(ctx, font, text, 12, NOTICE_TEXT)];
-    const step = size + 7;
+    const size = 14;
+    const lines = wrapLines(ctx, font, text, size, NOTICE_TEXT).slice(0, 4);
+    const step = lines.length > 3 ? 19 : 21;
     const top = rect.y + (rect.h - lines.length * step) / 2 + 2;
     lines.forEach((line, i) => font.draw(ctx, line, rect.x + 18, top + i * step, { size, color: notice.colour }));
     const cx = rect.x + rect.w - 32;
@@ -180,17 +184,22 @@ export function drawToasts(ctx, font, app, inGame) {
 /** The strip a hint has under the valley: right of the turning arrows. */
 const HINT_LEFT = TURN_RIGHT.x + TURN_RIGHT.w + 10;
 
+const HINT_LINE = 20;
+
+/** The hint, on one line or more (as wide as the valley lets it), its strip's bottom where one line's would be. */
 function drawHint(ctx, font, app) {
     const hint = hintFor(app.state, app.ui);
     // while the guide is on, it says what to do
     if (!hint || app.settings.hints === false || tutorialStep(app)) return;
     const { map } = app;
     const right = map.w - 14;
-    const w = Math.min(font.measure(ctx, hint, 14) + 36, right - HINT_LEFT);
+    const lines = wrapLines(ctx, font, hint, 14, right - HINT_LEFT - 36);
+    const w = Math.max(...lines.map((line) => font.measure(ctx, line, 14))) + 36;
+    const h = 32 + (lines.length - 1) * HINT_LINE;
     const cx = (HINT_LEFT + right) / 2;
-    const y = map.h - 46;
-    drawPanel(ctx, { x: cx - w / 2, y, w, h: 32 }, { fill: PALETTE.gold, radius: 14 });
-    font.draw(ctx, hint, cx, y + 9, { size: 14, color: PALETTE.ink, align: 'center', outline: null, maxWidth: w - 24 });
+    const y = map.h - 14 - h;
+    drawPanel(ctx, { x: cx - w / 2, y, w, h }, { fill: PALETTE.gold, radius: 14 });
+    lines.forEach((line, i) => font.draw(ctx, line, cx, y + 9 + i * HINT_LINE, { size: 14, color: PALETTE.ink, align: 'center', outline: null }));
 }
 
 /** Paused, with nothing open: what a pause means, under the valley (its buttons are widgets). */
@@ -199,7 +208,9 @@ function drawPauseBar(ctx, font, app) {
     const { x, y, w, h } = PAUSE_BAR;
     drawPanel(ctx, { x, y, w, h });
     font.draw(ctx, t('card.paused'), x + 18, y + 10, { size: 17, color: PALETTE.gold });
-    font.draw(ctx, t('pause.text'), x + 18, y + 35, { size: 13, color: TEXT.body, outline: null, maxWidth: w - 290 });
+    wrapLines(ctx, font, t('pause.text'), TEXT_SIZE, w - 300).slice(0, 2).forEach((line, i) => {
+        font.draw(ctx, line, x + 18, y + 34 + i * 19, { size: TEXT_SIZE, color: TEXT.body, outline: null });
+    });
 }
 
 export function drawHud(ctx, font, app, time) {

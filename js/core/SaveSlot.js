@@ -1,35 +1,31 @@
 /**
- * One value kept between visits, as JSON in localStorage. Storage can be
- * missing or refused (private windows, embedded frames): then the value
- * simply lives for the session. What comes back is whatever was stored:
- * the caller checks it (see meta/profile.js readProfile).
+ * One value kept between visits, under one key of the platform's store (the
+ * browser's localStorage, or CrazyGames' Data module: see platform/stores.js).
+ * The store decides when the value really reaches the storage; a storage
+ * that refuses never throws here. What comes back is whatever was stored:
+ * the caller checks it (see sim/save.js fromSave).
  */
 export class SaveSlot {
+    #store;
     #key;
-    #memory;
+    #fallback;
 
-    /** @param {string} key @param {unknown} fallback what load gives when nothing is stored */
-    constructor(key, fallback) {
+    /**
+     * @param {{get: (key: string) => any, set: (key: string, value: any) => void}} store
+     * @param {string} key
+     * @param {unknown} fallback what load gives when nothing is stored
+     */
+    constructor(store, key, fallback) {
+        this.#store = store;
         this.#key = key;
-        this.#memory = fallback;
+        this.#fallback = fallback;
     }
 
     load() {
-        try {
-            const raw = globalThis.localStorage?.getItem(this.#key);
-            if (raw !== null && raw !== undefined) this.#memory = JSON.parse(raw);
-        } catch {
-            // storage refused, or not JSON: keep what this session knows
-        }
-        return this.#memory;
+        return this.#store.get(this.#key) ?? this.#fallback;
     }
 
     save(value) {
-        this.#memory = value;
-        try {
-            globalThis.localStorage?.setItem(this.#key, JSON.stringify(value));
-        } catch {
-            // storage refused: the value lasts for this session only
-        }
+        this.#store.set(this.#key, value);
     }
 }

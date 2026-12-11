@@ -11,12 +11,15 @@ import { pickLanguage } from './game/text/i18n.js';
 import { guardPage, Pointer } from './input/Pointer.js';
 import { Font, loadFace } from './render/Font.js';
 import { Fullscreen } from './render/Fullscreen.js';
+import { createPlatform } from './platform/createPlatform.js';
 import { readSafeArea, Viewport } from './render/Viewport.js';
 
 /** Composition root: the only place that knows the concrete classes. */
 
 const TITLE_STACK = '"Lilita One", "Arial Black", Impact, sans-serif';
 const BODY_STACK = '"Nunito", system-ui, -apple-system, "Segoe UI", sans-serif';
+/** Each saved value's key starts with this: the same keys the game always had in localStorage. */
+const SAVE_PREFIX = 'elemental-forge.';
 
 /** Synthesised sound (no files); browsers allow it after a gesture, so every gesture unlocks it. */
 function createAudio(pointer) {
@@ -45,9 +48,10 @@ function listen(pointer, app, viewport) {
     pointer.onSecondary(() => app.back());
 }
 
-async function main() {
-    const canvas = document.getElementById('game');
+async function main(canvas) {
     guardPage(globalThis);
+    const query = new URLSearchParams(location.search);
+    const platform = await createPlatform({ savePrefix: SAVE_PREFIX, query });
     await Promise.all([
         loadFace('Lilita One', 'assets/fonts/lilita-one-latin.woff2', '400'),
         loadFace('Nunito', 'assets/fonts/nunito-latin.woff2', '800'),
@@ -65,11 +69,10 @@ async function main() {
     const pointer = new Pointer(canvas);
     const audio = createAudio(pointer);
     const slots = {
-        gameSlot: new SaveSlot('elemental-forge.game', null),
-        settingsSlot: new SaveSlot('elemental-forge.settings', null),
-        progressSlot: new SaveSlot('elemental-forge.progress', null),
+        gameSlot: new SaveSlot(platform.store, 'game', null),
+        settingsSlot: new SaveSlot(platform.store, 'settings', null),
+        progressSlot: new SaveSlot(platform.store, 'progress', null),
     };
-    const query = new URLSearchParams(location.search);
     // ?allworlds: every world open, to try them without winning the one before
     const app = new App({ effects, audio, display }, slots, {
         language: pickLanguage(navigator.languages ?? [navigator.language]), openAll: query.has('allworlds'), touch,
@@ -94,9 +97,11 @@ async function main() {
         if (event.code === 'Escape') app.back();
         else app.key(event.code);
     });
-    // a closed or hidden tab keeps the game where it was
+    // a closed or hidden tab keeps the game where it was: what the store still holds back is written now
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden) app.save();
+        if (!document.hidden) return;
+        app.save();
+        platform.store.flush();
     });
 
     const started = performance.now();
@@ -107,7 +112,21 @@ async function main() {
     });
     loop.start();
     // for the screenshot tool and the console
-    if (query.has('debug')) Object.assign(globalThis, { app, renderer });
+    if (query.has('debug')) Object.assign(globalThis, { app, renderer, platform });
+    console.info(`[game] running on ${platform.name}`);
 }
 
-main();
+/** Even a failed start is drawn on the canvas, in English and plain letters (the fonts may be what failed). */
+function showFailure(canvas, error) {
+    console.error('[game] start failed', error);
+    const ctx = canvas.getContext('2d');
+    canvas.width = canvas.clientWidth;
+    canvas.height = canvas.clientHeight;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '600 18px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('The game could not start. Please reload the page.', canvas.width / 2, canvas.height / 2);
+}
+
+const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'));
+main(canvas).catch((error) => showFailure(canvas, error));

@@ -22,9 +22,13 @@ The stores start afresh each time.
 | Marsh of Two Portals | Two portals, two paths that meet before the Heart. Where they meet the path is flooded: whatever walks it comes out wet (shock strikes it twice, frost freezes it, an Emberling sets nothing alight); what flies stays dry. Opens when the Vale is won |
 | Gorge of Gates | One portal; the path forks round a lake and meets again before the Heart. A gate on each fork: each wave goes one way, the other gate shut. Between waves the open gate shows the next wave's way, and a message says when the gates move. Opens when the Marsh is won |
 
-Play is free: no accounts, no leaderboard. The game saves itself in the
-browser (localStorage) every few seconds, and when the tab is hidden. The
-progress across worlds (worlds won, the Codex) is kept in a slot of its own.
+Play is free: no accounts, no leaderboard. The game saves itself every few
+seconds, and when the tab is hidden. The progress across worlds (worlds won,
+the Codex) is kept in a slot of its own. On CrazyGames (and on localhost,
+where its SDK runs in `local` mode) the saves go only to the SDK's Data
+module, at most once every 30 seconds plus once when the tab is hidden
+(`js/platform/stores.js`); anywhere else, or with `?platform=local`, to the
+browser's localStorage, under the same keys as before.
 
 It speaks English and Italian. It starts in the browser's language; the
 button at the top of the home and the settings switch it, and the choice is

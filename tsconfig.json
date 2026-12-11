@@ -10,5 +10,5 @@
     "strict": false,
     "skipLibCheck": true
   },
-  "include": ["js/core/**/*.js", "js/game/config/**/*.js", "js/game/sim/**/*.js", "js/game/text/**/*.js"]
+  "include": ["js/core/**/*.js", "js/platform/**/*.js", "js/game/config/**/*.js", "js/game/sim/**/*.js", "js/game/text/**/*.js"]
 }

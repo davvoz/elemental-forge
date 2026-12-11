@@ -292,7 +292,7 @@ export const EN = {
 
         // the codex
         'codex.title': 'Codex',
-        'codex.sub': 'Reactions found: {found} of {total}.  Materials made: {made}.',
+        'codex.sub': 'Materials made so far: {made}.',
         'codex.reactions': 'Reactions',
         'codex.properties': 'Properties',
         'codex.tabLore': 'Discoveries',
@@ -302,9 +302,11 @@ export const EN = {
         'legend.resists': 'resists',
         'legend.immune': 'immune',
         'legend.armour': 'armour',
-        'legend.perWave': 'a wave',
-        'legend.atHeart': 'at the Heart',
-        'legend.smash': 'smashes',
+        'legend.health': 'health',
+        'codex.heart': 'Heart',
+        'codex.enemiesSub': 'Their health grows by {growth} every wave.',
+        'codex.damageTaken': 'Damage taken',
+        'codex.smashes': 'Smashes buildings',
 
         // the cards
         'button.play': 'Play',
@@ -375,8 +377,5 @@ export const EN = {
         'howto.defend.tab': 'Enemies',
         'howto.defend.title': 'Know your enemies',
         'howto.defend.text': 'Towers aim at the enemy nearest the Heart.\nEvery enemy has a weakness: the Codex lists them on its Enemies page. Wet enemies take double shock, and frost freezes them.\nGolems and the Colossus smash buildings near the path: build sturdy towers.',
-        'howto.keys.tab': 'Controls',
-        'howto.keys.title': 'Controls',
-        'howto.keys.text': 'Tap or click everything. A greyed button, pressed, says what it lacks.\nWheel or two fingers: zoom the valley · drag to move it\nF forge · C codex · S speed · N call the next wave\nQ / E turn the valley · Space pause · Esc back',
     },
 };

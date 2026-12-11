@@ -129,9 +129,9 @@ async function main(canvas) {
     fit();
 
     listen(pointer, app, viewport);
+    // the game is played with presses; Esc alone steps back (and, in the game, pauses)
     globalThis.addEventListener('keydown', (event) => {
         if (event.code === 'Escape') app.back();
-        else app.key(event.code);
     });
     // a closed or hidden tab keeps the game where it was: what the store still holds back is written now
     document.addEventListener('visibilitychange', () => {

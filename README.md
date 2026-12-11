@@ -44,7 +44,7 @@ button at the top of the home and the settings switch it, and the choice is
 kept.
 
 The game opens on the **home**: continue the game left off, start a new one
-(choose a world), the Codex of everything found so far, how to play (six
+(choose a world), the Codex of everything found so far, how to play (five
 illustrated pages), and the settings (sound, volume, language, hints, wiping
 the progress). In a game, the **pause** stands over the valley: resume, the
 settings, how to play, restart the world, or back to the home. Restarting
@@ -79,12 +79,8 @@ be turned when held upright.
 Controls: tap or click everything. The wheel or two fingers zoom the valley
 (about the point under them, from the whole valley up to 2.5×), and a drag
 moves it; a tap on the valley chooses when lifted, so a drag never chooses.
-Keys: **F** forge, **C** codex,
-**S** speed (1x/2x), **N** call the next wave early, once the last is over (earns Essence for the time saved),
-**Q**/**E** turn the valley (or the round arrows in its corner),
-**Space** pause, **Esc** back (with nothing open: the pause menu). On the
-menus, **Enter** presses the main button and the arrows turn the pages of
-how to play.
+The round arrows in its corner turn it. There are no shortcut keys: only
+**Esc** steps back (with nothing open: the pause menu).
 
 The pause stops the world, not the player: enemies, waves and extractors
 wait, while the forge, the stores and building all still work. Messages
@@ -199,7 +195,7 @@ js/
                          (nav.js), widgets as data, actions, descriptions,
                          messages, hints, tutorial (the first game's guide),
                          camera (the valley's zoom and drag)
-      screens/           one module a screen: its widgets, its back, its keys
+      screens/           one module a screen: its widgets, its back
     render/              canvas drawing only: iso projection, tiles,
                          sprites, effects, HUD, panels, icons
       screens/           one view a screen: everything but its widgets
@@ -276,7 +272,7 @@ Anything new that has a name also needs its words in every file of
   words under `worlds` in every text file. Its card's picture is in
   `EMBLEMS` in `render/screens/worlds.js`.
 - **A screen**: a module in `app/screens/` (its widgets, and `over`,
-  `back`, `keys` when it needs them), a view in `render/screens/`, and a
+  `back` when it needs them), a view in `render/screens/`, and a
   line in each `index.js`; open it with the `go` action or
   `app.openScreen(id)`. `tests/screens.test.js` checks that every screen
   has a view and that no screen's widgets leave the screen or cover each

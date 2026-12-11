@@ -107,6 +107,11 @@ export const GLASS = Object.freeze({
     edge: 'rgba(255, 255, 255, 0.09)',
     well: 'rgba(255, 255, 255, 0.05)',
     wellHover: 'rgba(255, 255, 255, 0.11)',
+    /** A card inside a panel (the codex's): a lighter fill, a hairline edge. */
+    card: 'rgba(255, 255, 255, 0.045)',
+    cardEdge: 'rgba(255, 255, 255, 0.07)',
+    /** A darker well for a picture on a card. */
+    deep: 'rgba(8, 6, 16, 0.32)',
     shadow: 'rgba(6, 4, 14, 0.42)',
     blur: 22,
     drop: 8,

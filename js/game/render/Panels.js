@@ -1,32 +1,31 @@
 import { ENEMIES } from '../config/enemies.js';
 import { PALETTE, TEXT } from '../config/palette.js';
-import { PROPERTIES } from '../config/properties.js';
-import { REACTIONS } from '../config/reactions.js';
-import { bodyChips, costChips, damageChips, effectChips, enemyCard, enemyLegend, frameText, shortfallText, statChips, toughChips } from '../app/describe.js';
+import { bodyChips, costChips, damageChips, effectChips, frameText, shortfallText, statChips, toughChips } from '../app/describe.js';
 import { PANEL, TOWER_SLOT_Y, slotRects } from '../app/layout.js';
 import { forgeSlots, towerCost } from '../sim/commands.js';
 import { costOf } from '../sim/stock.js';
 import { previewForge } from '../sim/codex.js';
 import { matchups } from '../sim/matchup.js';
 import { coreOf, mechanismOf, structureOf, towerSpec } from '../sim/towerSpec.js';
+import { drawCodexPanel } from './Codex.js';
 import { drawGlyph, drawMaterial } from './MaterialArt.js';
 import { drawIcon } from './icons.js';
 import { drawEnemyIcon } from './SpriteArt.js';
 import { chipWidth, drawChip, drawChips, drawPanel, drawPropertyBars, wrapLines } from './ui.js';
 import {
-    fmt, materialName, mechanismName, mechanismText, propertyName, propertyText, reactionName, reactionText, t,
+    fmt, materialName, mechanismName, mechanismText, reactionName, reactionText, t,
 } from '../text/i18n.js';
 
 /**
- * The big panels over the valley (the forge, the tower, the codex). The
+ * The big panels over the valley (the forge, the tower; the codex, over the
+ * whole screen, is Codex.js's). The
  * pressable parts are drawn from the widgets; these draw everything around
  * them.
  */
 const VIOLET = TEXT.reaction;
 
-function title(ctx, font, text, sub) {
+function title(ctx, font, text) {
     font.draw(ctx, text, PANEL.x + 26, PANEL.y + 20, { size: 26, color: PALETTE.gold });
-    if (sub) font.draw(ctx, sub, PANEL.x + 26, PANEL.y + 56, { size: 13, color: TEXT.soft, outline: null, maxWidth: PANEL.w - 110 });
 }
 
 /** Words wrapped within a width; returns the y under them. */
@@ -259,106 +258,14 @@ function drawMatchups(ctx, font, spec, y) {
     });
 }
 
-/**
- * The codex: what was found (this game's, or every game's from the home),
- * or the enemies.
- * @param {{reactions: string[], materials: string[]}} codex
- */
-function drawCodex(ctx, font, app, codex = app.state.codex) {
-    if (app.ui.codexPage === 'enemies') {
-        drawEnemyPage(ctx, font, app.time ?? 0);
-        return;
-    }
-    title(ctx, font, t('codex.title'), t('codex.sub', { found: codex.reactions.length, total: REACTIONS.length, made: codex.materials.length }));
-    const top = PANEL.y + 92;
-    const x = PANEL.x + 30;
-    font.draw(ctx, t('codex.reactions'), x, top, { size: 16 });
-    REACTIONS.forEach((r, i) => {
-        const y = top + 30 + i * CODEX_ROW;
-        if (!codex.reactions.includes(r.id)) {
-            font.draw(ctx, '???', x + 46, y + 6, { size: 13, color: TEXT.faint, outline: null });
-            return;
-        }
-        r.needs.forEach((id, k) => drawGlyph(ctx, id, x + 8 + k * 18, y + 9, 14));
-        codexEntry(ctx, font, { name: reactionName(r.id), text: reactionText(r.id), colour: VIOLET }, x + 46, y, 380);
-    });
-    const px = PANEL.x + 470;
-    font.draw(ctx, t('codex.properties'), px, top, { size: 16 });
-    PROPERTIES.forEach((p, i) => {
-        const y = top + 30 + i * CODEX_ROW;
-        drawGlyph(ctx, p.id, px + 10, y + 9, 16);
-        codexEntry(ctx, font, { name: propertyName(p.id), text: propertyText(p.id), colour: p.colour }, px + 28, y, 350);
-    });
-}
-
-const CODEX_ROW = 39;
-const ENEMY_COLUMNS = 2;
-const ENEMY_CELL = Object.freeze({ w: 404, h: 184 });
-
-/** The codex's enemies: each with its weaknesses and what it does to the valley. */
-function drawEnemyPage(ctx, font, time) {
-    title(ctx, font, t('codex.title'));
-    drawEnemyLegend(ctx, font, PANEL.x + 26, PANEL.y + 56);
-    Object.keys(ENEMIES).forEach((type, i) => {
-        const x = PANEL.x + 30 + (i % ENEMY_COLUMNS) * (ENEMY_CELL.w + 16);
-        const y = PANEL.y + 90 + Math.floor(i / ENEMY_COLUMNS) * ENEMY_CELL.h;
-        drawEnemyEntry(ctx, font, enemyCard(type), x, y, time);
-    });
-}
-
-function drawEnemyEntry(ctx, font, card, x, y, time) {
-    ctx.save();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-    ctx.beginPath();
-    ctx.roundRect(x - 8, y - 6, ENEMY_CELL.w, ENEMY_CELL.h - 10, 12);
-    ctx.fill();
-    ctx.restore();
-    drawEnemyIcon(ctx, card.type, x + 20, y + 30, 16, time);
-    const tx = x + 48;
-    const width = ENEMY_CELL.w - 64;
-    font.draw(ctx, card.name, tx, y, { size: 15, color: PALETTE.gold, maxWidth: width });
-    let yy = y + 22 + drawChips(ctx, font, card.hp, tx, y + 22, width, 10);
-    yy = lines(ctx, font, card.text, tx, yy, width, TEXT.body);
-    yy += 2 + drawChips(ctx, font, card.chips, tx, yy + 2, width, 10);
-    drawChips(ctx, font, card.threats, tx, yy + 2, width, 10);
-}
-
-/** On one line under the title: each picture of the enemies' chips, and the word for it. */
-function drawEnemyLegend(ctx, font, x, y) {
-    let cx = x;
-    for (const { chip, word } of enemyLegend()) {
-        cx += drawChip(ctx, font, chip, cx, y, 10) + 4;
-        font.draw(ctx, word, cx, y + 4, { size: 11, color: TEXT.soft, outline: null });
-        cx += font.measure(ctx, word, 11) + 8;
-    }
-}
-
-/** Small words wrapped within a width; returns the y under them. */
-function lines(ctx, font, words, x, y, width, colour) {
-    let yy = y;
-    for (const line of wrapLines(ctx, font, words, 11, width)) {
-        font.draw(ctx, line, x, yy, { size: 11, color: colour, outline: null });
-        yy += 15;
-    }
-    return yy;
-}
-
-/** A codex line: the name, with its one-line description underneath. */
-function codexEntry(ctx, font, entry, x, y, width) {
-    font.draw(ctx, entry.name, x, y, { size: 13, color: entry.colour });
-    font.draw(ctx, entry.text, x, y + 19, { size: 10, color: TEXT.body, outline: null, maxWidth: width });
-}
-
 /** The open panel, if any. */
 export function drawOpenPanel(ctx, font, app) {
-    const draw = { forge: drawForge, tower: drawTowerPanel, codex: drawCodex }[app.ui.panel];
+    if (app.ui.panel === 'codex') {
+        drawCodexPanel(ctx, font, app, app.state.codex);
+        return;
+    }
+    const draw = { forge: drawForge, tower: drawTowerPanel }[app.ui.panel];
     if (!draw) return;
     drawPanel(ctx, PANEL, { radius: 20 });
     draw(ctx, font, app);
-}
-
-/** The codex's panel with a codex of its own (every game's, from the home). @param {{reactions: string[], materials: string[]}} codex */
-export function drawCodexPanel(ctx, font, app, codex) {
-    drawPanel(ctx, PANEL, { radius: 20 });
-    drawCodex(ctx, font, app, codex);
 }

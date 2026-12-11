@@ -1,4 +1,4 @@
-import { WORLD } from './layout.js';
+import { SHEET, WORLD } from './layout.js';
 
 /**
  * Where the menus' parts go, in world units, like app/layout.js for the
@@ -66,24 +66,27 @@ export function rowControl(row, w, h = 46, fromRight = 0) {
     return { x: row.x + row.w - w - fromRight, y: row.y + (row.h - h) / 2, w, h };
 }
 
-/** "How to play": a picture on the left, the words on the right, the pages at the bottom. */
+/**
+ * "How to play", a sheet over the whole screen: its name and the pages' tabs
+ * across the top, the picture on the left (drawn in a box ART_BOX big and
+ * scaled to fill `art`), the words on the right, the way through at the bottom.
+ */
 export const HOWTO = Object.freeze({
-    x: 120, y: 118, w: 1040, h: 548,
-    tabs: Object.freeze({ y: 136, h: 42, gap: 8 }),
-    art: Object.freeze({ x: 150, y: 200, w: 400, h: 360 }),
-    text: Object.freeze({ x: 590, y: 212, w: 540 }),
-    nav: Object.freeze({ y: 594, w: 180, h: 50 }),
+    ...SHEET,
+    tabs: Object.freeze({ y: SHEET.y + 10, w: 150, h: 40, gap: 8, right: SHEET.x + SHEET.w - 70 }),
+    art: Object.freeze({ x: SHEET.x + 24, y: SHEET.y + 72, w: 520, h: 502 }),
+    text: Object.freeze({ x: SHEET.x + 588, y: SHEET.y + 90, w: 620 }),
+    nav: Object.freeze({ y: SHEET.y + SHEET.h - 78, w: 200, h: 54, side: 24 }),
 });
 
-/** The tab of the `i`th of `n` pages, in a row across the panel's top. @returns {Rect} */
+/** The size the pictures are drawn at, before they are scaled to fill HOWTO.art. */
+export const ART_BOX = Object.freeze({ w: 400, h: 360 });
+
+/** The tab of the `i`th of `n` pages, in a row ending left of the close button. @returns {Rect} */
 export function howtoTab(i, n) {
     const { tabs } = HOWTO;
-    const w = (HOWTO.w - 60 - (n - 1) * tabs.gap) / n;
-    return { x: HOWTO.x + 30 + i * (w + tabs.gap), y: tabs.y, w, h: tabs.h };
+    return { x: tabs.right - (n - i) * (tabs.w + tabs.gap), y: tabs.y, w: tabs.w, h: tabs.h };
 }
-
-/** The Codex opened from the home: the game's panel, moved to the middle. */
-export const CODEX_SHIFT = Object.freeze({ x: 208, y: 0 });
 
 /** How tall each dialog's words are, above its buttons. */
 export const DIALOG_BODY = Object.freeze({ pause: 56, victory: 190, defeat: 108, confirm: 84 });

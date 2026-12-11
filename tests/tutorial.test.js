@@ -121,3 +121,16 @@ test('the guide again from how to play: from the start, in the game left off', (
     assert.equal(app.screen, 'play');
     assert.equal(tutorialStep(app).id, 'welcome');
 });
+
+test('the codex covers the whole screen: only its tabs and close button, the guide waiting under it', () => {
+    const app = firstGame();
+    assert.ok(app.widgets().some((w) => w.id === 'tutorialSkip'), 'the guide is on');
+    pressWidget(app, byAction('openCodex'));
+    const ids = app.widgets().map((w) => w.id);
+    assert.deepEqual(ids, ['codexTab:lore', 'codexTab:enemies', 'close'], 'nothing of the game under it can be pressed');
+    assert.ok(tutorialStep(app), 'the guide is still where it was');
+    pressWidget(app, (w) => w.id === 'close');
+    assert.equal(app.ui.panel, null);
+    assert.ok(app.widgets().some((w) => w.id === 'tutorialSkip'), 'and shows again once it is closed');
+    assert.ok(app.widgets().some((w) => w.kind === 'material'), 'the stores too');
+});

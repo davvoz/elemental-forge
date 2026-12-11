@@ -1,5 +1,6 @@
 import { DAMAGE_COLOURS, PALETTE, TEXT } from '../config/palette.js';
 import { ENEMIES } from '../config/enemies.js';
+import { STRONGEST } from '../config/reactions.js';
 import { HP_GROWTH } from '../config/waves.js';
 import { BASE_MATERIALS } from '../config/materials.js';
 import { DAMAGE_TYPES } from '../config/towers.js';
@@ -10,7 +11,7 @@ import { missing } from '../sim/stock.js';
 import { coreOf, mechanismOf, structureOf, towerSpec } from '../sim/towerSpec.js';
 import { openWays } from '../sim/waves.js';
 import { buildingAt, siteKind } from '../sim/world.js';
-import { auraName, enemyName, enemyText, fmt, materialName, mechanismName, nodeName, t } from '../text/i18n.js';
+import { auraName, enemyName, enemyText, fmt, materialName, mechanismName, nodeName, reactionName, reactionText, t } from '../text/i18n.js';
 
 /**
  * Words for the screen: what the selected thing is, what it does, and what
@@ -220,37 +221,63 @@ export function threatChips(type) {
 const leakChip = (type) => ({ icon: 'heart', text: `-${ENEMIES[type].leak}`, colour: PALETTE.heart });
 
 /**
- * An enemy kind for the codex: its name and lore, then chips: its health,
- * how that grows a wave and what it takes from the Heart; its weaknesses;
- * its threats.
- * @returns {{type: string, name: string, text: string, hp: Chip[], chips: Chip[], threats: Chip[]}}
+ * One number of an enemy kind's card: its picture, the number, the word for it.
+ * @typedef {{icon: string, value: string, word: string, colour: string}} EnemyStat
+ * One column of the damage an enemy kind takes: the damage's picture and
+ * colour, how much lands, and whether that is a weakness (`weak`), less
+ * (`resists`), nothing (`immune`) or all of it (`even`).
+ * @typedef {{damage: string, icon: string, colour: string, text: string, verdict: string, tone: string}} TakenCell
+ */
+
+/**
+ * An enemy kind for the codex: its name and lore; its health, armour and what
+ * it takes from the Heart; how much of each kind of damage lands, every kind
+ * in the same order on every card; how it smashes buildings, if it does.
+ * @returns {{type: string, name: string, text: string, flying: boolean, stats: EnemyStat[], taken: TakenCell[], smash: Chip[]}}
  */
 export function enemyCard(type) {
     const kind = ENEMIES[type];
+    const stats = [{ icon: 'heart', value: String(kind.hp), word: t('legend.health'), colour: PALETTE.hp }];
+    if (kind.armor) stats.push({ icon: 'shield', value: String(kind.armor), word: t('legend.armour'), colour: ARMOUR_GREY });
+    stats.push({ icon: 'heart', value: `-${kind.leak}`, word: t('codex.heart'), colour: PALETTE.heart });
     return {
-        type, name: enemyName(type), text: enemyText(type),
-        hp: [
-            { icon: 'heart', text: String(kind.hp), colour: PALETTE.hp },
-            { icon: 'up', text: `+${Math.round(HP_GROWTH * 100)}%`, colour: STAT },
-            leakChip(type),
-        ],
-        chips: resistChips(type), threats: threatChips(type),
+        type, name: enemyName(type), text: enemyText(type), flying: Boolean(kind.flying), stats,
+        taken: DAMAGE_TYPES.map((damage) => takenCell(damage, kind.resist[damage] ?? 1)),
+        smash: kind.smash ? threatChips(type).filter((chip) => chip.icon !== 'wing') : [],
     };
 }
 
+/** @returns {TakenCell} */
+function takenCell(damage, ratio) {
+    const verdict = ratio === 1 ? 'even' : verdictOf(ratio);
+    return { damage, icon: DAMAGE_ICONS[damage], colour: DAMAGE_COLOURS[damage], text: times(ratio), verdict, tone: VERDICT[verdict] ?? TEXT.soft };
+}
+
 /**
- * The pictures of the enemies' chips and what each says, for the codex's
- * page of enemies to read once. @returns {{chip: Chip, word: string}[]}
+ * A reaction for the codex, as a recipe: the properties it needs, then what
+ * it makes (the strongest property grown, or nothing when they cancel out).
+ * One not found yet keeps all but how many properties it takes.
+ * @param {import('../config/reactions.js').Reaction} reaction
+ * @returns {{id: string, known: boolean, name?: string, text?: string, needs: (string|null)[], makes: string[], strongest: boolean}}
  */
+export function reactionCard(reaction, known) {
+    if (!known) return { id: reaction.id, known, needs: reaction.needs.map(() => null), makes: [], strongest: false };
+    const made = Object.keys(reaction.makes);
+    return {
+        id: reaction.id, known, name: reactionName(reaction.id), text: reactionText(reaction.id),
+        needs: [...reaction.needs], makes: made.filter((id) => id !== STRONGEST), strongest: made.includes(STRONGEST),
+    };
+}
+
+/** The line under the codex's title on the page of enemies: how their health grows. */
+export const enemyPageNote = () => t('codex.enemiesSub', { growth: `${Math.round(HP_GROWTH * 100)}%` });
+
+/** The colours of the damage table, and the word for each, to read once. @returns {{colour: string, word: string}[]} */
 export function enemyLegend() {
     return [
-        { chip: { text: times(2), colour: VERDICT.weak }, word: t('legend.weak') },
-        { chip: { text: times(0.5), colour: VERDICT.resists }, word: t('legend.resists') },
-        { chip: { text: times(0), colour: VERDICT.immune }, word: t('legend.immune') },
-        { chip: { icon: 'shield', text: '3', colour: ARMOUR_GREY }, word: t('legend.armour') },
-        { chip: { icon: 'up', text: `+${Math.round(HP_GROWTH * 100)}%`, colour: STAT }, word: t('legend.perWave') },
-        { chip: { icon: 'heart', text: '-1', colour: PALETTE.heart }, word: t('legend.atHeart') },
-        { chip: { icon: 'hammer', text: '8', colour: THREAT_RED }, word: t('legend.smash') },
+        { colour: VERDICT.weak, word: t('legend.weak') },
+        { colour: VERDICT.resists, word: t('legend.resists') },
+        { colour: VERDICT.immune, word: t('legend.immune') },
     ];
 }
 

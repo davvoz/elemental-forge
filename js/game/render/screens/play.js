@@ -3,11 +3,12 @@ import { drawHud } from '../Hud.js';
 import { drawOpenPanel } from '../Panels.js';
 import { drawTutorialCard } from '../Tutorial.js';
 import { shiftedBy } from '../ui.js';
-import { drawSky } from './menuKit.js';
+import { drawSky, fillScreen } from './menuKit.js';
 
 /**
  * The game: the sky, the valley, a red edge when the Heart is hit, the
- * column on the right, the open panel (in the valley's middle), and the
+ * column on the right, the open panel (in the valley's middle; the codex
+ * over everything, the game dimmed), and the
  * first game's guide's card (its pointer goes over the widgets: Renderer).
  */
 
@@ -34,6 +35,8 @@ export const PLAY_VIEW = (ctx, scene, app, entry, time) => {
     ctx.restore();
     drawHeartFlash(ctx, app.map, scene.effects.heartFlash);
     drawHud(ctx, body, app, time);
+    // the codex covers the column too: the game dims under it, on a wider screen at its sides as well
+    if (app.ui.panel === 'codex') fillScreen(ctx, 'rgba(16, 12, 24, 0.6)');
     shiftedBy(ctx, pinned(app.width, ANCHOR.middle), () => drawOpenPanel(ctx, body, app));
     drawTutorialCard(ctx, body, app);
 };

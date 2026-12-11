@@ -1,6 +1,6 @@
 import { INK, PALETTE, TEXT } from '../config/palette.js';
 import { pinned } from '../app/layout.js';
-import { tutorialCard, tutorialStep } from '../app/tutorial.js';
+import { shownStep, tutorialCard } from '../app/tutorial.js';
 import { t } from '../text/i18n.js';
 import { drawPanel, wrapLines } from './ui.js';
 
@@ -122,12 +122,12 @@ function drawPointer(ctx, app, target, time) {
 
 /** The card, with the game's view. */
 export function drawTutorialCard(ctx, font, app) {
-    const step = tutorialStep(app);
+    const step = shownStep(app);
     if (step) drawCard(ctx, font, app, step);
 }
 
 /** The ring and the arrow, over everything but the answers to a press. */
 export function drawTutorialPointer(ctx, app, time) {
-    const target = tutorialStep(app)?.target;
+    const target = shownStep(app)?.target;
     if (target) drawPointer(ctx, app, target, time);
 }

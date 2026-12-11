@@ -38,8 +38,14 @@ export const SIDE = Object.freeze({
     info: Object.freeze({ x: 942, y: 476, w: 330, h: 236 }),
 });
 
-/** The big panels (forge, tower, codex) over the valley. */
+/** The big panels (the forge, a tower) over the valley. */
 export const PANEL = Object.freeze({ x: 36, y: 36, w: 864, h: 648 });
+
+/** A page over the whole screen (the valley and the column), read and not played beside: the codex, how to play. */
+export const SHEET = Object.freeze({ x: 24, y: 24, w: 1232, h: 672 });
+
+/** The codex, a sheet. */
+export const CODEX = SHEET;
 
 /** The message at the top of the valley, waiting to be closed. */
 export const NOTICE = Object.freeze({ x: 108, y: 10, w: 720, h: 84 });

@@ -19,9 +19,9 @@ import { DEFAULT_LANGUAGE, nextLanguage, setLanguage, t, worldName } from '../te
 
 /**
  * The game as the player meets it: the world (sim/), the screen's own state
- * (app/uiState.js), and the way presses and keys turn into actions. It runs
- * the world while nothing stops it, hands the world's events to the effects
- * and the sound, and keeps the game saved.
+ * (app/uiState.js), and the way presses (and Esc, a step back) turn into
+ * actions. It runs the world while nothing stops it, hands the world's events
+ * to the effects and the sound, and keeps the game saved.
  *
  * Its parts come from js/main.js: `effects` (what to draw for the events),
  * `audio` (`play(name)`), `display` (the full screen, where there is one),
@@ -443,24 +443,6 @@ export class App {
         const own = SCREENS[entry.id].back;
         const took = own ? own(this, entry) : this.closeScreen();
         if (took) this.cue('back');
-    }
-
-    /**
-     * A key: the front screen's, if it has one for it; Enter presses a menu's
-     * main button (never in the game, where it could build by mistake).
-     * @param {string} code KeyboardEvent.code
-     */
-    key(code) {
-        const entry = top(this.ui.nav);
-        const action = SCREENS[entry.id].keys?.(this, entry)[code];
-        if (action) perform(this, action);
-        else if ((code === 'Enter' || code === 'NumpadEnter') && entry.id !== 'play') this.#pressMain();
-    }
-
-    /** The one main (primary) button of the front screen, when there is just one. */
-    #pressMain() {
-        const main = this.widgets().filter((w) => w.style === 'primary' && w.enabled !== false && w.kind === 'button');
-        if (main.length === 1) perform(this, main[0].action);
     }
 
     /** The view moves towards the turn asked for, at a steady pace; paused or not, as it is only the view. */

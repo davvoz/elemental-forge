@@ -194,11 +194,11 @@ test('the full screen: a switch in the settings, kept; greyed and saying why whe
     assert.ok(none.ui.toasts.some((t) => t.text.length > 0), 'it says why');
 });
 
-test('the home: continue where the game was left, or a new one; Enter presses the main button', () => {
+test('the home: continue where the game was left, or a new one, as its main button', () => {
     const slots = allSlots();
     const { app } = makeApp(slots);
     assert.ok(!app.widgets().some(byAction('continue')), 'nothing to continue at first');
-    app.key('Enter');
+    pressWidget(app, (w) => w.style === 'primary');
     assert.equal(app.screen, 'worlds', 'with no game, the main button is a new one');
     app.newGame('valley');
     app.state.wave.number = 4;
@@ -207,7 +207,7 @@ test('the home: continue where the game was left, or a new one; Enter presses th
     assert.equal(again.screen, 'home');
     const resume = again.widgets().find(byAction('continue'));
     assert.match(resume.detail, /Ember Vale · Wave 4 \/ 15/);
-    again.key('Enter');
+    pressWidget(again, (w) => w.style === 'primary');
     assert.equal(again.screen, 'play');
     assert.equal(again.state.wave.number, 4);
 });
@@ -295,21 +295,19 @@ test('the settings: sound, volume, hints and language are kept; wiping the progr
     assert.ok(!app.widgets().some(byAction('continue')));
 });
 
-test('how to play: a page at a time, by tab, button or arrow key; the last one goes back', () => {
+test('how to play: a page at a time, by tab or button; the last one goes back', () => {
     const { app } = makeApp(allSlots());
     pressWidget(app, byAction('go', { screen: 'howto' }));
     assert.equal(app.ui.howtoPage, 0);
     assert.equal(app.widgets().find((w) => w.id === 'howtoPrev').enabled, false);
-    app.key('ArrowLeft');
-    assert.equal(app.ui.howtoPage, 0, 'not before the first');
-    app.key('ArrowRight');
+    pressWidget(app, (w) => w.id === 'howtoNext');
     pressWidget(app, (w) => w.id === 'howtoNext');
     assert.equal(app.ui.howtoPage, 2);
     pressWidget(app, (w) => w.id === `howtoTab:${HOWTO_PAGES.at(-1)}`);
-    app.key('ArrowRight');
-    assert.equal(app.ui.howtoPage, HOWTO_PAGES.length - 1, 'not past the last');
-    app.key('Enter');
-    assert.equal(app.screen, 'home', 'Enter on the last page: got it');
+    assert.equal(app.ui.howtoPage, HOWTO_PAGES.length - 1);
+    assert.ok(!app.widgets().some((w) => w.id === 'howtoNext'), 'nothing past the last');
+    pressWidget(app, (w) => w.id === 'howtoDone');
+    assert.equal(app.screen, 'home', 'the last page: got it');
 });
 
 test('the Codex from the home shows what every game found, and closes back to the home', () => {

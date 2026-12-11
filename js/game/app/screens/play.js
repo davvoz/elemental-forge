@@ -6,10 +6,11 @@ import { materialName, t } from '../../text/i18n.js';
 import { button, gated, icon, pin } from '../controls.js';
 import { describe, shortfallText } from '../describe.js';
 import {
-    ANCHOR, NOTICE, NOTICE_CLOSE_ALL, PANEL, PAUSE_BAR, SIDE, STORE_PAGE, TOWER_SLOT_Y, TURN_LEFT, TURN_RIGHT, bottomButtons, slotRects, storeCell,
+    ANCHOR, CODEX, NOTICE, NOTICE_CLOSE_ALL, PANEL, PAUSE_BAR, SIDE, STORE_PAGE, TOWER_SLOT_Y, TURN_LEFT, TURN_RIGHT, bottomButtons, slotRects, storeCell,
 } from '../layout.js';
 import { tutorialWidgets } from '../tutorial.js';
 import { inSlots, placeInForge, placeInTower, storeOrder } from '../uiState.js';
+import { closeButton } from './common.js';
 
 /**
  * The game: the column on the right (the wave, the forge, the stores, what
@@ -90,20 +91,20 @@ function infoWidgets(app) {
     return info.buttons.map((b, i) => ({ ...button(`info:${i}`, rects[i], b.label, b.action, b.style ?? 'secondary', b.enabled ?? true), why: b.why ?? null }));
 }
 
-const closeButton = (action = { type: 'close' }) => icon('close', { x: PANEL.x + PANEL.w - 58, y: PANEL.y + 12, w: 44, h: 44 }, 'close', action);
+const CLOSE = Object.freeze({ type: 'close' });
 
 const CODEX_TABS = Object.freeze(['lore', 'enemies']);
 const TAB_W = 150;
 
 /** The codex's tabs (what was found, the enemies) and its close button (which does `close`: shuts the panel, or goes back). */
-export function codexWidgets(app, close = { type: 'close' }) {
-    const right = PANEL.x + PANEL.w - 70;
+export function codexWidgets(app, close = CLOSE) {
+    const right = CODEX.x + CODEX.w - 70;
     const tabs = CODEX_TABS.map((page, i) => {
-        const rect = { x: right - (CODEX_TABS.length - i) * (TAB_W + 8), y: PANEL.y + 10, w: TAB_W, h: 40 };
+        const rect = { x: right - (CODEX_TABS.length - i) * (TAB_W + 8), y: CODEX.y + 10, w: TAB_W, h: 40 };
         const label = t(page === 'lore' ? 'codex.tabLore' : 'codex.tabEnemies');
         return button(`codexTab:${page}`, rect, label, { type: 'codexPage', page }, app.ui.codexPage === page ? 'chosen' : 'secondary');
     });
-    return [...tabs, closeButton(close)];
+    return [...tabs, closeButton(CODEX, close)];
 }
 
 function forgeWidgets(app) {
@@ -120,7 +121,7 @@ function forgeWidgets(app) {
         button('forgeClear', clear, t('button.clear'), { type: 'clearForge' }, 'secondary', filled.length > 0),
         gated('fuse', once, t('button.fuse'), { type: 'fuse', times: 1 }, 'forge', short(1)),
         gated('fuse5', many, t('button.fuse5'), { type: 'fuse', times: 5 }, 'secondary', short(5)),
-        closeButton(),
+        closeButton(PANEL, CLOSE),
     ];
 }
 
@@ -139,7 +140,7 @@ function towerWidgets(app) {
         })),
         button('towerClear', clear, t('button.clear'), { type: 'clearTower' }, 'secondary', ids.some(Boolean)),
         gated('build', build, t('button.buildTower'), { type: 'buildTower' }, 'primary', why),
-        closeButton(),
+        closeButton(PANEL, CLOSE),
     ];
 }
 
@@ -158,16 +159,16 @@ function valleyWidgets(app) {
     return [icon('turnLeft', TURN_LEFT, 'turnLeft', { type: 'turn', delta: -1 }), icon('turnRight', TURN_RIGHT, 'turnRight', { type: 'turn', delta: 1 }), ...pin(list, ANCHOR.middle)];
 }
 
-/** The open panel's, over the valley's middle. */
+/** The open panel's (the forge's, a tower's), over the valley's middle; with none, the valley's. */
 function panelWidgets(app) {
     if (app.ui.panel === 'forge') return pin(forgeWidgets(app), ANCHOR.middle);
     if (app.ui.panel === 'tower') return pin(towerWidgets(app), ANCHOR.middle);
-    if (app.ui.panel === 'codex') return pin(codexWidgets(app), ANCHOR.middle);
     return valleyWidgets(app);
 }
 
-/** The widgets of the game's screen, the topmost last. */
+/** The widgets of the game's screen, the topmost last; the codex's alone while it covers the screen. */
 function widgets(app) {
+    if (app.ui.panel === 'codex') return pin(codexWidgets(app), ANCHOR.middle);
     const list = [...pin(headerWidgets(app), ANCHOR.right), ...pin(storeWidgets(app), ANCHOR.right), ...panelWidgets(app)];
     if (app.ui.panel !== 'forge' && app.ui.panel !== 'tower') list.push(...pin(infoWidgets(app), ANCHOR.right));
     list.push(...tutorialWidgets(app));
@@ -182,16 +183,5 @@ function back(app) {
     return true;
 }
 
-/** The keys, while nothing stands over the game. */
-const keys = () => ({
-    Space: { type: 'pause' },
-    KeyF: { type: 'openForge' },
-    KeyC: { type: 'openCodex' },
-    KeyS: { type: 'speed' },
-    KeyN: { type: 'callWave' },
-    KeyQ: { type: 'turn', delta: -1 },
-    KeyE: { type: 'turn', delta: 1 },
-});
-
 /** @type {import('./index.js').Screen} */
-export const PLAY = Object.freeze({ anchor: ANCHOR.left, widgets, back, keys });
+export const PLAY = Object.freeze({ anchor: ANCHOR.left, widgets, back });

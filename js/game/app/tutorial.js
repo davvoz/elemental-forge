@@ -164,6 +164,11 @@ export function tutorialStep(app) {
     };
 }
 
+/** The step the screen shows: none while the codex covers it (the guide waits under it). @returns {Step|null} */
+export function shownStep(app) {
+    return app.ui.panel === 'codex' ? null : tutorialStep(app);
+}
+
 /** Where the card stands: in the valley's corner, or over the column's bottom while the forge or a tower is open. @returns {{rect: Rect, anchor: number}} */
 export function tutorialCard(app) {
     const over = app.ui.panel === 'forge' || app.ui.panel === 'tower';
@@ -172,7 +177,7 @@ export function tutorialCard(app) {
 
 /** The card's buttons: "Next" on a step that only tells, and always the way out. */
 export function tutorialWidgets(app) {
-    const step = tutorialStep(app);
+    const step = shownStep(app);
     if (!step) return [];
     const { rect, anchor } = tutorialCard(app);
     const last = step.number === step.total;

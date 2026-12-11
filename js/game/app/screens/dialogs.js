@@ -36,7 +36,6 @@ export const PAUSE = Object.freeze({
         TO_HOME,
     ]),
     back: (app) => app.resume(),
-    keys: () => ({ Space: { type: 'resume' } }),
 });
 
 /** @type {import('./index.js').Screen} */

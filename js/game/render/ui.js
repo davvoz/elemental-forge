@@ -165,26 +165,6 @@ export function drawChip(ctx, font, chip, x, y, size = 11) {
     return w;
 }
 
-/**
- * A key on a keyboard, its letter on it: a pale top over a darker lip.
- * @param {{w?: number, h?: number, size?: number}} [shape] its width, its height with the lip, the letter's size
- */
-export function drawKeycap(ctx, font, label, x, y, { w = 52, h = 50, size = 18 } = {}) {
-    const lip = Math.round(h / 10);
-    const radius = h / 5;
-    ctx.save();
-    ctx.fillStyle = '#bdae96';
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, radius);
-    ctx.fill();
-    ctx.fillStyle = '#efe7da';
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h - lip, radius);
-    ctx.fill();
-    ctx.restore();
-    font.draw(ctx, label, x + w / 2, y + Math.floor((h - lip - size) / 2), { size, color: INK, align: 'center', outline: null, maxWidth: w - 8 });
-}
-
 /** Chips in rows within a width. Returns the height used. @param {Chip[]} chips */
 export function drawChips(ctx, font, chips, x, y, maxWidth, size = 11) {
     let cx = x;
@@ -236,6 +216,21 @@ export function drawPropertyBars(ctx, font, props, x, y, width, { rowH = 22, gho
 export function drawBar(ctx, x, y, w, h, fraction, colour = PALETTE.hp) {
     box(ctx, x, y, w, h, h / 2, PALETTE.hpLost, { line: 2 });
     if (fraction > 0) box(ctx, x, y, Math.max(h, w * Math.min(1, fraction)), h, h / 2, colour, { line: 2 });
+}
+
+/** A rounded box: filled, and edged with a hairline if `edge` is given. */
+export function roundBox(ctx, x, y, w, h, radius, fill, edge = null) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (edge) {
+        ctx.strokeStyle = edge;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    }
+    ctx.restore();
 }
 
 /** Splits a text into lines that fit a width. */

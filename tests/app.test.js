@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { perform } from '../js/game/app/actions.js';
-import { costChips, describe, enemyCard, frameText } from '../js/game/app/describe.js';
+import { costChips, describe, enemyCard, frameText, reactionCard } from '../js/game/app/describe.js';
+import { REACTION } from '../js/game/config/reactions.js';
 import { messagesFor } from '../js/game/app/messages.js';
 import { hintFor } from '../js/game/app/hints.js';
 import { towerCost } from '../js/game/sim/commands.js';
@@ -117,17 +118,17 @@ test('a greyed Build button says why: a slot still empty, or what the stores lac
     assert.equal(app.widgets().find(byAction('buildTower')).enabled, true);
 });
 
-test('while a wave is on, the call is grey and says why; the N key is refused the same way', () => {
+test('while a wave is on, the call is grey and says why', () => {
     const { app } = makeApp();
     app.newGame();
     const call = () => app.widgets().find((w) => w.id === 'call');
     assert.equal(call().enabled, true);
-    app.key('KeyN');
+    pressWidget(app, (w) => w.id === 'call');
     assert.equal(app.state.wave.number, 1);
     assert.equal(call().enabled, false);
     pressWidget(app, (w) => w.id === 'call');
     assert.equal(app.ui.toasts.at(-1).text, 'You can call the next wave once this one is over.');
-    app.key('KeyN');
+    perform(app, { type: 'callWave' });
     assert.equal(app.state.wave.number, 1, 'not two at once');
     app.state.wave.spawns = [];
     app.state.enemies = [];
@@ -137,7 +138,7 @@ test('while a wave is on, the call is grey and says why; the N key is refused th
 test('paused, the world waits but the player still forges and builds', () => {
     const { app } = makeApp();
     app.newGame();
-    app.key('KeyN');
+    pressWidget(app, (w) => w.id === 'call');
     for (let i = 0; i < 60 * 8; i++) app.update(1 / 60);
     const site = firstSite(app);
     pressWidget(app, byAction('pause'));
@@ -191,7 +192,7 @@ test('messages wait until closed: one at a time, the same one counts up, close o
 test('back closes the panel, then drops the selection, then opens the pause, which stops the world', () => {
     const { app } = makeApp();
     app.newGame();
-    app.key('KeyF');
+    pressWidget(app, byAction('openForge'));
     assert.equal(app.ui.panel, 'forge');
     app.back();
     assert.equal(app.ui.panel, null);
@@ -203,7 +204,7 @@ test('back closes the panel, then drops the selection, then opens the pause, whi
     const tick = app.state.tick;
     app.update(1);
     assert.equal(app.state.tick, tick);
-    app.key('Space');
+    pressWidget(app, byAction('resume'));
     assert.equal(app.screen, 'play');
     assert.equal(app.ui.paused, false);
     app.update(1 / 60);
@@ -229,9 +230,9 @@ test('the game and the sound setting survive a reload', () => {
 test('three minutes of play at top speed run clean and keep the messages few', () => {
     const { app } = makeApp();
     app.newGame();
-    app.key('KeyS');
+    pressWidget(app, byAction('speed'));
     assert.equal(app.ui.speed, 2);
-    app.key('KeyN');
+    pressWidget(app, (w) => w.id === 'call');
     for (let i = 0; i < 60 * 180; i++) {
         app.update(1 / 60);
         assert.ok(app.ui.toasts.length <= 4 && app.ui.notices.length <= 12);
@@ -325,8 +326,8 @@ test('the valley turns a quarter at a time, eases there, still picks the right t
     assert.notDeepEqual(after, before);
     tap(app, after);
     assert.deepEqual(app.ui.selection, { kind: 'tile', x: site.x, y: site.y });
-    app.key('KeyQ');
-    app.key('KeyQ');
+    pressWidget(app, (w) => w.id === 'turnLeft');
+    pressWidget(app, (w) => w.id === 'turnLeft');
     assert.equal(app.ui.turn, -1);
     assert.equal(slots.settingsSlot.value.turn, 3);
     const { app: again } = makeApp(slots);
@@ -472,15 +473,30 @@ test('the codex has a page of enemies: weaknesses, and who smashes buildings', (
     assert.equal(app.ui.codexPage, 'enemies');
     const pictures = (list) => list.map((c) => `${c.icon} ${c.text}`);
     const golem = enemyCard('golem');
-    assert.deepEqual(pictures(golem.threats), ['hammer 8', 'clock 0.50/s', 'target 1.3'], 'how it smashes, read as a tower is');
-    assert.deepEqual(pictures(golem.hp), ['heart 220', 'up +30%', 'heart -4']);
-    assert.equal(enemyCard('slime').threats.length, 0);
-    assert.deepEqual(pictures(enemyCard('wisp').threats), ['wing Flies']);
-    const colossus = enemyCard('colossus');
-    assert.equal(pictures(colossus.chips)[0], 'star ×1', 'with no weakness, what it takes in full shows instead');
-    assert.equal(pictures(colossus.chips).at(-1), 'shield 5');
+    assert.deepEqual(pictures(golem.smash), ['hammer 8', 'clock 0.50/s', 'target 1.3'], 'how it smashes, read as a tower is');
+    assert.deepEqual(golem.stats.map((s) => `${s.icon} ${s.value}`), ['heart 220', 'shield 4', 'heart -4'], 'health, armour, what it takes from the Heart');
+    assert.deepEqual(enemyCard('slime').stats.map((s) => s.icon), ['heart', 'heart'], 'no armour, no armour block');
+    assert.equal(enemyCard('slime').smash.length, 0);
+    const wisp = enemyCard('wisp');
+    assert.equal(wisp.flying, true);
+    assert.equal(wisp.smash.length, 0);
+    const slime = enemyCard('slime');
+    assert.deepEqual(slime.taken.map((c) => c.damage), ['physical', 'fire', 'cold', 'shock', 'poison', 'arcane'], 'the same columns on every card');
+    assert.deepEqual(slime.taken.map((c) => c.verdict), ['resists', 'weak', 'even', 'even', 'resists', 'even']);
+    assert.equal(wisp.taken[0].verdict, 'immune');
+    assert.equal(enemyCard('colossus').taken.find((c) => c.damage === 'arcane').text, '×1');
     pressWidget(app, byAction('codexPage', { page: 'lore' }));
     assert.equal(app.ui.codexPage, 'lore');
+});
+
+test('the codex draws a reaction as a recipe; one not found keeps only how many properties it takes', () => {
+    const steam = reactionCard(REACTION.steam, true);
+    assert.deepEqual([steam.needs, steam.makes, steam.strongest], [['heat', 'flow'], ['pressure'], false]);
+    assert.equal(steam.name, 'Steam');
+    assert.deepEqual(reactionCard(REACTION.thaw, true).makes, [], 'they cancel out: nothing made');
+    assert.equal(reactionCard(REACTION.focus, true).strongest, true, 'the strongest property grows');
+    const hidden = reactionCard(REACTION.steam, false);
+    assert.deepEqual([hidden.needs, hidden.makes, hidden.name], [[null, null], [], undefined]);
 });
 
 test('an enemy\'s card is pictures: health, what it takes from the Heart, weaknesses first', () => {

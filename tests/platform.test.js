@@ -287,6 +287,11 @@ describe('CrazyGamesPlatform', () => {
         assert.deepEqual(heard, [true, false]);
     });
 
+    it('has a full-screen button of its own: the game offers none', () => {
+        assert.equal(new CrazyGamesPlatform(fakeSdk(), { savePrefix: 't.' }).hasOwnFullscreen, true);
+        assert.equal(new LocalPlatform({ savePrefix: 't.', store: new LocalStore('t.', memoryStorage()) }).hasOwnFullscreen, false);
+    });
+
     it('falls back to a desktop when the SDK knows no device', () => {
         const sdk = { ...fakeSdk(), user: { systemInfo: { locale: 'en-US', device: { type: 'console' } } } };
         assert.equal(new CrazyGamesPlatform(sdk, { savePrefix: 't.' }).systemInfo().device, 'desktop');

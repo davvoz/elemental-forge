@@ -68,6 +68,17 @@ function reportGameplay(platform, app) {
     else platform.gameplayStart();
 }
 
+/**
+ * The game's own full screen, where the platform has none of its own (on
+ * CrazyGames the site's button is the only one): the switch in the settings,
+ * and on a phone full screen at a touch.
+ */
+function createDisplay(platform) {
+    if (platform.hasOwnFullscreen) return { fullscreen: null, display: { canFullscreen: false, offered: false, setFullscreen() {} } };
+    const fullscreen = new Fullscreen(document);
+    return { fullscreen, display: { canFullscreen: fullscreen.supported, setFullscreen: (on) => fullscreen.set(on) } };
+}
+
 /** The two faces, loaded before the first frame: the title's and the body's. */
 async function loadFonts() {
     await Promise.all([
@@ -89,8 +100,7 @@ async function main(canvas) {
     const fonts = await loadFonts();
     const viewport = new Viewport(WORLD, { maxWidth: MAX_WIDTH });
     const touch = isTouchDevice(platform);
-    const fullscreen = new Fullscreen(document);
-    const display = { canFullscreen: fullscreen.supported, setFullscreen: (on) => fullscreen.set(on) };
+    const { fullscreen, display } = createDisplay(platform);
     const effects = new Effects();
     const pointer = new Pointer(canvas);
     const audio = createAudio(pointer, platform);
@@ -105,7 +115,7 @@ async function main(canvas) {
     });
     // a phone goes (back) to the full screen at a touch lifted: browsers allow it only then
     document.addEventListener('pointerup', (event) => {
-        if (touch && event.pointerType !== 'mouse' && app.settings.fullscreen) fullscreen.enter();
+        if (fullscreen && touch && event.pointerType !== 'mouse' && app.settings.fullscreen) fullscreen.enter();
     }, { capture: true });
     const renderer = new Renderer(canvas, viewport, fonts, effects);
 

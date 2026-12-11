@@ -80,7 +80,8 @@ export class App {
      * @param {{gameSlot: Slot, settingsSlot: Slot, progressSlot?: Slot}} slots
      * @param {{language?: string, openAll?: boolean, touch?: boolean}} [options] `openAll`: every world playable, to try them (nothing is saved as won); `touch`: a phone or a tablet (full screen at first)
      * @typedef {{load: Function, save: Function}} Slot
-     * @typedef {{canFullscreen: boolean, setFullscreen: (on: boolean) => void}} Display
+     * @typedef {{canFullscreen: boolean, setFullscreen: (on: boolean) => void, offered?: boolean}} Display
+     *   `offered: false`: the platform has a full screen of its own (CrazyGames), the game shows no switch for it
      */
     constructor({ effects, audio, display = NO_DISPLAY }, { gameSlot, settingsSlot, progressSlot = memorySlot() }, { language = DEFAULT_LANGUAGE, openAll = false, touch = false } = {}) {
         this.openAll = openAll;
@@ -113,6 +114,11 @@ export class App {
     /** The valley on this screen (wider on a long one). */
     get map() {
         return mapArea(this.width);
+    }
+
+    /** Does the game have a full-screen switch at all? Not where the platform has its own (CrazyGames). */
+    get offersFullscreen() {
+        return this.#display.offered !== false;
     }
 
     /** Can this screen go full screen (a phone's browser, most computers'; not an iPhone's)? */

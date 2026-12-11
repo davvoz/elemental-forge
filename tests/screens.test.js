@@ -5,6 +5,7 @@ import { MAX_WIDTH, PANEL, SIDE, WORLD } from '../js/game/app/layout.js';
 import { close, createNav, open, restart, root, settle, shows, top } from '../js/game/app/nav.js';
 import { SCREENS } from '../js/game/app/screens/index.js';
 import { HOWTO_PAGES } from '../js/game/app/screens/howto.js';
+import { settingsRows } from '../js/game/app/screens/settings.js';
 import { visibleLayers } from '../js/game/app/widgets.js';
 import { VIEWS } from '../js/game/render/screens/index.js';
 import { LANGUAGES, setLanguage } from '../js/game/text/i18n.js';
@@ -156,6 +157,21 @@ test('a phone held upright: the game waits, presses do nothing, until it is turn
     app.resize(WORLD.width, false);
     app.update(1 / 60);
     assert.ok(app.state.tick > time, 'turned, it goes on');
+});
+
+test('no full-screen switch where the platform has its own (CrazyGames): the row is left out, the rest moves up', () => {
+    const calls = [];
+    const display = { canFullscreen: false, offered: false, setFullscreen: (on) => calls.push(on) };
+    const app = new App({ effects: { add() {}, update() {} }, audio: { play() {}, setMuted() {} }, display }, allSlots(), { touch: true });
+    app.openScreen('settings');
+    assert.equal(app.offersFullscreen, false);
+    assert.ok(!app.widgets().some((w) => w.id === 'fullscreen'));
+    assert.ok(!settingsRows(app).includes('fullscreen'));
+    const own = new App({ effects: { add() {}, update() {} }, audio: { play() {}, setMuted() {} }, display: { ...display, offered: true } }, allSlots());
+    own.openScreen('settings');
+    const hintsAt = (a) => a.widgets().find((w) => w.id === 'hints').rect.y;
+    assert.ok(hintsAt(app) < hintsAt(own), 'the hints take the empty row');
+    assert.deepEqual(calls, [], 'nothing asked of the browser');
 });
 
 test('the full screen: a switch in the settings, kept; greyed and saying why where the browser has none', () => {

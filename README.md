@@ -70,7 +70,9 @@ one canvas, with all the art drawn in code. The layout is landscape,
 1280×720, scaled to fit. A longer screen (a phone's) gets a wider world
 instead of black bars, up to 1760×720: the valley takes the width added,
 and the field is drawn bigger to fill it.
-On a phone the game goes full screen at the first touch (a switch in the
+On a phone the game goes full screen at the first touch (not on CrazyGames,
+whose page has its own full-screen button: there the game has no switch
+for it and never asks the browser; elsewhere a switch in the
 settings turns it off; an iPhone's Safari has no full screen) and asks to
 be turned when held upright.
 

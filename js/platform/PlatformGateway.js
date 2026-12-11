@@ -19,6 +19,8 @@
  * @typedef {Object} PlatformGateway
  * @property {string} name for the logs
  * @property {SaveStore} store
+ * @property {boolean} hasOwnFullscreen the platform's page has a full-screen button of its
+ *   own (CrazyGames): the game then offers none, nor goes full screen by itself
  * @property {() => SystemInfo} systemInfo
  * @property {(listener: (muted: boolean) => void) => void} onMuteChange the platform's own
  *   mute: it wins over the game's sound switch. Called at once with the current value.

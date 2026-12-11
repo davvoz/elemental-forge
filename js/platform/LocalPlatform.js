@@ -16,6 +16,7 @@ import { LocalStore } from './stores.js';
 export class LocalPlatform {
     name = 'local';
     store;
+    hasOwnFullscreen = false;
     #query;
 
     /**

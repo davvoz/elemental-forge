@@ -47,7 +47,13 @@ export function dialogButtons(rect, count) {
 }
 
 /** The settings: a panel of rows, a name on the left and its control on the right. */
-export const SETTINGS = Object.freeze({ x: 300, y: 128, w: 680, h: 476, rowY: 146, row: 66, pad: 30 });
+export const SETTINGS = Object.freeze({ x: 300, y: 128, w: 680, rowY: 146, row: 66, pad: 30 });
+
+/** The settings' panel round `count` rows: as much room below the last as above the first. @returns {Rect} */
+export function settingsPanel(count) {
+    const { x, y, w, rowY, row } = SETTINGS;
+    return { x, y, w, h: 2 * (rowY - y) + count * row };
+}
 
 /** The settings' `i`th row. @returns {Rect} */
 export function settingsRow(i) {

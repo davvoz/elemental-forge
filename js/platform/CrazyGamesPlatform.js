@@ -18,6 +18,8 @@ const GAMEPLAY_GAP_MS = 1000;
 export class CrazyGamesPlatform {
     name = 'crazygames';
     store;
+    /** the site's own button: a game's full-screen button is not allowed there */
+    hasOwnFullscreen = true;
     #sdk;
     /** what the SDK was last told, and what the game wants now */
     #sentPlaying = false;

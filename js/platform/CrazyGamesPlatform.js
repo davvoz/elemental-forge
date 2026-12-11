@@ -72,6 +72,14 @@ export class CrazyGamesPlatform {
         this.#wantGameplay(false);
     }
 
+    happytime() {
+        this.#call('happytime', () => this.#sdk.game.happytime());
+    }
+
+    reportCompletion(percent) {
+        this.#call('completion', () => this.#sdk.game.reportGameCompletedPercentage(percent));
+    }
+
     /**
      * Start and stop reach the SDK at least a second apart: calls closer than
      * that are merged, and when the second is over only the latest state is

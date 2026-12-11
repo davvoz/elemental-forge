@@ -3,6 +3,7 @@ import { GameLoop } from './core/GameLoop.js';
 import { SaveSlot } from './core/SaveSlot.js';
 import { App } from './game/app/App.js';
 import { MAX_WIDTH, WORLD } from './game/app/layout.js';
+import { createProgressReport } from './game/app/report.js';
 import { SOUNDS } from './game/config/sounds.js';
 import { TICK_RATE } from './game/config/tuning.js';
 import { Effects } from './game/render/Effects.js';
@@ -141,11 +142,13 @@ async function main(canvas) {
     });
 
     const started = performance.now();
+    const reportProgress = createProgressReport(platform);
     const loop = new GameLoop({
         rate: TICK_RATE,
         tick: () => {
             app.update(1 / TICK_RATE);
             reportGameplay(platform, app);
+            reportProgress(app);
         },
         frame: () => renderer.draw(app, (performance.now() - started) / 1000),
     });

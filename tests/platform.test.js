@@ -194,8 +194,8 @@ describe('SaveSlot', () => {
 /** The SDK's game and user modules, recording the calls; `throwing` makes every call fail. */
 function fakeSdk({ throwing = false } = {}) {
     const calls = [];
-    const record = (name) => () => {
-        calls.push(name);
+    const record = (name) => (...args) => {
+        calls.push([name, ...args].join(':'));
         if (throwing) throw new Error(name);
     };
     let settingsListener = null;
@@ -212,6 +212,8 @@ function fakeSdk({ throwing = false } = {}) {
             gameplayStop: record('gameplayStop'),
             loadingStart: record('loadingStart'),
             loadingStop: record('loadingStop'),
+            happytime: record('happytime'),
+            reportGameCompletedPercentage: record('completed'),
         },
     };
 }
@@ -271,10 +273,21 @@ describe('CrazyGamesPlatform', () => {
                 platform.loadingStart();
                 platform.gameplayStart();
                 platform.loadingStop();
+                platform.happytime();
+                platform.reportCompletion(50);
             });
         } finally {
             console.warn = original;
         }
+    });
+
+    it('passes a celebration and the share of the game done to the SDK', () => {
+        const sdk = fakeSdk();
+        const platform = new CrazyGamesPlatform(sdk, { savePrefix: 't.' });
+        platform.reportCompletion(0);
+        platform.happytime();
+        platform.reportCompletion(33);
+        assert.deepEqual(sdk.calls, ['completed:0', 'happytime', 'completed:33']);
     });
 
     it('reads the system info and the platform mute, and hears the mute change', () => {

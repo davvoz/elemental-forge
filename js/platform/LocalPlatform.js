@@ -58,4 +58,12 @@ export class LocalPlatform {
     gameplayStop() {
         // no portal to tell
     }
+
+    happytime() {
+        // no portal to celebrate
+    }
+
+    reportCompletion() {
+        // no portal to tell
+    }
 }

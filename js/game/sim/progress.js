@@ -48,6 +48,17 @@ export function recordGame(progress, state) {
     return changed;
 }
 
+/**
+ * How much of the game is done, 0 to 100: the worlds won among those that
+ * can be played. A world added later lowers it, as there is more to do.
+ * @param {Progress} progress
+ */
+export function completedPercent(progress) {
+    const playable = WORLDS.filter((w) => !w.soon);
+    const won = playable.filter((w) => progress.won.includes(w.id)).length;
+    return playable.length ? Math.round((100 * won) / playable.length) : 0;
+}
+
 /** Can the world be played: open from the start, or the one before it won (and not still being made)? */
 export function isOpen(progress, world) {
     return !world.soon && (world.after === null || progress.won.includes(world.after));

@@ -28,6 +28,8 @@
  * @property {() => void} loadingStop
  * @property {() => void} gameplayStart the player is playing (again); repeated calls are ignored
  * @property {() => void} gameplayStop a break: a menu, the pause, a game's end; repeated calls are ignored
+ * @property {() => void} happytime a rare achievement (a world won the first time): the site celebrates it
+ * @property {(percent: number) => void} reportCompletion how much of the game is done, 0 to 100
  */
 
 /** Tells if a device type is a touch-first one (a phone or a tablet). @param {string} device */

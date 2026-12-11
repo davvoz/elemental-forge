@@ -2,13 +2,13 @@ import { HOWTO } from '../../app/menuLayout.js';
 import { HOWTO_PAGES } from '../../app/screens/howto.js';
 import { ENEMIES } from '../../config/enemies.js';
 import { BASE } from '../../config/materials.js';
-import { INK, PALETTE, TEXT } from '../../config/palette.js';
+import { PALETTE, TEXT } from '../../config/palette.js';
 import { combine, identify } from '../../sim/alchemy.js';
 import { towerSpec } from '../../sim/towerSpec.js';
 import { enemyName, materialName, t } from '../../text/i18n.js';
 import { drawMaterial } from '../MaterialArt.js';
 import { drawEnemyIcon, drawTower } from '../SpriteArt.js';
-import { drawPanel, wrapLines } from '../ui.js';
+import { drawKeycap, drawPanel, wrapLines } from '../ui.js';
 import { drawBackdrop, drawTopTitle } from './menuKit.js';
 import { drawWorldEmblem } from './worlds.js';
 
@@ -88,26 +88,11 @@ function drawDefend(ctx, font, time) {
     });
 }
 
-/** A key on a keyboard, its letter on it. */
-function keycap(ctx, font, label, x, y, w = 52) {
-    ctx.save();
-    ctx.fillStyle = '#bdae96';
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, 50, 10);
-    ctx.fill();
-    ctx.fillStyle = '#efe7da';
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, 45, 10);
-    ctx.fill();
-    ctx.restore();
-    font.draw(ctx, label, x + w / 2, y + 13, { size: 18, color: INK, align: 'center', outline: null, maxWidth: w - 8 });
-}
-
 function drawKeys(ctx, font) {
     const rows = [['F', 'C', 'S', 'N'], ['Q', 'E']];
-    rows.forEach((row, r) => row.forEach((key, i) => keycap(ctx, font, key, art.x + 76 + i * 64, art.y + 60 + r * 66)));
-    keycap(ctx, font, 'Space', art.x + 76, art.y + 192, 180);
-    keycap(ctx, font, 'Esc', art.x + 268, art.y + 192, 76);
+    rows.forEach((row, r) => row.forEach((key, i) => drawKeycap(ctx, font, key, art.x + 76 + i * 64, art.y + 60 + r * 66)));
+    drawKeycap(ctx, font, 'Space', art.x + 76, art.y + 192, { w: 180 });
+    drawKeycap(ctx, font, 'Esc', art.x + 268, art.y + 192, { w: 76 });
 }
 
 const ART = Object.freeze({ goal: drawGoal, gather: drawGather, forge: drawForgeArt, build: drawBuild, defend: drawDefend, keys: drawKeys });

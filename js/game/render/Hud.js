@@ -4,9 +4,9 @@ import { hintFor } from '../app/hints.js';
 import { tutorialStep } from '../app/tutorial.js';
 import { finalWave, holdingWaves } from '../sim/waves.js';
 import { ANCHOR, NOTICE, NOTICE_CLOSE_ALL, PAUSE_BAR, SIDE, TURN_RIGHT, pinned } from '../app/layout.js';
-import { drawEnemyIcon } from './SpriteArt.js';
+import { drawHelpCard } from './HelpCard.js';
+import { drawEnemyIcon, drawTower } from './SpriteArt.js';
 import { drawMaterial } from './MaterialArt.js';
-import { drawTower } from './SpriteArt.js';
 import { drawBar, drawChips, drawHeartIcon, drawPanel, drawPropertyBars, shiftedBy, wrapLines } from './ui.js';
 import { t } from '../text/i18n.js';
 
@@ -89,11 +89,19 @@ function drawInfoIcon(ctx, app, icon, x, y, time) {
     }
 }
 
+/** A price on one line: what it buys in gold, then its chips. Returns the height used. */
+function drawCostRow(ctx, font, row, x, y, width) {
+    font.draw(ctx, row.label, x, y + 3, { size: 13, color: TEXT.gold, outline: null });
+    const label = font.measure(ctx, row.label, 13) + 10;
+    return drawChips(ctx, font, row.chips, x + label, y, width - label, 11);
+}
+
 function drawRows(ctx, font, rows, x, top, width) {
     let y = top;
     for (const row of rows) {
         if (row.type === 'props') y += drawPropertyBars(ctx, font, row.props, x, y, width, { rowH: 19 }) + 4;
         else if (row.type === 'chips') y += drawChips(ctx, font, row.chips, x, y, width, 10) + 2;
+        else if (row.type === 'labelled') y += drawCostRow(ctx, font, row, x, y, width) + 4;
         else {
             for (const line of wrapLines(ctx, font, row.text, 12, width)) {
                 font.draw(ctx, line, x, y, { size: 12, color: row.colour ?? TEXT.body, outline: null });
@@ -109,12 +117,7 @@ function drawInfo(ctx, font, app, time) {
     drawPanel(ctx, info);
     const described = describe(app.state, app.ui.selection);
     if (!described) {
-        drawRows(ctx, font, [
-            { type: 'text', text: t('help.look') },
-            { type: 'text', text: t('help.forge'), colour: TEXT.gold },
-            { type: 'text', text: t('help.towers') },
-            { type: 'text', text: t('help.keys'), colour: TEXT.muted },
-        ], info.x + 16, info.y + 16, info.w - 32);
+        drawHelpCard(ctx, font, info, time);
         return;
     }
     const hasIcon = Boolean(described.icon);

@@ -1,17 +1,16 @@
-import { TEXT } from '../config/palette.js';
+import { DAMAGE_COLOURS, PALETTE, TEXT } from '../config/palette.js';
 import { ENEMIES } from '../config/enemies.js';
 import { HP_GROWTH } from '../config/waves.js';
 import { BASE_MATERIALS } from '../config/materials.js';
 import { DAMAGE_TYPES } from '../config/towers.js';
 import { COSTS, EXTRACT_EVERY, FRAME } from '../config/tuning.js';
-import { ranked } from '../sim/alchemy.js';
-import { frameCost, refundOf } from '../sim/commands.js';
+import { frameCost, refundOf, towerCost } from '../sim/commands.js';
 import { gridFor, tileAt } from '../sim/grid.js';
 import { missing } from '../sim/stock.js';
-import { coreOf, mechanismOf, structureOf } from '../sim/towerSpec.js';
+import { coreOf, mechanismOf, structureOf, towerSpec } from '../sim/towerSpec.js';
 import { openWays } from '../sim/waves.js';
 import { buildingAt, siteKind } from '../sim/world.js';
-import { damageName, enemyName, enemyText, fmt, materialName, mechanismName, nodeName, propertyText, t } from '../text/i18n.js';
+import { auraName, enemyName, enemyText, fmt, materialName, mechanismName, nodeName, t } from '../text/i18n.js';
 
 /**
  * Words for the screen: what the selected thing is, what it does, and what
@@ -19,7 +18,8 @@ import { damageName, enemyName, enemyText, fmt, materialName, mechanismName, nod
  * (a title, rows, buttons); the renderer lays them out.
  *
  * @typedef {{type: 'text', text: string, colour?: string} | {type: 'props', props: Record<string, number>}
- *   | {type: 'chips', chips: {text: string, colour: string}[]}} Row
+ *   | {type: 'chips', chips: Chip[]} | {type: 'labelled', label: string, chips: Chip[]}} Row
+ * @typedef {{text: string, colour: string, material?: object, icon?: string, short?: boolean}} Chip
  * @typedef {{label: string, action: object, style?: string, enabled?: boolean, why?: string|null}} InfoButton
  * @typedef {{title: string, colour?: string, icon?: object, rows: Row[], buttons: InfoButton[]}} Info
  */
@@ -38,39 +38,99 @@ export function shortfallText(state, cost) {
 }
 
 /**
- * A cost item by item, against the stores: "1 Wood" in green when there is
- * enough, "4 Stone (you have 2)" in red when not.
- * @returns {{text: string, colour: string, short: boolean}[]}
+ * A material's amount as a chip: its gem and the number, as in the stores.
+ * A material not known (no gem to show) keeps its name.
+ */
+function amountChip(state, id, words, colour) {
+    const material = state.materials[id];
+    return material ? { text: words, colour, material } : { text: `${words} ${id}`, colour };
+}
+
+/**
+ * A cost item by item, against the stores: the gem and "1" in green when
+ * there is enough, the gem and "2/4" (have/need) in red when not.
+ * @returns {Chip[]}
  */
 export function costChips(state, cost) {
     return Object.entries(cost).map(([id, n]) => {
         const have = state.stock[id] ?? 0;
-        const name = state.materials[id] ? materialName(state.materials[id]) : id;
         const short = have < n;
-        return { text: short ? t('tower.short', { n, name, have }) : `${n} ${name}`, colour: short ? TEXT.bad : TEXT.good, short };
+        return { ...amountChip(state, id, short ? `${have}/${n}` : `${n}`, short ? TEXT.bad : TEXT.good), short };
     });
 }
 
-/** Where the frame's price comes from: its base, and how it grows with the towers standing. */
+/** How the frame's price grows with the towers standing. */
 export function frameText(state) {
-    const towers = state.buildings.filter((b) => b.kind === 'tower').length;
     const name = materialName(state.materials[FRAME.material]);
-    return t('tower.frame', { base: FRAME.base, name, every: FRAME.framePer, towers });
+    return t('tower.frame', { name, every: FRAME.framePer });
 }
 
-/** A damage split as words: "60% fire, 40% physical". @param {Record<string, number>} split */
-export function splitText(split) {
-    return Object.entries(split).map(([k, v]) => `${Math.round(v * 100)}% ${damageName(k)}`).join(', ');
+/** Each kind of damage's picture, the same on a tower's damage and on an enemy's weaknesses. */
+export const DAMAGE_ICONS = Object.freeze({ physical: 'rock', fire: 'flame', cold: 'snow', shock: 'bolt', poison: 'skull', arcane: 'star' });
+
+/** A damage split as chips in the damage's colours, its picture and its share: rock "87%", bolt "13%". @param {Record<string, number>} split @returns {Chip[]} */
+export function damageChips(split) {
+    return Object.entries(split).map(([k, v]) => ({ icon: DAMAGE_ICONS[k], text: `${Math.round(v * 100)}%`, colour: DAMAGE_COLOURS[k] }));
+}
+
+const STAT = TEXT.body;
+/** A tower's numbers as icons: damage a hit, hits a second, range; splash and chain when it has them. @returns {Chip[]} */
+export function statChips(spec) {
+    const list = [
+        { icon: 'sword', text: fmt(spec.damage, 1), colour: STAT },
+        { icon: 'clock', text: `${fmt(spec.rate, 2)}/s`, colour: STAT },
+        { icon: 'target', text: fmt(spec.range, 1), colour: STAT },
+    ];
+    if (spec.splash) list.push({ icon: 'burst', text: fmt(spec.splash, 1), colour: STAT });
+    if (spec.chain) list.push({ icon: 'link', text: `+${spec.chain}`, colour: STAT });
+    return list;
+}
+
+/** As many decimals as a number shown before as it came (`${n}`) needs: 0.5 keeps one, 2 none. */
+export const decimals = (n) => (Number.isInteger(n) ? 0 : String(n).split('.')[1].length);
+
+/**
+ * How a body holds up, as chips: a heart and its health, a plus and how
+ * much it heals a second, a flame if it can catch fire.
+ * @param {{hp: number, regen: number, flammable: boolean}} body
+ * @returns {Chip[]}
+ */
+export function toughChips(body) {
+    const list = [{ icon: 'heart', text: String(body.hp), colour: PALETTE.hp }];
+    if (body.regen) list.push({ icon: 'plus', text: `${fmt(body.regen, decimals(body.regen))}/s`, colour: '#6cd65a' });
+    if (body.flammable) list.push({ icon: 'flame', text: t('legend.burns'), colour: '#ff6b2c' });
+    return list;
+}
+
+/**
+ * A body (a structure, or a whole tower) as chips: how it holds up, then
+ * what else it does: links, its auras.
+ * @param {{hp: number, regen: number, flammable: boolean, linkable: boolean, aura: Record<string, number>}} body
+ * @returns {Chip[]}
+ */
+export function bodyChips(body) {
+    const list = toughChips(body);
+    if (body.linkable) list.push({ text: t('spec.links'), colour: '#e8a33d' });
+    for (const [k, v] of Object.entries(body.aura)) if (v > 0) list.push({ text: t('spec.aura', { name: auraName(k), v: fmt(v, decimals(v)) }), colour: TEXT.reaction });
+    return list;
+}
+
+/** Health now against the most, after a heart; a flame and orange while it burns. @returns {Chip} */
+function healthChip(hp, max, burning = false) {
+    return { icon: burning ? 'flame' : 'heart', text: `${Math.ceil(hp)}/${max}`, colour: burning ? '#ff6b2c' : PALETTE.hp };
 }
 
 const text = (words, colour) => ({ type: 'text', text: words, colour });
 const chips = (list) => ({ type: 'chips', chips: list });
+/** Chips on one line after a word in gold saying what they are. */
+const labelled = (label, list) => ({ type: 'labelled', label, chips: list });
+/** What something costs, on one line: its name, then the chips. */
+const costRow = (state, label, cost) => labelled(label, costChips(state, cost));
 /** A button for something with a price: greyed while the stores fall short, and saying what they lack. */
 const priced = (state, cost, label, action, style) => {
     const why = shortfallText(state, cost);
     return { label, action, style, enabled: !why, why };
 };
-const health = (hp, max) => t('info.health', { hp: Math.ceil(hp), max });
 
 const EFFECT_COLOURS = Object.freeze({ burn: '#ff6b2c', chill: '#a8e6ff', soak: '#3f9df5', oil: '#7b5236', poison: '#6cd65a', stun: '#ffd93b', knock: '#a08472', crit: '#6fe3f2' });
 /** How each effect's number is written. */
@@ -89,114 +149,164 @@ export function effectChips(effects) {
 function describeMaterial(state, id) {
     const material = state.materials[id];
     const body = structureOf(material.props);
-    const strongest = ranked(material.props)[0];
     return {
         title: materialName(material),
         icon: { material: id },
         rows: [
             { type: 'props', props: material.props },
             text(t('info.mechanism', { name: mechanismName(mechanismOf(material.props).kind) }), TEXT.gold),
-            text(t('info.core', { kinds: splitText(coreOf(material.props).split) })),
-            text(t(body.flammable ? 'info.structureBurns' : 'info.structure', { hp: body.hp })),
-            text(strongest ? propertyText(strongest) : ''),
+            labelled(t('label.core'), damageChips(coreOf(material.props).split)),
+            labelled(t('label.structure'), bodyChips(body)),
         ],
         buttons: [],
     };
 }
 
-function resistChip(type, r) {
-    const name = damageName(type);
-    if (r === 0) return { text: t('info.immune', { type: name }), colour: TEXT.off };
-    return r > 1 ? { text: t('info.weak', { type: name }), colour: TEXT.good } : { text: t('info.resists', { type: name }), colour: TEXT.bad };
-}
+/** How a hit of a kind lands on an enemy: in green a weakness, in red a resistance, in grey nothing. */
+const VERDICT = Object.freeze({ weak: TEXT.good, resists: TEXT.bad, immune: TEXT.off });
+const ARMOUR_GREY = '#bcc4cf';
+const THREAT_RED = TEXT.bad;
+const FLYING_BLUE = '#cfe3ff';
+
+/** A damage multiplier as written: "×2", "×0.5", "×0". */
+const times = (r) => `×${fmt(r, decimals(r))}`;
+
+const verdictOf = (r) => {
+    if (r === 0) return 'immune';
+    return r > 1 ? 'weak' : 'resists';
+};
+
+/** The order the chips come in: what to hit it with first. */
+const VERDICT_ORDER = Object.freeze(['weak', 'resists', 'immune']);
 
 /**
- * An enemy kind's weaknesses, resistances and armour, as chips. With no
- * weakness, the kinds of damage it takes in full stand in for one.
+ * An enemy kind's weaknesses, resistances and armour, as chips: the
+ * damage's picture and how much of it lands, weaknesses first. With no
+ * weakness, the kinds of damage it takes in full stand in for one (×1, green).
+ * @returns {Chip[]}
  */
-function resistChips(type) {
+export function resistChips(type) {
     const kind = ENEMIES[type];
-    const list = Object.entries(kind.resist).map(([damage, r]) => resistChip(damage, r));
-    if (!Object.values(kind.resist).some((r) => r > 1)) {
-        const open = DAMAGE_TYPES.filter((damage) => !(damage in kind.resist)).map(damageName);
-        if (open.length) list.unshift({ text: t('info.noResist', { types: open.join(', ') }), colour: TEXT.good });
-    }
-    if (kind.armor) list.push({ text: t('info.armour', { n: kind.armor }), colour: '#bcc4cf' });
-    return list;
-}
-
-const THREAT_RED = TEXT.bad;
-
-/** How an enemy that smashes buildings does it, or null. */
-function smashRow(type) {
-    const attack = ENEMIES[type].smash;
-    if (!attack) return null;
-    return text(t('threat.smash', { r: fmt(attack.range, 1), d: attack.damage, s: fmt(1 / attack.rate, 1) }), THREAT_RED);
-}
-
-/** What an enemy kind does besides walking to the Heart: smash buildings, fly over roots. */
-function threats(type) {
-    const kind = ENEMIES[type];
-    const out = [smashRow(type)].filter(Boolean);
-    if (kind.flying) out.push(text(t('threat.flying'), '#cfe3ff'));
+    const rank = (r) => VERDICT_ORDER.indexOf(verdictOf(r));
+    const hits = Object.entries(kind.resist).sort(([, a], [, b]) => rank(a) - rank(b));
+    if (!hits.some(([, r]) => r > 1)) hits.unshift(...DAMAGE_TYPES.filter((damage) => !(damage in kind.resist)).map((damage) => [damage, 1]));
+    const out = hits.map(([damage, r]) => ({ icon: DAMAGE_ICONS[damage], text: times(r), colour: VERDICT[r === 1 ? 'weak' : verdictOf(r)] }));
+    if (kind.armor) out.push({ icon: 'shield', text: String(kind.armor), colour: ARMOUR_GREY });
     return out;
 }
 
 /**
- * An enemy kind for the codex: what it is, its health and how it grows,
- * its weaknesses, and its threats.
- * @returns {{type: string, name: string, text: string, hp: string, chips: {text: string, colour: string}[], threats: Row[]}}
+ * What an enemy kind does besides walking to the Heart, as chips: how it
+ * smashes buildings (a hammer, then how often and how far, as a tower's
+ * numbers read), and a wing if it flies (roots miss it).
+ * @returns {Chip[]}
+ */
+export function threatChips(type) {
+    const kind = ENEMIES[type];
+    const out = [];
+    const attack = kind.smash;
+    if (attack) {
+        out.push(
+            { icon: 'hammer', text: String(attack.damage), colour: THREAT_RED },
+            { icon: 'clock', text: `${fmt(attack.rate, 2)}/s`, colour: THREAT_RED },
+            { icon: 'target', text: fmt(attack.range, 1), colour: THREAT_RED },
+        );
+    }
+    if (kind.flying) out.push({ icon: 'wing', text: t('threat.flies'), colour: FLYING_BLUE });
+    return out;
+}
+
+/** What one enemy takes from the Heart when it gets there: the Heart's own pink heart and "-4". @returns {Chip} */
+const leakChip = (type) => ({ icon: 'heart', text: `-${ENEMIES[type].leak}`, colour: PALETTE.heart });
+
+/**
+ * An enemy kind for the codex: its name and lore, then chips: its health,
+ * how that grows a wave and what it takes from the Heart; its weaknesses;
+ * its threats.
+ * @returns {{type: string, name: string, text: string, hp: Chip[], chips: Chip[], threats: Chip[]}}
  */
 export function enemyCard(type) {
     const kind = ENEMIES[type];
     return {
         type, name: enemyName(type), text: enemyText(type),
-        hp: t('codex.enemyHp', { hp: kind.hp, g: Math.round(HP_GROWTH * 100), n: kind.leak }),
-        chips: resistChips(type), threats: threats(type),
+        hp: [
+            { icon: 'heart', text: String(kind.hp), colour: PALETTE.hp },
+            { icon: 'up', text: `+${Math.round(HP_GROWTH * 100)}%`, colour: STAT },
+            leakChip(type),
+        ],
+        chips: resistChips(type), threats: threatChips(type),
     };
+}
+
+/**
+ * The pictures of the enemies' chips and what each says, for the codex's
+ * page of enemies to read once. @returns {{chip: Chip, word: string}[]}
+ */
+export function enemyLegend() {
+    return [
+        { chip: { text: times(2), colour: VERDICT.weak }, word: t('legend.weak') },
+        { chip: { text: times(0.5), colour: VERDICT.resists }, word: t('legend.resists') },
+        { chip: { text: times(0), colour: VERDICT.immune }, word: t('legend.immune') },
+        { chip: { icon: 'shield', text: '3', colour: ARMOUR_GREY }, word: t('legend.armour') },
+        { chip: { icon: 'up', text: `+${Math.round(HP_GROWTH * 100)}%`, colour: STAT }, word: t('legend.perWave') },
+        { chip: { icon: 'heart', text: '-1', colour: PALETTE.heart }, word: t('legend.atHeart') },
+        { chip: { icon: 'hammer', text: '8', colour: THREAT_RED }, word: t('legend.smash') },
+    ];
 }
 
 function describeEnemy(state, id) {
     const enemy = state.enemies.find((e) => e.id === id);
     if (!enemy) return null;
-    const smash = [smashRow(enemy.type)].filter(Boolean);
-    return {
-        title: enemyName(enemy.type),
-        icon: { enemy: enemy.type },
-        rows: [text(health(enemy.hp, enemy.maxHp)), text(enemyText(enemy.type)), chips(resistChips(enemy.type)), ...smash],
-        buttons: [],
-    };
+    const threats = threatChips(enemy.type);
+    const rows = [chips([healthChip(enemy.hp, enemy.maxHp), leakChip(enemy.type)]), chips(resistChips(enemy.type))];
+    if (threats.length) rows.push(chips(threats));
+    return { title: enemyName(enemy.type), icon: { enemy: enemy.type }, rows, buttons: [] };
 }
 
 const takeDown = (id) => ({ label: t('button.takeDown'), action: { type: 'dismantle', id }, style: 'secondary' });
+/** Holds a tower to copy: greyed while the stores cannot pay for one more. */
+const copy = (state, b) => priced(state, towerCost(state, b.materials), t('button.copy'), { type: 'copyTower', id: b.id }, 'primary');
 
 /**
- * What taking a building down gives back, shown before it is done: a line,
- * and the materials as chips; a tower's are the three named at the top of
- * its card, so a line says so.
+ * What taking a building down gives back, shown before it is done: the
+ * materials as chips (a tower's are what it is made of, so they also say
+ * that).
  */
-function refundRows(state, b) {
-    if (b.kind === 'tower') return [text(t('info.refundTower'), TEXT.gold)];
-    const back = Object.entries(refundOf(b)).map(([id, n]) => ({ text: `+${n} ${materialName(state.materials[id])}`, colour: TEXT.good }));
-    return [text(t('info.refund'), TEXT.gold), chips(back)];
+function refundRow(state, b) {
+    const back = Object.entries(refundOf(b)).map(([id, n]) => amountChip(state, id, `+${n}`, TEXT.good));
+    return labelled(t('info.refund'), back);
 }
 
 function describeTower(state, b) {
     const spec = b.spec;
-    const names = b.materials.map((id) => materialName(state.materials[id]));
-    const burning = b.burning > 0;
     return {
         title: mechanismName(spec.kind),
         icon: { tower: b.id },
         rows: [
-            text(`${names[0]} / ${names[1]} / ${names[2]}`, TEXT.gold),
-            text(t('info.towerLine', { damage: fmt(spec.damage, 1), rate: fmt(spec.rate, 2), range: fmt(spec.range, 1) })),
-            text(t(burning ? 'info.healthOnFire' : 'info.health', { hp: Math.ceil(b.hp), max: b.maxHp }), burning ? '#ff6b2c' : undefined),
-            text(splitText(spec.split)),
-            { type: 'chips', chips: effectChips(spec.effects) },
-            ...refundRows(state, b),
+            chips([healthChip(b.hp, b.maxHp, b.burning > 0), ...statChips(spec)]),
+            chips([...damageChips(spec.split), ...effectChips(spec.effects)]),
+            refundRow(state, b),
         ],
-        buttons: [takeDown(b.id)],
+        buttons: [takeDown(b.id), copy(state, b)],
+    };
+}
+
+/**
+ * A tower held to copy: what it is, where it goes (a free tile, pressed),
+ * what each copy costs against the stores, and a way out.
+ * @param {{materials: string[]}} held
+ */
+function describeCopy(state, held) {
+    if (held.materials.some((id) => !state.materials[id])) return null;
+    const spec = towerSpec(...held.materials.map((id) => state.materials[id].props));
+    return {
+        title: t('copy.title', { name: mechanismName(spec.kind) }),
+        rows: [
+            text(t('copy.where'), TEXT.gold),
+            chips([{ icon: 'heart', text: String(spec.hp), colour: PALETTE.hp }, ...statChips(spec)]),
+            costRow(state, t('label.cost'), towerCost(state, held.materials)),
+        ],
+        buttons: [{ label: t('button.cancel'), action: { type: 'cancelCopy' }, style: 'secondary' }],
     };
 }
 
@@ -204,44 +314,49 @@ function describeBuilding(state, id) {
     const b = state.buildings.find((x) => x.id === id);
     if (!b) return null;
     if (b.kind === 'tower') return describeTower(state, b);
-    if (b.kind === 'outpost') return { title: t('name.outpost'), rows: [text(t('info.outpost')), text(health(b.hp, b.maxHp)), ...refundRows(state, b)], buttons: [takeDown(id)] };
+    if (b.kind === 'outpost') return { title: t('name.outpost'), rows: [text(t('info.outpost')), chips([healthChip(b.hp, b.maxHp)]), refundRow(state, b)], buttons: [takeDown(id)] };
     return {
         title: t('name.extractor'),
         icon: { material: b.material },
-        rows: [text(t('info.gathers', { name: materialName(state.materials[b.material]), s: EXTRACT_EVERY })), text(health(b.hp, b.maxHp)), ...refundRows(state, b)],
+        rows: [givesRow(state, b.material), chips([healthChip(b.hp, b.maxHp)]), refundRow(state, b)],
         buttons: [takeDown(id)],
     };
 }
 
 function describeSite(state, x, y) {
     const buttons = [{ label: t('button.buildTower'), action: { type: 'openTower', x, y }, style: 'primary' }];
-    const rows = [text(t('info.site1')), text(t('info.site3', { cost: costText(state, frameCost(state)) }))];
-    const short = shortfallText(state, frameCost(state));
-    if (short) rows.push(text(short, TEXT.bad));
+    const rows = [costRow(state, t('cost.frame'), frameCost(state))];
     if (state.unlocked.outpost) {
         buttons.push(priced(state, COSTS.outpost, t('button.outpost'), { type: 'outpost', x, y }, 'secondary'));
-        rows.push(text(t('info.outpostCost'), TEXT.gold), chips(costChips(state, COSTS.outpost)));
+        rows.push(costRow(state, t('name.outpost'), COSTS.outpost));
     }
     return { title: t('name.grass'), rows, buttons };
 }
 
+/** What an extractor gives: its material's gem and +1, and how often, a clock and the seconds. */
+const givesRow = (state, id) => labelled(t('label.gives'), [amountChip(state, id, '+1', TEXT.good), { icon: 'clock', text: `${EXTRACT_EVERY} s`, colour: STAT }]);
+
 function describeNode(state, x, y, node, free) {
     const material = state.materials[MATERIAL_OF_NODE[node].id];
-    const rows = [
-        text(t('info.node1', { name: materialName(material) })), text(t('info.node2', { s: EXTRACT_EVERY })),
-        text(t('info.extractorCost'), TEXT.gold), chips(costChips(state, COSTS.extractor)),
-    ];
+    const rows = [givesRow(state, material.id), costRow(state, t('name.extractor'), COSTS.extractor)];
     if (!free) rows.push(text(t('info.nodeOutside'), TEXT.bad));
     const buttons = free ? [priced(state, COSTS.extractor, t('button.extractor'), { type: 'extractor', x, y }, 'primary')] : [];
     return { title: nodeName(node), icon: { material: material.id }, rows, buttons };
 }
 
-/** A gate on a fork of the path: open or shut now, and what that says. */
+/** A gate on a fork of the path: open or shut now (a green or a red chip), and which way the enemies go for it. */
 function describeGate(state, way) {
     const open = openWays(state).includes(way);
-    const rows = [text(t(open ? 'info.gateOpen' : 'info.gateShut'), open ? TEXT.good : TEXT.bad), text(t('info.gate'))];
+    const rows = [chips([{ text: t(open ? 'gate.open' : 'gate.shut'), colour: open ? TEXT.good : TEXT.bad }]), text(t(open ? 'info.gateOpen' : 'info.gateShut'))];
     return { title: t('name.gate'), rows, buttons: [] };
 }
+
+/** What a flooded path does to whoever walks it, as chips: shock hits twice as hard, frost freezes, what flies stays dry. */
+const bogChips = () => [
+    { icon: DAMAGE_ICONS.shock, text: times(2), colour: DAMAGE_COLOURS.shock },
+    { icon: DAMAGE_ICONS.cold, text: t('bog.freezes'), colour: DAMAGE_COLOURS.cold },
+    { icon: 'wing', text: t('bog.dry'), colour: FLYING_BLUE },
+];
 
 function describeTile(state, x, y) {
     const grid = gridFor(state.mapId);
@@ -249,9 +364,9 @@ function describeTile(state, x, y) {
     if (!tile) return null;
     const building = buildingAt(state, x, y);
     if (building) return describeBuilding(state, building.id);
-    if (tile.ground === 'heart') return { title: t('name.heart'), rows: [text(health(state.heart.hp, state.heart.maxHp)), text(t('info.heart'))], buttons: [] };
+    if (tile.ground === 'heart') return { title: t('name.heart'), rows: [chips([healthChip(state.heart.hp, state.heart.maxHp)]), text(t('info.heart'))], buttons: [] };
     if (tile.gate !== null) return describeGate(state, tile.gate);
-    if (tile.wet) return { title: t('name.bog'), rows: [text(t('info.path')), text(t('info.bog'), TEXT.reaction)], buttons: [] };
+    if (tile.wet) return { title: t('name.bog'), rows: [text(t('info.bog'), TEXT.reaction), chips(bogChips())], buttons: [] };
     if (tile.ground === 'path') return { title: t('name.path'), rows: [text(t('info.path'))], buttons: [] };
     if (tile.ground === 'pond') return { title: t('name.pond'), rows: [text(t('info.pond'))], buttons: [] };
     const kind = siteKind(state, x, y);
@@ -272,6 +387,7 @@ export function describe(state, selection) {
         case 'enemy': return describeEnemy(state, selection.id);
         case 'building': return describeBuilding(state, selection.id);
         case 'tile': return describeTile(state, selection.x, selection.y);
+        case 'copy': return describeCopy(state, selection);
         default: return null;
     }
 }

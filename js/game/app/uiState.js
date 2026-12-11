@@ -7,7 +7,9 @@ import { createNav } from './nav.js';
  * the pause, the messages. Plain data; changed by app/actions.js.
  *
  * @typedef {null | {kind: 'tile', x: number, y: number} | {kind: 'building', id: number}
- *   | {kind: 'enemy', id: number} | {kind: 'material', id: string}} Selection
+ *   | {kind: 'enemy', id: number} | {kind: 'material', id: string}
+ *   | {kind: 'copy', materials: string[], from: number}} Selection the thing chosen; `copy`: a tower's
+ *   materials held, to build the same on each free tile pressed
  * @typedef {Object} UiState
  * @property {import('./nav.js').Nav} nav the screens, the one in front last (app/nav.js)
  * @property {null|'forge'|'tower'|'codex'} panel the game's panel open over the valley

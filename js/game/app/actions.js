@@ -62,6 +62,25 @@ function build(app) {
     app.ui.selection = { kind: 'building', id: buildingAt(app.state, site.x, site.y).id };
 }
 
+/**
+ * Copying a tower: its three materials are held, and each free tile pressed
+ * next gets the same tower, paid like any other, until something else is
+ * chosen. Nothing is copied from a tower that is gone.
+ */
+function copyTower(app, { id }) {
+    const tower = app.state.buildings.find((b) => b.id === id && b.kind === 'tower');
+    if (!tower) return;
+    app.ui.selection = { kind: 'copy', materials: [...tower.materials], from: id };
+    app.cue('tap');
+}
+
+/** Builds the copy held on a free tile; the copy stays held for the next one. */
+function placeCopy(app, { x, y }) {
+    const held = app.ui.selection;
+    if (held?.kind !== 'copy') return;
+    command(app, (events) => buildTower(app.state, x, y, held.materials, events));
+}
+
 /** Runs a command that answers {ok, reason}, with its events. */
 function command(app, run) {
     const events = [];
@@ -86,6 +105,9 @@ const ACTIONS = {
         app.ui.activeSlot = 0;
     },
     buildTower: build,
+    copyTower,
+    placeCopy,
+    cancelCopy: (app) => { app.ui.selection = null; },
     extractor: (app, { x, y }) => command(app, (events) => buildExtractor(app.state, x, y, events)),
     outpost: (app, { x, y }) => command(app, (events) => buildOutpost(app.state, x, y, events)),
     dismantle: (app, { id }) => {

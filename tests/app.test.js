@@ -7,6 +7,7 @@ import { hintFor } from '../js/game/app/hints.js';
 import { towerCost } from '../js/game/sim/commands.js';
 import { siteKind } from '../js/game/sim/world.js';
 import { WAVES } from '../js/game/config/waves.js';
+import { TEXT } from '../js/game/config/palette.js';
 import { byAction, centre, makeApp, memorySlot, pressWidget, tap } from './support/drive.js';
 
 const FINAL_WAVE = WAVES.length;
@@ -263,19 +264,25 @@ test("the language: the browser's at first, then the one picked on the home or i
     makeApp();
 });
 
+/** A chip as its material (the gem it shows) and its words. */
+const chipWords = (c) => `${c.material?.id ?? '?'} ${c.text}`;
+/** The chips of a panel's rows, prices and refunds alike. */
+const chipTexts = (info) => info.rows.filter((r) => r.type === 'chips' || r.type === 'labelled').map((r) => r.chips.map(chipWords));
+
 test('the tower price shows before the slots are full: the frame first, each item against the stores', () => {
     const { app } = makeApp();
     app.newGame();
     const site = firstSite(app);
     for (let i = 0; i < 2; i++) app.state.buildings.push({ id: 900 + i, kind: 'tower', x: -1, y: -1 });
     app.state.stock.stone = 1;
-    assert.deepEqual(costChips(app.state, towerCost(app.state, [])).map((c) => c.text), ['2 Stone (you have 1)'], 'empty slots: the frame alone');
-    assert.equal(frameText(app.state), 'The frame: 1 Stone, +1 for every 2 towers standing (you have 2).');
+    assert.deepEqual(costChips(app.state, towerCost(app.state, [])).map(chipWords), ['stone 1/2'], 'empty slots: the frame alone, have/need');
+    assert.equal(frameText(app.state), 'Frame: +1 Stone every 2 towers.');
     app.state.stock.wood = 5;
     const chips = costChips(app.state, towerCost(app.state, ['wood']));
-    assert.deepEqual(chips.map((c) => [c.text, c.short]), [['1 Wood', false], ['2 Stone (you have 1)', true]]);
+    assert.deepEqual(chips.map((c) => [chipWords(c), c.short]), [['wood 1', false], ['stone 1/2', true]]);
     const info = describe(app.state, { kind: 'tile', ...site });
-    assert.ok(info.rows.some((r) => r.text === 'Still needed: 1 Stone'), 'the free tile warns before the panel opens');
+    assert.deepEqual(chipTexts(info), [['stone 1/2']], 'the free tile shows the frame short before the panel opens');
+    assert.equal(info.rows[0].label, 'Frame');
 });
 
 test('what goes in a slot comes off the stores shown; with none left a material greys and says why', () => {
@@ -335,7 +342,6 @@ function firstNode(app) {
     throw new Error('no free node in the territory');
 }
 
-const chipTexts = (info) => info.rows.filter((r) => r.type === 'chips').map((r) => r.chips.map((c) => c.text));
 
 test('before taking a building down the panel says what comes back, and after it a message says it again', () => {
     const { app } = makeApp();
@@ -345,19 +351,86 @@ test('before taking a building down the panel says what comes back, and after it
     pressWidget(app, byAction('extractor'));
     app.ui.selection = { kind: 'tile', ...node };
     const extractor = describe(app.state, app.ui.selection);
-    assert.ok(extractor.rows.some((r) => r.text === 'Taken down, it gives back:'));
-    assert.deepEqual(chipTexts(extractor).at(-1), ['+2 Wood', '+2 Stone']);
+    assert.equal(extractor.rows.at(-1).label, 'Gives back');
+    assert.deepEqual(chipTexts(extractor).at(-1), ['wood +2', 'stone +2']);
     const site = firstSite(app);
     perform(app, { type: 'openTower', ...site });
     app.ui.towerSlots = ['stone', 'iron', 'iron'];
     pressWidget(app, byAction('buildTower'));
     app.ui.selection = { kind: 'tile', ...site };
     const tower = describe(app.state, app.ui.selection);
-    assert.ok(tower.rows.some((r) => r.text === 'Taken down: its 3 materials back.'));
+    assert.deepEqual(chipTexts(tower).at(-1), ['stone +1', 'iron +2'], 'a tower gives back the three it is made of');
     const wood = app.state.stock.wood;
     pressWidget(app, byAction('dismantle'));
     assert.ok(app.ui.notices.some((n) => n.text === 'Taken down: 1 Stone, 2 Iron back in your stores.'), JSON.stringify(app.ui.notices.map((n) => n.text)));
     assert.equal(app.state.stock.wood, wood);
+});
+
+test('a tower\'s card is numbers after icons: health, damage, rate, range; a flame while it burns', () => {
+    const { app } = makeApp();
+    app.newGame();
+    const site = firstSite(app);
+    perform(app, { type: 'openTower', ...site });
+    app.ui.towerSlots = ['stone', 'iron', 'iron'];
+    pressWidget(app, byAction('buildTower'));
+    app.ui.selection = { kind: 'tile', ...site };
+    const card = () => describe(app.state, app.ui.selection).rows[0].chips;
+    const tower = app.state.buildings.find((b) => b.kind === 'tower');
+    assert.deepEqual(card().map((c) => c.icon).slice(0, 4), ['heart', 'sword', 'clock', 'target']);
+    assert.equal(card()[0].text, `${tower.maxHp}/${tower.maxHp}`);
+    assert.equal(card()[2].text, `${tower.spec.rate.toFixed(2)}/s`);
+    tower.burning = 2;
+    assert.equal(card()[0].icon, 'flame');
+});
+
+/** A tower of stone, iron, iron on the first free tile, chosen; the stores full enough for more. */
+function towerChosen(app) {
+    app.newGame();
+    app.state.stock = { ...app.state.stock, stone: 20, iron: 20 };
+    const site = firstSite(app);
+    perform(app, { type: 'openTower', ...site });
+    app.ui.towerSlots = ['stone', 'iron', 'iron'];
+    pressWidget(app, byAction('buildTower'));
+    tap(app, app.iso.toScreen(site.x, site.y));
+    return app.state.buildings.find((b) => b.kind === 'tower');
+}
+
+test('copying a tower: each free tile pressed gets the same tower, paid, until something else is chosen', () => {
+    const { app } = makeApp();
+    const tower = towerChosen(app);
+    assert.deepEqual(app.ui.selection, { kind: 'building', id: tower.id });
+    pressWidget(app, byAction('copyTower', { id: tower.id }));
+    assert.equal(app.ui.selection.kind, 'copy');
+    const card = describe(app.state, app.ui.selection);
+    assert.equal(card.title, `Copy: ${describe(app.state, { kind: 'building', id: tower.id }).title}`);
+    for (let i = 0; i < 2; i++) {
+        const stone = app.state.stock.stone;
+        const next = firstSite(app);
+        tap(app, app.iso.toScreen(next.x, next.y));
+        const built = app.state.buildings.find((b) => b.x === next.x && b.y === next.y);
+        assert.deepEqual(built?.materials, ['stone', 'iron', 'iron'], 'the same three materials');
+        assert.ok(app.state.stock.stone < stone, 'paid like any other');
+        assert.equal(app.ui.selection.kind, 'copy', 'held for the next one');
+    }
+    const heart = app.grid.heart;
+    tap(app, app.iso.toScreen(heart.x, heart.y));
+    assert.deepEqual(app.ui.selection, { kind: 'tile', x: heart.x, y: heart.y }, 'pressing anything else chooses it instead');
+});
+
+test('a copy is let go with its Cancel or with back; it greys when the stores cannot pay one more', () => {
+    const { app } = makeApp();
+    const tower = towerChosen(app);
+    pressWidget(app, byAction('copyTower', { id: tower.id }));
+    pressWidget(app, byAction('cancelCopy'));
+    assert.equal(app.ui.selection, null);
+    perform(app, { type: 'copyTower', id: tower.id });
+    app.back();
+    assert.equal(app.ui.selection, null, 'back lets the copy go before anything else');
+    app.ui.selection = { kind: 'building', id: tower.id };
+    app.state.stock.iron = 1;
+    const button = app.widgets().find(byAction('copyTower'));
+    assert.equal(button.enabled, false);
+    assert.equal(button.why, 'Still needed: 1 Iron');
 });
 
 test('the extractor and outpost prices show item by item, and their buttons grey with what is lacking', () => {
@@ -367,7 +440,13 @@ test('the extractor and outpost prices show item by item, and their buttons grey
     app.ui.selection = { kind: 'tile', ...node };
     app.state.stock.wood = 1;
     app.state.stock.stone = 5;
-    assert.deepEqual(chipTexts(describe(app.state, app.ui.selection)), [['2 Wood (you have 1)', '2 Stone']]);
+    const card = describe(app.state, app.ui.selection);
+    const [gives, price] = card.rows;
+    assert.equal(gives.label, 'Gives');
+    assert.ok(gives.chips[0].material, 'what it gathers, as its gem');
+    assert.deepEqual(gives.chips.map((c) => c.text), ['+1', '8 s'], 'one at a time, and how often');
+    assert.equal(gives.chips[1].icon, 'clock');
+    assert.deepEqual(chipTexts({ rows: [price] }), [['wood 1/2', 'stone 2']]);
     const extractor = () => app.widgets().find(byAction('extractor'));
     assert.equal(extractor().enabled, false);
     pressWidget(app, byAction('extractor'));
@@ -381,7 +460,7 @@ test('the extractor and outpost prices show item by item, and their buttons grey
     app.state.unlocked.outpost = true;
     app.ui.selection = { kind: 'tile', ...firstSite(app) };
     app.state.stock = { wood: 6, stone: 1 };
-    assert.deepEqual(chipTexts(describe(app.state, app.ui.selection)), [['6 Wood', '6 Stone (you have 1)']]);
+    assert.deepEqual(chipTexts(describe(app.state, app.ui.selection)), [['stone 1'], ['wood 6', 'stone 1/6']]);
     assert.equal(app.widgets().find(byAction('outpost')).why, 'Still needed: 5 Stone');
 });
 
@@ -391,14 +470,27 @@ test('the codex has a page of enemies: weaknesses, and who smashes buildings', (
     pressWidget(app, byAction('openCodex'));
     pressWidget(app, byAction('codexPage', { page: 'enemies' }));
     assert.equal(app.ui.codexPage, 'enemies');
+    const pictures = (list) => list.map((c) => `${c.icon} ${c.text}`);
     const golem = enemyCard('golem');
-    assert.deepEqual(golem.threats.map((r) => r.text), ['Smashes buildings within 1.3 tiles (8 damage every 2.0 s).']);
-    assert.match(golem.hp, /At the Heart: -4/);
+    assert.deepEqual(pictures(golem.threats), ['hammer 8', 'clock 0.50/s', 'target 1.3'], 'how it smashes, read as a tower is');
+    assert.deepEqual(pictures(golem.hp), ['heart 220', 'up +30%', 'heart -4']);
     assert.equal(enemyCard('slime').threats.length, 0);
+    assert.deepEqual(pictures(enemyCard('wisp').threats), ['wing Flies']);
     const colossus = enemyCard('colossus');
-    assert.equal(colossus.chips[0].text, 'Takes full: arcane', 'with no weakness, what it takes in full shows instead');
+    assert.equal(pictures(colossus.chips)[0], 'star ×1', 'with no weakness, what it takes in full shows instead');
+    assert.equal(pictures(colossus.chips).at(-1), 'shield 5');
     pressWidget(app, byAction('codexPage', { page: 'lore' }));
     assert.equal(app.ui.codexPage, 'lore');
+});
+
+test('an enemy\'s card is pictures: health, what it takes from the Heart, weaknesses first', () => {
+    const { app } = makeApp();
+    app.newGame();
+    app.state.enemies.push({ id: 99, type: 'slime', hp: 30, maxHp: 48 });
+    const info = describe(app.state, { kind: 'enemy', id: 99 });
+    const rows = info.rows.map((row) => row.chips.map((c) => `${c.icon} ${c.text}`));
+    assert.deepEqual(rows, [['heart 30/48', 'heart -1'], ['flame ×1.7', 'rock ×0.5', 'skull ×0.5']]);
+    assert.deepEqual(info.rows[1].chips.map((c) => c.colour), [TEXT.good, TEXT.bad, TEXT.bad]);
 });
 
 test('a fallen building names what brought it down', () => {
@@ -473,7 +565,8 @@ test('a flooded path says what it does to whoever walks it', () => {
     app.newGame('marsh');
     const described = describe(app.state, { kind: 'tile', x: 10, y: 9 });
     assert.equal(described.title, 'Flooded path');
-    assert.ok(described.rows.some((r) => /comes out wet/.test(r.text)));
+    assert.equal(described.rows[0].text, 'Whoever walks here gets wet.');
+    assert.deepEqual(described.rows[1].chips.map((c) => `${c.icon} ${c.text}`), ['bolt ×2', 'snow freezes', 'wing stays dry']);
 });
 
 test('a gate says whether it is open, what that means, and the message says when the gates move', () => {
@@ -482,9 +575,8 @@ test('a gate says whether it is open, what that means, and the message says when
     const [open, shut] = [0, 1].map((way) => app.grid.gates.find((g) => g.way === way));
     const card = (gate) => describe(app.state, { kind: 'tile', x: gate.x, y: gate.y });
     assert.equal(card(open).title, 'Gate');
-    assert.equal(card(open).rows[0].text, 'Open: the enemies come through here.');
-    assert.equal(card(shut).rows[0].text, 'Shut: the enemies take the other way.');
-    assert.match(card(open).rows[1].text, /open one shows where the next will come/);
+    assert.deepEqual([card(open).rows[0].chips[0].text, card(open).rows[1].text], ['Open', 'The enemies come this way.']);
+    assert.deepEqual([card(shut).rows[0].chips[0].text, card(shut).rows[1].text], ['Shut', 'The enemies go the other way.']);
     assert.deepEqual(messagesFor(app.state, { type: 'gates', open: [1] }).map((m) => m.text), ['The gates moved: the next wave comes through the open one.']);
 });
 

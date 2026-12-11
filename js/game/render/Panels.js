@@ -1,19 +1,20 @@
 import { ENEMIES } from '../config/enemies.js';
-import { DAMAGE_COLOURS, PALETTE, TEXT } from '../config/palette.js';
+import { PALETTE, TEXT } from '../config/palette.js';
 import { PROPERTIES } from '../config/properties.js';
 import { REACTIONS } from '../config/reactions.js';
-import { costChips, effectChips, enemyCard, frameText, shortfallText, splitText } from '../app/describe.js';
+import { bodyChips, costChips, damageChips, effectChips, enemyCard, enemyLegend, frameText, shortfallText, statChips, toughChips } from '../app/describe.js';
 import { PANEL, TOWER_SLOT_Y, slotRects } from '../app/layout.js';
 import { forgeSlots, towerCost } from '../sim/commands.js';
 import { costOf } from '../sim/stock.js';
 import { previewForge } from '../sim/codex.js';
 import { matchups } from '../sim/matchup.js';
-import { coreOf, dps, mechanismOf, structureOf, towerSpec } from '../sim/towerSpec.js';
+import { coreOf, mechanismOf, structureOf, towerSpec } from '../sim/towerSpec.js';
 import { drawGlyph, drawMaterial } from './MaterialArt.js';
+import { drawIcon } from './icons.js';
 import { drawEnemyIcon } from './SpriteArt.js';
-import { drawChips, drawPanel, drawPropertyBars, wrapLines } from './ui.js';
+import { chipWidth, drawChip, drawChips, drawPanel, drawPropertyBars, wrapLines } from './ui.js';
 import {
-    auraName, damageName, fmt, materialName, mechanismName, mechanismText, propertyName, propertyText, reactionName, reactionText, t,
+    fmt, materialName, mechanismName, mechanismText, propertyName, propertyText, reactionName, reactionText, t,
 } from '../text/i18n.js';
 
 /**
@@ -40,7 +41,7 @@ export function paragraph(ctx, font, text, x, y, width, colour = TEXT.body, size
 
 /** The forge: the slots, '+' between them, '=' and the result; the blend, the reactions, the result's properties. */
 function drawForge(ctx, font, app) {
-    title(ctx, font, t('forge.title'), t('forge.sub'));
+    title(ctx, font, t('forge.title'));
     const count = forgeSlots(app.state);
     const slots = slotRects(count);
     const ids = app.ui.forgeSlots.slice(0, count).filter(Boolean);
@@ -56,14 +57,43 @@ function drawForge(ctx, font, app) {
     ctx.restore();
     const top = PANEL.y + 230;
     if (ids.length < 2) {
-        paragraph(ctx, font, t('forge.empty'), PANEL.x + 30, top, 520);
-        drawLastForge(ctx, font, app, top + 70);
+        drawForgeExamples(ctx, font, app.state.materials, PANEL.x + 30, top);
+        drawLastForge(ctx, font, app, top + 110);
         return;
     }
     const preview = previewForge(app.state, ids);
     drawBlend(ctx, font, preview, PANEL.x + 30, top);
     drawResult(ctx, font, app, preview, result, PANEL.x + 460, top);
     drawShortfall(ctx, font, shortfallText(app.state, costOf(ids)), PANEL.y + PANEL.h - 44);
+}
+
+/**
+ * While the forge is empty, two sums drawn with the stores' own gems: two
+ * alike make the same a little stronger (an arrow up), two different may
+ * react (a question mark).
+ */
+const FORGE_EXAMPLES = Object.freeze([
+    { ids: ['wood', 'wood'], result: 'wood', word: 'forge.same' },
+    { ids: ['water', 'fire'], result: null, word: 'forge.react' },
+]);
+const EXAMPLE_GEM = 30;
+const EXAMPLE_STEP = 46;
+
+function drawForgeExamples(ctx, font, materials, x, y) {
+    FORGE_EXAMPLES.forEach(({ ids, result, word }, row) => {
+        const cy = y + 18 + row * EXAMPLE_STEP;
+        drawMaterial(ctx, materials[ids[0]], x + 15, cy, EXAMPLE_GEM);
+        font.draw(ctx, '+', x + 45, cy - 11, { size: 20, align: 'center' });
+        drawMaterial(ctx, materials[ids[1]], x + 75, cy, EXAMPLE_GEM);
+        font.draw(ctx, '=', x + 105, cy - 11, { size: 20, align: 'center' });
+        if (result) {
+            drawMaterial(ctx, materials[result], x + 135, cy, EXAMPLE_GEM);
+            drawIcon(ctx, 'up', x + 157, cy - 4, 8, PALETTE.gold, 3);
+        } else {
+            font.draw(ctx, '?', x + 135, cy - 15, { size: 26, align: 'center', color: PALETTE.gold });
+        }
+        font.draw(ctx, t(word), x + 180, cy - 8, { size: 14, color: TEXT.body, outline: null });
+    });
 }
 
 /** What the stores lack for the button beside it, in red, so a grey button never goes unexplained. */
@@ -80,15 +110,13 @@ function drawBlend(ctx, font, preview, x, y) {
         yy = paragraph(ctx, font, reactionText(r.id), x + 4, yy + 20, 380, TEXT.soft, 12) + 4;
     }
     if (preview.unknown > 0) {
-        const text = preview.unknown === 1 ? t('forge.unknownOne') : t('forge.unknownMany', { n: preview.unknown });
-        paragraph(ctx, font, text, x, yy, 380, PALETTE.gold, 14);
+        font.draw(ctx, t('forge.unknown', { n: preview.unknown }), x, yy, { size: 14, color: PALETTE.gold, outline: null });
     }
 }
 
 function drawResult(ctx, font, app, preview, box, x, y) {
     if (!preview.result) {
         font.draw(ctx, '?', box.x + box.w / 2, box.y + 30, { size: 46, align: 'center', color: PALETTE.gold });
-        paragraph(ctx, font, t('forge.mystery'), x, y, 380, TEXT.soft);
         return;
     }
     drawMaterial(ctx, preview.result, box.x + box.w / 2, box.y + box.h / 2, 70);
@@ -109,34 +137,82 @@ function drawLastForge(ctx, font, app, y, x = PANEL.x + 30) {
     if (fresh.length) font.draw(ctx, t('forge.found', { names: fresh.join(', ') }), x + 34, y + 26, { size: 12, color: VIOLET, outline: null });
 }
 
-/** As many decimals as a number shown before as it came (`${n}`) needs: 0.5 keeps one, 2 none. */
-const decimals = (n) => (Number.isInteger(n) ? 0 : String(n).split('.')[1].length);
-
-/** What one slot of a tower makes of its material, while the others are empty. */
+/** What one slot of a tower makes of its material: the structure's toughness and the core's damage as chips, the mechanism's name. */
 function slotSummary(index, props) {
-    if (index === 0) {
-        const s = structureOf(props);
-        const heals = s.regen ? t('tower.heals', { n: fmt(s.regen, decimals(s.regen)) }) : '';
-        return t('tower.health', { hp: s.hp }) + heals + (s.flammable ? t('tower.burns') : '');
-    }
+    if (index === 0) return toughChips(structureOf(props));
     if (index === 1) return mechanismName(mechanismOf(props).kind);
-    return splitText(coreOf(props).split);
+    return damageChips(coreOf(props).split);
+}
+
+/** Chips on one line, centred on `cx`. */
+function drawChipsCentred(ctx, font, chips, cx, y, size) {
+    const widths = chips.map((chip) => chipWidth(ctx, font, chip, size));
+    let x = cx - (widths.reduce((a, b) => a + b, 0) + 5 * (chips.length - 1)) / 2;
+    chips.forEach((chip, i) => {
+        drawChip(ctx, font, chip, x, y, size);
+        x += widths[i] + 5;
+    });
+}
+
+/**
+ * What each slot reads in a material, as pictures, under the slot while it
+ * is empty: the structure's Hardness and Mass make it sturdy, Life heals it,
+ * Fuel burns it; the mechanism takes the strongest property; the core's
+ * properties are the damage and its effects.
+ * @type {{glyphs?: string[], bars?: boolean, word: string}[][]}
+ */
+const SLOT_LEGEND = Object.freeze([
+    [{ glyphs: ['hard', 'mass'], word: 'legend.sturdy' }, { glyphs: ['life'], word: 'legend.heals' }, { glyphs: ['fuel'], word: 'legend.burns' }],
+    [{ bars: true, word: 'legend.strongest' }],
+    [{ glyphs: ['heat', 'cold', 'charge', 'life'], word: 'legend.damage' }],
+]);
+const LEGEND_GLYPH = 18;
+const LEGEND_ROW = 24;
+
+/** Three bars, the tallest in gold: the strongest property. Returns the width used. */
+function drawStrongestBars(ctx, x, y) {
+    const heights = [0.5, 1, 0.7];
+    ctx.save();
+    heights.forEach((k, i) => {
+        ctx.fillStyle = k === 1 ? PALETTE.gold : 'rgba(255,255,255,0.35)';
+        ctx.fillRect(x + i * 7, y + 8 - k * 16, 5, k * 16);
+    });
+    ctx.restore();
+    return 3 * 7;
+}
+
+/** One line of a slot's legend, centred on `cx`: its pictures, then a word or two. */
+function drawLegendLine(ctx, font, line, cx, y) {
+    const word = t(line.word);
+    const art = line.bars ? 3 * 7 : line.glyphs.length * (LEGEND_GLYPH + 2);
+    const width = art + 6 + font.measure(ctx, word, 12);
+    const left = cx - width / 2;
+    if (line.bars) drawStrongestBars(ctx, left, y);
+    else line.glyphs.forEach((id, k) => drawGlyph(ctx, id, left + LEGEND_GLYPH / 2 + k * (LEGEND_GLYPH + 2), y, LEGEND_GLYPH));
+    font.draw(ctx, word, left + art + 6, y - 7, { size: 12, color: TEXT.body, outline: null });
+}
+
+/** Under each slot: what its material makes once there, or while empty, what the slot reads in one. */
+function drawSlotNotes(ctx, font, app, slots, ids) {
+    slots.forEach((rect, i) => {
+        const cx = rect.x + rect.w / 2;
+        if (ids[i]) {
+            const summary = slotSummary(i, app.state.materials[ids[i]].props);
+            if (typeof summary === 'string') font.draw(ctx, summary, cx, rect.y + rect.h + 30, { size: 11, color: TEXT.body, align: 'center', outline: null, maxWidth: 160 });
+            else drawChipsCentred(ctx, font, summary, cx, rect.y + rect.h + 27, 10);
+            return;
+        }
+        SLOT_LEGEND[i].forEach((line, k) => drawLegendLine(ctx, font, line, cx, rect.y + rect.h + 44 + k * LEGEND_ROW));
+    });
 }
 
 function drawTowerPanel(ctx, font, app) {
-    title(ctx, font, t('tower.title'), t('tower.sub'));
+    title(ctx, font, t('tower.title'));
     const slots = slotRects(3, TOWER_SLOT_Y, 96, 70);
     const ids = app.ui.towerSlots;
-    slots.forEach((rect, i) => {
-        if (!ids[i]) return;
-        const text = slotSummary(i, app.state.materials[ids[i]].props);
-        font.draw(ctx, text, rect.x + rect.w / 2, rect.y + rect.h + 30, { size: 11, color: TEXT.body, align: 'center', outline: null, maxWidth: 160 });
-    });
+    drawSlotNotes(ctx, font, app, slots, ids);
     drawTowerCost(ctx, font, app, ids.filter(Boolean));
-    if (!ids.every(Boolean)) {
-        paragraph(ctx, font, t('tower.help'), PANEL.x + 30, PANEL.y + 316, PANEL.w - 60);
-        return;
-    }
+    if (!ids.every(Boolean)) return;
     const spec = towerSpec(...ids.map((id) => app.state.materials[id].props));
     drawSpec(ctx, font, spec, PANEL.y + 294);
 }
@@ -156,28 +232,13 @@ function drawSpec(ctx, font, spec, y) {
     const x2 = PANEL.x + 310;
     const x3 = PANEL.x + 590;
     font.draw(ctx, mechanismName(spec.kind), x1, y, { size: 18, color: PALETTE.gold });
-    let yy = paragraph(ctx, font, mechanismText(spec.kind), x1, y + 28, 250, TEXT.soft, 12);
-    const lines = [
-        t('spec.damage', { v: fmt(spec.damage, 1) }), t('spec.rate', { v: fmt(spec.rate, 2) }),
-        t('spec.range', { v: fmt(spec.range, 1) }), t('spec.dps', { v: fmt(dps(spec), 1) }),
-    ];
-    if (spec.splash) lines.push(t('spec.splash', { v: fmt(spec.splash, 1) }));
-    if (spec.chain) lines.push(t('spec.chain', { n: spec.chain }));
-    for (const line of lines) {
-        font.draw(ctx, line, x1, yy, { size: 13, color: '#ffffff', outline: null });
-        yy += 20;
-    }
+    const yy = paragraph(ctx, font, mechanismText(spec.kind), x1, y + 28, 250, TEXT.soft, 12);
+    drawChips(ctx, font, statChips(spec), x1, yy + 4, 250, 13);
     font.draw(ctx, t('spec.delivers'), x2, y, { size: 16 });
-    const split = Object.entries(spec.split).map(([k, v]) => ({ text: `${Math.round(v * 100)}% ${damageName(k)}`, colour: DAMAGE_COLOURS[k] }));
-    const h = drawChips(ctx, font, split, x2, y + 28, 260);
+    const h = drawChips(ctx, font, damageChips(spec.split), x2, y + 28, 260);
     drawChips(ctx, font, effectChips(spec.effects), x2, y + 34 + h, 260);
     font.draw(ctx, t('spec.body'), x3, y, { size: 16 });
-    const body = [{ text: t('spec.health', { hp: spec.hp }), colour: PALETTE.hp }];
-    if (spec.regen) body.push({ text: t('spec.heals', { n: fmt(spec.regen, decimals(spec.regen)) }), colour: '#6cd65a' });
-    if (spec.flammable) body.push({ text: t('spec.burns'), colour: '#ff6b2c' });
-    if (spec.linkable) body.push({ text: t('spec.links'), colour: '#e8a33d' });
-    for (const [k, v] of Object.entries(spec.aura)) if (v > 0) body.push({ text: t('spec.aura', { name: auraName(k), v: fmt(v, decimals(v)) }), colour: TEXT.reaction });
-    drawChips(ctx, font, body, x3, y + 28, 250);
+    drawChips(ctx, font, bodyChips(spec), x3, y + 28, 250);
     drawMatchups(ctx, font, spec, y + 176);
 }
 
@@ -236,7 +297,8 @@ const ENEMY_CELL = Object.freeze({ w: 404, h: 184 });
 
 /** The codex's enemies: each with its weaknesses and what it does to the valley. */
 function drawEnemyPage(ctx, font, time) {
-    title(ctx, font, t('codex.title'), t('codex.enemiesSub'));
+    title(ctx, font, t('codex.title'));
+    drawEnemyLegend(ctx, font, PANEL.x + 26, PANEL.y + 56);
     Object.keys(ENEMIES).forEach((type, i) => {
         const x = PANEL.x + 30 + (i % ENEMY_COLUMNS) * (ENEMY_CELL.w + 16);
         const y = PANEL.y + 90 + Math.floor(i / ENEMY_COLUMNS) * ENEMY_CELL.h;
@@ -255,10 +317,20 @@ function drawEnemyEntry(ctx, font, card, x, y, time) {
     const tx = x + 48;
     const width = ENEMY_CELL.w - 64;
     font.draw(ctx, card.name, tx, y, { size: 15, color: PALETTE.gold, maxWidth: width });
-    font.draw(ctx, card.hp, tx, y + 21, { size: 11, color: TEXT.soft, outline: null, maxWidth: width });
-    let yy = lines(ctx, font, card.text, tx, y + 38, width, TEXT.body);
-    yy += 3 + drawChips(ctx, font, card.chips, tx, yy + 2, width, 10);
-    for (const row of card.threats) yy = lines(ctx, font, row.text, tx, yy, width, row.colour ?? TEXT.body);
+    let yy = y + 22 + drawChips(ctx, font, card.hp, tx, y + 22, width, 10);
+    yy = lines(ctx, font, card.text, tx, yy, width, TEXT.body);
+    yy += 2 + drawChips(ctx, font, card.chips, tx, yy + 2, width, 10);
+    drawChips(ctx, font, card.threats, tx, yy + 2, width, 10);
+}
+
+/** On one line under the title: each picture of the enemies' chips, and the word for it. */
+function drawEnemyLegend(ctx, font, x, y) {
+    let cx = x;
+    for (const { chip, word } of enemyLegend()) {
+        cx += drawChip(ctx, font, chip, cx, y, 10) + 4;
+        font.draw(ctx, word, cx, y + 4, { size: 11, color: TEXT.soft, outline: null });
+        cx += font.measure(ctx, word, 11) + 8;
+    }
 }
 
 /** Small words wrapped within a width; returns the y under them. */

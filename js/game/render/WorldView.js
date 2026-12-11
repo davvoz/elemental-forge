@@ -2,6 +2,7 @@ import { ENEMIES } from '../config/enemies.js';
 import { INK, PALETTE } from '../config/palette.js';
 import { gridFor } from '../sim/grid.js';
 import { claims, inTerritory, siteKind } from '../sim/world.js';
+import { towerSpec } from '../sim/towerSpec.js';
 import { inked, makeCanvas } from './ink.js';
 import { drawMaterial } from './MaterialArt.js';
 import { drawEnemy, drawExtractor, drawOutpost, drawTower } from './SpriteArt.js';
@@ -81,6 +82,10 @@ export class WorldView {
 
     #drawMarks(ctx, app) {
         const { ui, state, iso } = app;
+        if (ui.selection?.kind === 'copy') {
+            drawCopyMarks(ctx, app, ui.selection);
+            return;
+        }
         if (ui.hoverTile) {
             const buildable = siteKind(state, ui.hoverTile.x, ui.hoverTile.y) !== null;
             drawTileMark(ctx, iso, ui.hoverTile.x, ui.hoverTile.y, buildable ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.1)', buildable ? '#ffffff' : null);
@@ -177,6 +182,20 @@ function drawBuilding(ctx, p, b, state, time) {
     if (b.kind === 'tower') drawTower(ctx, p.x, p.y, b, state.materials, time);
     else if (b.kind === 'extractor') drawExtractor(ctx, p.x, p.y, b, state.materials, time);
     else drawOutpost(ctx, p.x, p.y, b, time);
+}
+
+/** While a tower is held to copy: every free tile in gold, the one under the pointer brighter with the copy's reach. */
+function drawCopyMarks(ctx, app, held) {
+    const { state, iso, ui } = app;
+    const grid = gridFor(state.mapId);
+    for (let y = 0; y < grid.height; y++) {
+        for (let x = 0; x < grid.width; x++) if (siteKind(state, x, y) === 'site') drawTileMark(ctx, iso, x, y, 'rgba(255, 196, 40, 0.34)', null);
+    }
+    const at = ui.hoverTile;
+    if (!at || siteKind(state, at.x, at.y) !== 'site' || held.materials.some((id) => !state.materials[id])) return;
+    drawTileMark(ctx, iso, at.x, at.y, 'rgba(255, 207, 63, 0.6)', PALETTE.gold);
+    const spec = towerSpec(...held.materials.map((id) => state.materials[id].props));
+    drawGroundCircle(ctx, iso, at.x, at.y, spec.range, 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.7)');
 }
 
 function selectedTile(app) {

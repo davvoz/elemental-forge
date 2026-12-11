@@ -5,7 +5,7 @@ import { createProgress, knownFrom, openedBy, progressFromSave, recordGame } fro
 import { fromSave, toSave } from '../sim/save.js';
 import { step } from '../sim/simulation.js';
 import { gridFor } from '../sim/grid.js';
-import { buildingAt, createWorld } from '../sim/world.js';
+import { buildingAt, createWorld, siteKind } from '../sim/world.js';
 import { perform } from './actions.js';
 import { clampCamera, panBy, zoomAbout } from './camera.js';
 import { WORLD, inside, mapArea } from './layout.js';
@@ -487,6 +487,7 @@ export class App {
     }
 
     #pressMap(point) {
+        if (this.#placeCopy(point)) return;
         const enemy = this.#enemyAt(point);
         if (enemy) {
             this.ui.selection = { kind: 'enemy', id: enemy.id };
@@ -501,6 +502,15 @@ export class App {
         const building = buildingAt(this.state, tile.x, tile.y);
         this.ui.selection = building ? { kind: 'building', id: building.id } : { kind: 'tile', x: tile.x, y: tile.y };
         this.cue('tap');
+    }
+
+    /** While a tower is held to copy, a press on a free tile builds it there (before an enemy near it is chosen). */
+    #placeCopy(point) {
+        if (this.ui.selection?.kind !== 'copy') return false;
+        const tile = this.#tileAt(point);
+        if (!this.#onMap(tile) || siteKind(this.state, tile.x, tile.y) !== 'site') return false;
+        perform(this, { type: 'placeCopy', x: tile.x, y: tile.y });
+        return true;
     }
 
     #enemyAt(seen) {

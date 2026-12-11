@@ -1,7 +1,7 @@
 import { BUTTON_COLOURS, GLASS, INK, PALETTE } from '../config/palette.js';
 import { PROPERTY } from '../config/properties.js';
 import { ranked } from '../sim/alchemy.js';
-import { drawGlyph } from './MaterialArt.js';
+import { drawGlyph, drawMaterial } from './MaterialArt.js';
 import { propertyName } from '../text/i18n.js';
 import { mixColour } from './colour.js';
 import { drawIcon } from './icons.js';
@@ -139,25 +139,63 @@ export function shiftedBy(ctx, dx, draw) {
     ctx.restore();
 }
 
-/** A coloured pill with a word. Returns its width. */
-export function drawChip(ctx, font, text, x, y, colour, size = 11) {
-    const w = font.measure(ctx, text, size) + 14;
-    box(ctx, x, y, w, size + 10, 7, colour, { line: 0 });
-    font.draw(ctx, text, x + 7, y + 5, { size, color: INK, outline: null });
+/**
+ * @typedef {{text: string, colour: string, material?: {props: Record<string, number>, colour: string, base?: boolean}, icon?: string}} Chip
+ * A chip may lead with a picture: a material's gem, as in the stores (the
+ * gem says which material, the words only how many), or an icon saying
+ * what the number is (a heart for health, a sword for damage...).
+ */
+
+/** How much room a chip's picture takes (none without one). */
+const leadRoom = (chip, size) => (chip.material || chip.icon ? size + 9 : 0);
+
+export function chipWidth(ctx, font, chip, size) {
+    return font.measure(ctx, chip.text, size) + 14 + leadRoom(chip, size);
+}
+
+/** A coloured pill with a word, and its gem or icon first if it has one. Returns its width. @param {Chip} chip */
+export function drawChip(ctx, font, chip, x, y, size = 11) {
+    const w = chipWidth(ctx, font, chip, size);
+    const h = size + 10;
+    box(ctx, x, y, w, h, 7, chip.colour, { line: 0 });
+    const lead = { x: x + 5 + (size + 6) / 2, y: y + h / 2 };
+    if (chip.material) drawMaterial(ctx, chip.material, lead.x, lead.y, size + 6);
+    else if (chip.icon) drawIcon(ctx, chip.icon, lead.x, lead.y, size * 0.6, INK, 1.8);
+    font.draw(ctx, chip.text, x + 7 + leadRoom(chip, size), y + 5, { size, color: INK, outline: null });
     return w;
 }
 
-/** Chips in rows within a width. Returns the height used. */
+/**
+ * A key on a keyboard, its letter on it: a pale top over a darker lip.
+ * @param {{w?: number, h?: number, size?: number}} [shape] its width, its height with the lip, the letter's size
+ */
+export function drawKeycap(ctx, font, label, x, y, { w = 52, h = 50, size = 18 } = {}) {
+    const lip = Math.round(h / 10);
+    const radius = h / 5;
+    ctx.save();
+    ctx.fillStyle = '#bdae96';
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.fill();
+    ctx.fillStyle = '#efe7da';
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h - lip, radius);
+    ctx.fill();
+    ctx.restore();
+    font.draw(ctx, label, x + w / 2, y + Math.floor((h - lip - size) / 2), { size, color: INK, align: 'center', outline: null, maxWidth: w - 8 });
+}
+
+/** Chips in rows within a width. Returns the height used. @param {Chip[]} chips */
 export function drawChips(ctx, font, chips, x, y, maxWidth, size = 11) {
     let cx = x;
     let cy = y;
     for (const chip of chips) {
-        const w = font.measure(ctx, chip.text, size) + 14;
+        const w = chipWidth(ctx, font, chip, size);
         if (cx + w > x + maxWidth && cx > x) {
             cx = x;
             cy += size + 15;
         }
-        drawChip(ctx, font, chip.text, cx, cy, chip.colour, size);
+        drawChip(ctx, font, chip, cx, cy, size);
         cx += w + 6;
     }
     return chips.length ? cy - y + size + 12 : 0;

@@ -64,7 +64,7 @@ function drawNote(ctx, font, x, y) {
 }
 
 function drawCard(ctx, font, card, x, y, time) {
-    roundBox(ctx, x, y, CARD_W, CARD_H, 14, GLASS.card, GLASS.cardEdge);
+    roundBox(ctx, { x, y, w: CARD_W, h: CARD_H }, 14, GLASS.card, GLASS.cardEdge);
     drawPortrait(ctx, card.type, x + PAD, y + PAD, time);
     const tx = x + PAD + PORTRAIT + 16;
     const right = x + CARD_W - PAD;
@@ -80,7 +80,7 @@ function drawCard(ctx, font, card, x, y, time) {
 
 /** The enemy on a darker well, standing on its own soft shadow (the art is drawn up from its feet). */
 function drawPortrait(ctx, type, x, y, time) {
-    roundBox(ctx, x, y, PORTRAIT, PORTRAIT, 14, GLASS.deep);
+    roundBox(ctx, { x, y, w: PORTRAIT, h: PORTRAIT }, 14, GLASS.deep);
     const cx = x + PORTRAIT / 2;
     const ground = y + PORTRAIT - 13;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
@@ -93,7 +93,7 @@ function drawPortrait(ctx, type, x, y, time) {
 /** A small outlined label at the card's top right (it flies). Returns its width. */
 function drawTag(ctx, font, icon, word, right, y) {
     const w = 32 + font.measure(ctx, word, SMALL);
-    roundBox(ctx, right - w, y, w, 26, 13, 'rgba(207, 227, 255, 0.1)', 'rgba(207, 227, 255, 0.35)');
+    roundBox(ctx, { x: right - w, y, w, h: 26 }, 13, 'rgba(207, 227, 255, 0.1)', 'rgba(207, 227, 255, 0.35)');
     drawIcon(ctx, icon, right - w + 14, y + 13, 6.5, FLYING_BLUE, 1.7);
     font.draw(ctx, word, right - w + 24, y + 6, { size: SMALL, color: FLYING_BLUE, outline: null });
     return w;
@@ -129,7 +129,7 @@ function drawTaken(ctx, font, cells, x, y) {
     drawHeading(ctx, font, t('codex.damageTaken'), x, y - 20);
     cells.forEach((cell, i) => {
         const left = x + i * (CELL.w + CELL_GAP);
-        roundBox(ctx, left, y, CELL.w, CELL.h, 8, CELL_GROUND[cell.verdict]);
+        roundBox(ctx, { x: left, y, w: CELL.w, h: CELL.h }, 8, CELL_GROUND[cell.verdict]);
         drawIcon(ctx, cell.icon, left + CELL.w / 2, y + 12, 7.5, cell.colour, 1.9);
         font.draw(ctx, cell.text, left + CELL.w / 2, y + 21, { size: 14, color: cell.tone, outline: null, align: 'center', maxWidth: CELL.w - 4 });
     });
@@ -141,7 +141,7 @@ function drawSmash(ctx, font, chips, x, y) {
     let left = x;
     for (const chip of chips) {
         const w = 32 + font.measure(ctx, chip.text, 14);
-        roundBox(ctx, left, y, w, PILL_H, PILL_H / 2, CELL_GROUND.resists);
+        roundBox(ctx, { x: left, y, w, h: PILL_H }, PILL_H / 2, CELL_GROUND.resists);
         drawIcon(ctx, chip.icon, left + 14, y + PILL_H / 2, 7, TEXT.bad, 1.9);
         font.draw(ctx, chip.text, left + 25, y + 6, { size: 14, color: TEXT.body, outline: null });
         left += w + 6;

@@ -229,8 +229,8 @@ export function drawBar(ctx, x, y, w, h, fraction, colour = PALETTE.hp) {
     if (fraction > 0) box(ctx, x, y, Math.max(h, w * Math.min(1, fraction)), h, h / 2, colour, { line: 2 });
 }
 
-/** A rounded box: filled, and edged with a hairline if `edge` is given. */
-export function roundBox(ctx, x, y, w, h, radius, fill, edge = null) {
+/** A rounded box over a rect `{ x, y, w, h }`: filled, and edged with a hairline if `edge` is given. */
+export function roundBox(ctx, { x, y, w, h }, radius, fill, edge = null) {
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, radius);

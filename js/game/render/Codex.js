@@ -67,7 +67,7 @@ function cardRect(i, count) {
 /** A reaction: its name, its recipe on the right, what it does; face down while not found. */
 function drawReaction(ctx, font, card, rect) {
     const { x, y, w, h } = rect;
-    roundBox(ctx, x, y, w, h, 12, card.known ? GLASS.card : 'rgba(255, 255, 255, 0.02)', GLASS.cardEdge);
+    roundBox(ctx, { x, y, w, h }, 12, card.known ? GLASS.card : 'rgba(255, 255, 255, 0.02)', GLASS.cardEdge);
     const recipeW = drawRecipe(ctx, font, card, x + w - PAD, y + 24);
     const name = card.known ? card.name : '???';
     font.draw(ctx, name, x + PAD, y + 15, { size: 17, color: card.known ? VIOLET : TEXT.faint, outline: null, maxWidth: w - 2 * PAD - recipeW - 10 });
@@ -127,9 +127,9 @@ function drawArrow(ctx, cx, cy) {
 /** A property: its sign on a dark well, its name in its colour, what it does. */
 function drawProperty(ctx, font, property, rect) {
     const { x, y, w, h } = rect;
-    roundBox(ctx, x, y, w, h, 12, GLASS.card, GLASS.cardEdge);
+    roundBox(ctx, { x, y, w, h }, 12, GLASS.card, GLASS.cardEdge);
     const well = 44;
-    roundBox(ctx, x + PAD, y + PAD, well, well, 10, GLASS.deep);
+    roundBox(ctx, { x: x + PAD, y: y + PAD, w: well, h: well }, 10, GLASS.deep);
     drawGlyph(ctx, property.id, x + PAD + well / 2, y + PAD + well / 2, 24);
     const tx = x + PAD + well + 14;
     font.draw(ctx, propertyName(property.id), tx, y + 16, { size: 18, color: property.colour, outline: null, maxWidth: x + w - tx - PAD });

@@ -77,8 +77,10 @@ function storeWidgets(app) {
     const out = shown.map((id, i) => storeCellWidget(app, id, i, context));
     if (pages > 1) {
         const { stores } = SIDE;
-        out.push(icon('pagePrev', { x: stores.x + stores.w - 84, y: stores.y + 6, w: 34, h: 30 }, 'left', { type: 'page', delta: -1 }, page > 0));
-        out.push(icon('pageNext', { x: stores.x + stores.w - 46, y: stores.y + 6, w: 34, h: 30 }, 'right', { type: 'page', delta: 1 }, page < pages - 1));
+        out.push(
+            icon('pagePrev', { x: stores.x + stores.w - 84, y: stores.y + 6, w: 34, h: 30 }, 'left', { type: 'page', delta: -1 }, page > 0),
+            icon('pageNext', { x: stores.x + stores.w - 46, y: stores.y + 6, w: 34, h: 30 }, 'right', { type: 'page', delta: 1 }, page < pages - 1),
+        );
     }
     return out;
 }

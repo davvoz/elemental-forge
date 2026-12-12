@@ -177,4 +177,8 @@ function showFailure(canvas, error) {
 }
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'));
-main(canvas).catch((error) => showFailure(canvas, error));
+try {
+    await main(canvas);
+} catch (error) {
+    showFailure(canvas, error);
+}

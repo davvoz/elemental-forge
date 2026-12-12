@@ -135,7 +135,7 @@ test('sentences fill their placeholders, numbers are written the language\'s way
     assert.equal(t('no.such.key'), 'no.such.key');
     assert.equal(t('msg.called'), 'Called early: +{n} Essence', 'a missing value leaves the placeholder');
     setLanguage('it');
-    assert.equal(t('hud.wave', { n: 3, total: 15 }), 'Ondata 3 / 15');
+    assert.equal(t('hud.wave', { n: 3, total: 15 }), 'Wave 3 / 15');
     assert.equal(fmt(2.75, 1), '2,8');
     assert.equal(fmt(12, 0), '12');
     setLanguage('en');

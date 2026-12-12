@@ -94,6 +94,6 @@ export function drawStatTiles(ctx, fonts, tiles, { x, y, w, h = 70 }) {
         ctx.roundRect(tx, y, tw, h, 12);
         ctx.fill();
         fonts.title.draw(ctx, tile.value, tx + tw / 2, y + 12, { size: 26, color: '#ffffff', align: 'center', maxWidth: tw - 12 });
-        fonts.body.draw(ctx, tile.label, tx + tw / 2, y + h - 22, { size: 11, color: TEXT.muted, align: 'center', outline: null, maxWidth: tw - 12 });
+        fonts.body.draw(ctx, tile.label, tx + tw / 2, y + h - 22, { size: 11, color: TEXT.muted, align: 'center', outline: null, maxWidth: tw - 4 });
     });
 }

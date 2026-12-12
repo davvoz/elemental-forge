@@ -74,7 +74,7 @@ export function drawButton(ctx, font, rect, { label, style = 'secondary', enable
         return;
     }
     const size = Math.round(Math.min(18, (h - LIP) * 0.38));
-    font.draw(ctx, label, x + w / 2, y + (h - LIP) / 2 - size / 2, { size, color: colours.text, align: 'center', outline: null, maxWidth: w - 16 });
+    font.draw(ctx, label, x + w / 2, y + (h - LIP) / 2 - size / 2, { size, color: colours.text, align: 'center', outline: null, maxWidth: w - 8 });
 }
 
 /** A menu button's face: the icon on the left, the words after it, the second line under them. */
@@ -190,23 +190,26 @@ export function drawChips(ctx, font, chips, x, y, maxWidth, asked = 11) {
  * `ghost` (other properties) draws dashed pips where they differ.
  * @returns {number} the height used
  */
-/** A property bar's name, as wide as the longest; its pips after it. */
+/** A property bar's name, as wide as the longest at the computer's smallest text (wider where text is bigger); its pips after it. */
 const BAR_NAME_W = 122;
-const BARS_AT = 22 + BAR_NAME_W + 6;
+const BAR_NAME_SIZE = 13.5;
 
 export function drawPropertyBars(ctx, font, props, x, y, width, { rowH = 22, ghost = null } = {}) {
     const ids = ranked(props);
     const extra = ghost ? ranked(ghost).filter((id) => !ids.includes(id)) : [];
     const all = [...ids, ...extra];
-    const pip = Math.min(14, (width - BARS_AT - 4) / 9 - 2);
+    const nameSize = font.readable(BAR_NAME_SIZE);
+    const nameW = (BAR_NAME_W * nameSize) / BAR_NAME_SIZE;
+    const barsAt = 22 + nameW + 6;
+    const pip = Math.min(14, (width - barsAt - 4) / 9 - 2);
     all.forEach((id, row) => {
         const ry = y + row * rowH;
         drawGlyph(ctx, id, x + 9, ry + rowH / 2, 15);
-        font.draw(ctx, propertyName(id), x + 22, ry + rowH / 2 - 7, { size: 13.5, color: '#ffffff', outline: null, maxWidth: BAR_NAME_W });
+        font.draw(ctx, propertyName(id), x + 22, ry + (rowH - nameSize) / 2, { size: nameSize, color: '#ffffff', outline: null, maxWidth: nameW });
         const value = props[id] ?? 0;
         const before = ghost?.[id] ?? value;
         for (let i = 0; i < 9; i++) {
-            const px = x + BARS_AT + i * (pip + 2);
+            const px = x + barsAt + i * (pip + 2);
             const filled = i < value;
             ctx.fillStyle = filled ? PROPERTY[id].colour : 'rgba(255,255,255,0.1)';
             ctx.fillRect(px, ry + 5, pip, rowH - 10);

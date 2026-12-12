@@ -27,7 +27,7 @@ const GLYPH = 19;
 /** How wide each part of a recipe is. */
 const PART_W = Object.freeze({ glyph: 25, plus: 18, arrow: 24 });
 /** The cards' words: as small as stays readable, a line apart. */
-const WORDS = Object.freeze({ size: 13.5, line: 20 });
+const WORDS = Object.freeze({ size: 13.5 });
 
 /** @param {{reactions: string[], materials: string[]}} codex */
 export function drawCodexPanel(ctx, font, app, codex) {
@@ -40,7 +40,7 @@ export function drawCodexPanel(ctx, font, app, codex) {
 
 /** The page's line, under the codex's name. */
 function drawSub(ctx, font, text) {
-    font.draw(ctx, text, CODEX.x + 26, CODEX.y + 56, { size: 14, color: TEXT.soft, outline: null, maxWidth: CODEX.w - 560 });
+    font.draw(ctx, text, CODEX.x + 26, CODEX.y + 56, { size: 14, color: TEXT.soft, outline: null, maxWidth: CODEX.w - 600 });
 }
 
 function drawReactions(ctx, font, codex) {
@@ -71,7 +71,7 @@ function drawReaction(ctx, font, card, rect) {
     const recipeW = drawRecipe(ctx, font, card, x + w - PAD, y + 24);
     const name = card.known ? card.name : '???';
     font.draw(ctx, name, x + PAD, y + 15, { size: 17, color: card.known ? VIOLET : TEXT.faint, outline: null, maxWidth: w - 2 * PAD - recipeW - 10 });
-    if (card.known) lines(ctx, font, card.text, { x: x + PAD, y: y + 46, width: w - 2 * PAD, max: Math.floor((h - 52) / WORDS.line), colour: TEXT.body });
+    if (card.known) lines(ctx, font, card.text, { x: x + PAD, y: y + 46, width: w - 2 * PAD, max: Math.floor((h - 52) / font.line(WORDS.size)), colour: TEXT.body });
 }
 
 /** The recipe, right-aligned on `right`: each property needed, '+' between, an arrow, what comes of it. Returns its width. */
@@ -133,12 +133,12 @@ function drawProperty(ctx, font, property, rect) {
     drawGlyph(ctx, property.id, x + PAD + well / 2, y + PAD + well / 2, 24);
     const tx = x + PAD + well + 14;
     font.draw(ctx, propertyName(property.id), tx, y + 16, { size: 18, color: property.colour, outline: null, maxWidth: x + w - tx - PAD });
-    lines(ctx, font, propertyText(property.id), { x: tx, y: y + 46, width: x + w - tx - PAD, max: Math.floor((h - 52) / WORDS.line), colour: TEXT.body });
+    lines(ctx, font, propertyText(property.id), { x: tx, y: y + 46, width: x + w - tx - PAD, max: Math.floor((h - 52) / font.line(WORDS.size)), colour: TEXT.body });
 }
 
 /** Words wrapped within a width, `max` lines at most. */
 function lines(ctx, font, text, { x, y, width, max, colour }) {
     wrapLines(ctx, font, text, WORDS.size, width).slice(0, max).forEach((line, i) => {
-        font.draw(ctx, line, x, y + i * WORDS.line, { size: WORDS.size, color: colour, outline: null });
+        font.draw(ctx, line, x, y + i * font.line(WORDS.size), { size: WORDS.size, color: colour, outline: null });
     });
 }

@@ -98,19 +98,20 @@ function drawCostRow(ctx, font, row, x, y, width) {
     const label = font.measure(ctx, row.label, TEXT_SIZE) + 10;
     const chipsW = row.chips.reduce((sum, chip) => sum + chipWidth(ctx, font, chip, TEXT_SIZE) + 6, -6);
     if (chipsW <= width - label) return drawChips(ctx, font, row.chips, x + label, y, width - label, TEXT_SIZE);
-    return 24 + drawChips(ctx, font, row.chips, x, y + 24, width, TEXT_SIZE);
+    const under = font.line(TEXT_SIZE, 10.5);
+    return under + drawChips(ctx, font, row.chips, x, y + under, width, TEXT_SIZE);
 }
 
 function drawRows(ctx, font, rows, x, top, width) {
     let y = top;
     for (const row of rows) {
-        if (row.type === 'props') y += drawPropertyBars(ctx, font, row.props, x, y, width, { rowH: 20 }) + 4;
+        if (row.type === 'props') y += drawPropertyBars(ctx, font, row.props, x, y, width, { rowH: font.line(TEXT_SIZE) }) + 4;
         else if (row.type === 'chips') y += drawChips(ctx, font, row.chips, x, y, width, 10) + 2;
         else if (row.type === 'labelled') y += drawCostRow(ctx, font, row, x, y, width) + 4;
         else {
             for (const line of wrapLines(ctx, font, row.text, TEXT_SIZE, width)) {
                 font.draw(ctx, line, x, y, { size: TEXT_SIZE, color: row.colour ?? TEXT.body, outline: null });
-                y += 20;
+                y += font.line(TEXT_SIZE);
             }
         }
     }
@@ -131,7 +132,6 @@ function drawInfo(ctx, font, app, time) {
     drawRows(ctx, font, described.rows, info.x + 16, info.y + 54, info.w - 32);
 }
 
-const TOAST_LINE = 22;
 const NOTICE_TEXT = NOTICE_CLOSE_ALL.x - NOTICE.x - 30;
 
 /** The message waiting at the top of the valley (a widget: pressed, it closes): its words, how many times, a cross. */
@@ -141,7 +141,7 @@ export function drawNotice(ctx, font, widget, hover) {
     const text = notice.count > 1 ? `${notice.text}  ×${notice.count}` : notice.text;
     const size = 14;
     const lines = wrapLines(ctx, font, text, size, NOTICE_TEXT).slice(0, 4);
-    const step = lines.length > 3 ? 19 : 21;
+    const step = font.line(size, lines.length > 3 ? 5 : 7);
     const top = rect.y + (rect.h - lines.length * step) / 2 + 2;
     lines.forEach((line, i) => font.draw(ctx, line, rect.x + 18, top + i * step, { size, color: notice.colour }));
     const cx = rect.x + rect.w - 32;
@@ -171,11 +171,12 @@ export function drawToasts(ctx, font, app, inGame) {
         const alpha = Math.min(1, (5 - toast.age) * 2, toast.age * 6);
         const lines = wrapLines(ctx, font, toast.text, 14, 620);
         const w = Math.max(...lines.map((l) => font.measure(ctx, l, 14))) + 30;
-        const h = 8 + lines.length * TOAST_LINE;
+        const step = font.line(14, 8);
+        const h = 8 + lines.length * step;
         ctx.save();
         ctx.globalAlpha = Math.max(0, alpha);
         drawPanel(ctx, { x: cx - w / 2, y, w, h }, { radius: 12 });
-        lines.forEach((line, i) => font.draw(ctx, line, cx, y + 7 + i * TOAST_LINE, { size: 14, color: toast.colour, align: 'center' }));
+        lines.forEach((line, i) => font.draw(ctx, line, cx, y + 7 + i * step, { size: 14, color: toast.colour, align: 'center' }));
         ctx.restore();
         y += h + 6;
     }
@@ -184,7 +185,6 @@ export function drawToasts(ctx, font, app, inGame) {
 /** The strip a hint has under the valley: right of the turning arrows. */
 const HINT_LEFT = TURN_RIGHT.x + TURN_RIGHT.w + 10;
 
-const HINT_LINE = 20;
 
 /** The hint, on one line or more (as wide as the valley lets it), its strip's bottom where one line's would be. */
 function drawHint(ctx, font, app) {
@@ -195,11 +195,12 @@ function drawHint(ctx, font, app) {
     const right = map.w - 14;
     const lines = wrapLines(ctx, font, hint, 14, right - HINT_LEFT - 36);
     const w = Math.max(...lines.map((line) => font.measure(ctx, line, 14))) + 36;
-    const h = 32 + (lines.length - 1) * HINT_LINE;
+    const step = font.line(14, 6);
+    const h = 32 + (lines.length - 1) * step;
     const cx = (HINT_LEFT + right) / 2;
     const y = map.h - 14 - h;
     drawPanel(ctx, { x: cx - w / 2, y, w, h }, { fill: PALETTE.gold, radius: 14 });
-    lines.forEach((line, i) => font.draw(ctx, line, cx, y + 9 + i * HINT_LINE, { size: 14, color: PALETTE.ink, align: 'center', outline: null }));
+    lines.forEach((line, i) => font.draw(ctx, line, cx, y + 9 + i * step, { size: 14, color: PALETTE.ink, align: 'center', outline: null }));
 }
 
 /** Paused, with nothing open: what a pause means, under the valley (its buttons are widgets). */
@@ -209,7 +210,7 @@ function drawPauseBar(ctx, font, app) {
     drawPanel(ctx, { x, y, w, h });
     font.draw(ctx, t('card.paused'), x + 18, y + 10, { size: 17, color: PALETTE.gold });
     wrapLines(ctx, font, t('pause.text'), TEXT_SIZE, w - 300).slice(0, 2).forEach((line, i) => {
-        font.draw(ctx, line, x + 18, y + 34 + i * 19, { size: TEXT_SIZE, color: TEXT.body, outline: null });
+        font.draw(ctx, line, x + 18, y + 34 + i * font.line(TEXT_SIZE, 5.5), { size: TEXT_SIZE, color: TEXT.body, outline: null });
     });
 }
 

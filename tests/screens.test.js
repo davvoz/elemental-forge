@@ -206,7 +206,8 @@ test('the home: continue where the game was left, or a new one, as its main butt
     const { app: again } = makeApp(slots);
     assert.equal(again.screen, 'home');
     const resume = again.widgets().find(byAction('continue'));
-    assert.match(resume.detail, /Ember Vale · Wave 4 \/ 15/);
+    assert.equal(resume.label, 'Continue · Wave 4', 'the wave beside the word, where there is room');
+    assert.equal(resume.detail, 'Ember Vale', 'the world under it');
     pressWidget(again, (w) => w.style === 'primary');
     assert.equal(again.screen, 'play');
     assert.equal(again.state.wave.number, 4);

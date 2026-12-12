@@ -44,7 +44,7 @@ export function drawWorldCard(ctx, font, widget, hover) {
     paragraph(ctx, font, words.twist, x + 22, after + 12, w - 44, PALETTE.gold, 13.5);
     const status = widget.status === 'locked' ? widget.why : t(`worlds.${widget.status}`);
     const lines = wrapLines(ctx, font, status, 14, w - 44).slice(0, 2);
-    lines.forEach((line, i) => font.draw(ctx, line, x + 22, y + h - 42 - (lines.length - 1 - i) * 20, { size: 14, color: STATUS_COLOURS[widget.status] }));
+    lines.forEach((line, i) => font.draw(ctx, line, x + 22, y + h - 42 - (lines.length - 1 - i) * font.line(14, 6), { size: 14, color: STATUS_COLOURS[widget.status] }));
     ctx.restore();
 }
 

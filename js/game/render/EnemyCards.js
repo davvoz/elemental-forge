@@ -107,7 +107,7 @@ function drawStats(ctx, font, stats, x, y, width) {
         return { ...stat, word, w: Math.max(font.measure(ctx, word, SMALL), 19 + font.measure(ctx, stat.value, 20)) };
     });
     const room = width - blocks.reduce((sum, b) => sum + b.w, 0);
-    const gap = blocks.length > 1 ? Math.max(6, Math.min(20, room / (blocks.length - 1))) : 0;
+    const gap = blocks.length > 1 ? Math.max(10, Math.min(20, room / (blocks.length - 1))) : 0;
     let cx = x;
     for (const stat of blocks) {
         font.draw(ctx, stat.word, cx, y - 2, { size: SMALL, color: TEXT.muted, outline: null });
@@ -120,7 +120,7 @@ function drawStats(ctx, font, stats, x, y, width) {
 /** What it is like: two lines at most. */
 function drawLore(ctx, font, text, x, y, width) {
     wrapLines(ctx, font, text, 14, width).slice(0, 2).forEach((line, i) => {
-        font.draw(ctx, line, x, y + i * 19, { size: 14, color: TEXT.soft, outline: null });
+        font.draw(ctx, line, x, y + i * font.line(14, 5), { size: 14, color: TEXT.soft, outline: null });
     });
 }
 

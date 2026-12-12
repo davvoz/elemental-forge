@@ -34,7 +34,6 @@ function pictures() {
 const GEM = 22;
 const SIGN = 16;
 const WORDS = Object.freeze({ size: 13.5, outline: null });
-const LINE = 20;
 
 /** A '+' or '=' in the room between two pictures; returns the left edge after it. */
 function sign(ctx, font, text, left, cy) {
@@ -57,14 +56,23 @@ function gemsFrom(ctx, font, gems, left, cy, signFor) {
 function drawLook(ctx, font, x, y, width) {
     drawIcon(ctx, 'target', x + 10, y + 8, 9, PALETTE.gold, 2.5);
     const lines = wrapLines(ctx, font, t('help.look'), WORDS.size, width - 28);
-    lines.forEach((line, i) => font.draw(ctx, line, x + 28, y + i * LINE, { ...WORDS, color: TEXT.body }));
-    return lines.length * LINE;
+    const step = font.line(WORDS.size);
+    lines.forEach((line, i) => font.draw(ctx, line, x + 28, y + i * step, { ...WORDS, color: TEXT.body }));
+    return lines.length * step;
+}
+
+/** Words beside the pictures, from `left` to `right`: one line, or more centred on the pictures' middle. */
+function besidePictures(ctx, font, text, left, y, right, colour) {
+    const lines = wrapLines(ctx, font, text, WORDS.size, right - left);
+    const step = font.line(WORDS.size);
+    const top = y + 2 - ((lines.length - 1) * step) / 2;
+    lines.forEach((line, i) => font.draw(ctx, line, left, top + i * step, { ...WORDS, color: colour }));
 }
 
 function drawForgeLine(ctx, font, x, y, width) {
     const gems = pictures().forge;
     const edge = gemsFrom(ctx, font, gems, x, y + 10, (i) => (i === gems.length - 1 ? '=' : '+'));
-    font.draw(ctx, t('help.forge'), edge + 8, y + 2, { ...WORDS, color: TEXT.gold, maxWidth: x + width - edge - 8 });
+    besidePictures(ctx, font, t('help.forge'), edge + 8, y, x + width, TEXT.gold);
 }
 
 function drawTowerLine(ctx, font, x, y, width, time) {
@@ -75,11 +83,7 @@ function drawTowerLine(ctx, font, x, y, width, time) {
     ctx.scale(0.5, 0.5);
     drawTower(ctx, 0, 0, tower, BASE, time);
     ctx.restore();
-    const left = edge + 32;
-    // one line beside the pictures, or two centred on them
-    const lines = wrapLines(ctx, font, t('help.towers'), WORDS.size, x + width - left);
-    const top = y + 2 - ((lines.length - 1) * LINE) / 2;
-    lines.forEach((line, i) => font.draw(ctx, line, left, top + i * LINE, { ...WORDS, color: TEXT.body }));
+    besidePictures(ctx, font, t('help.towers'), edge + 32, y, x + width, TEXT.body);
 }
 
 /**

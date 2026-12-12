@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { WORLD } from '../js/game/app/layout.js';
-import { Font, READABLE } from '../js/render/Font.js';
+import { MAX_WIDTH, WORLD } from '../js/game/app/layout.js';
+import { Font, PHONE_READABLE, READABLE } from '../js/render/Font.js';
 import { Viewport } from '../js/render/Viewport.js';
 
 /** No text under 12 CSS px in the smallest window CrazyGames plays at: the font raises any smaller size. */
@@ -24,6 +24,24 @@ test('the readable minimum is 12 CSS px in the smallest windows', () => {
     for (const [width, height] of [[800, 450], [821, 462]]) {
         assert.ok(cssPixels(READABLE, width, height) >= 12, `${width}x${height}`);
     }
+});
+
+test('a phone on its side, lower than any window, gets bigger text: 12 CSS px on most, close to it on the lowest', () => {
+    const viewport = new Viewport(WORLD, { maxWidth: MAX_WIDTH });
+    const at = (width, height) => {
+        viewport.fit(width, height, 1);
+        return (PHONE_READABLE / 0.7) * viewport.scale;
+    };
+    assert.ok(at(915, 412) >= 12, 'most Androids');
+    assert.ok(at(844, 390) >= 11.5, 'an iPhone');
+    assert.ok(at(800, 360) >= 10.5, 'a small Android');
+});
+
+test('lines of text step with the text: 20 apart on a computer, further where text is bigger', () => {
+    assert.equal(new Font().line(13.5), 20);
+    assert.equal(new Font().line(10), 20, 'raised to the minimum');
+    assert.equal(new Font({ minSize: PHONE_READABLE }).line(13.5), PHONE_READABLE + 6.5);
+    assert.equal(new Font().line(14, 6), 20);
 });
 
 test('a smaller size asked for is drawn and measured at the minimum', () => {

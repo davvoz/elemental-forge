@@ -4,8 +4,9 @@
  * so layouts do not depend on a typeface's own metrics.
  *
  * No text is drawn smaller than `minSize`, the least that stays readable in
- * the smallest CrazyGames window at pixel ratio 1: a smaller size asked for
- * is raised to it, and measured raised. `maxWidth` shrinks a text to fit its
+ * the smallest CrazyGames window at pixel ratio 1 (more on a phone, whose
+ * screen is lower still): a smaller size asked for is raised to it, and
+ * measured raised. Lines of text step by `line`, which grows with it. `maxWidth` shrinks a text to fit its
  * box (translations are longer than English), but never below it either.
  */
 const DEFAULT_STACK = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -16,6 +17,13 @@ const CAP = 0.7;
  * plays at, when the world is 720 tall: 12 x 0.7 x 720 / 450 = 13.44.
  */
 export const READABLE = 13.5;
+/**
+ * A phone on its side is lower than any window: 390 CSS px (an iPhone), 412
+ * (most Androids), 360 (a small one). 15 is 11.6 px at 390, 12.3 at 412.
+ */
+export const PHONE_READABLE = 15;
+/** Between two lines of text at the minimum, past the capitals: 20 world units from line to line on a computer. */
+const LINE_GAP = 6.5;
 
 /**
  * @typedef {Object} TextStyle
@@ -63,6 +71,11 @@ export class Font {
     /** The capital height a text asked at `size` is drawn at: never below the readable minimum. */
     readable(size) {
         return Math.max(this.#minSize, size);
+    }
+
+    /** From one line of text to the next, for text asked at `size`: the capitals as drawn, and the gap. */
+    line(size, gap = LINE_GAP) {
+        return this.readable(size) + gap;
     }
 
     /** Width of a text at a capital height (raised to the readable minimum), in world units. */

@@ -11,7 +11,7 @@ import { Effects } from './game/render/Effects.js';
 import { Renderer } from './game/render/Renderer.js';
 import { pickLanguage } from './game/text/i18n.js';
 import { guardPage, Pointer } from './input/Pointer.js';
-import { Font, loadFace } from './render/Font.js';
+import { Font, loadFace, PHONE_READABLE, READABLE } from './render/Font.js';
 import { Fullscreen } from './render/Fullscreen.js';
 import { createPlatform } from './platform/createPlatform.js';
 import { isHandheld } from './platform/PlatformGateway.js';
@@ -82,16 +82,17 @@ function createDisplay(platform) {
     return { fullscreen, display: { canFullscreen: fullscreen.supported, setFullscreen: (on) => fullscreen.set(on) } };
 }
 
-/** The two faces, loaded before the first frame: the title's and the body's. */
-async function loadFonts() {
+/** The two faces, loaded before the first frame: the title's and the body's; on a phone no text is as small as on a computer. */
+async function loadFonts(touch) {
+    const minSize = touch ? PHONE_READABLE : READABLE;
     await Promise.all([
         loadFace('Lilita One', 'assets/fonts/lilita-one-latin.woff2', '400'),
         loadFace('Nunito', 'assets/fonts/nunito-latin.woff2', '800'),
     ]);
     return {
         // plain lettering on the glass; only words over the valley ask for an outline
-        title: new Font({ stack: TITLE_STACK, outline: null, weight: 400 }),
-        body: new Font({ stack: BODY_STACK, outline: null, weight: 800 }),
+        title: new Font({ stack: TITLE_STACK, outline: null, weight: 400, minSize }),
+        body: new Font({ stack: BODY_STACK, outline: null, weight: 800, minSize }),
     };
 }
 
@@ -100,9 +101,9 @@ async function main(canvas) {
     const query = new URLSearchParams(location.search);
     const platform = await createPlatform({ release: RELEASE, savePrefix: SAVE_PREFIX, query });
     platform.loadingStart();
-    const fonts = await loadFonts();
-    const viewport = new Viewport(WORLD, { maxWidth: MAX_WIDTH });
     const touch = isTouchDevice(platform);
+    const fonts = await loadFonts(touch);
+    const viewport = new Viewport(WORLD, { maxWidth: MAX_WIDTH });
     const { fullscreen, display } = createDisplay(platform);
     const effects = new Effects();
     const pointer = new Pointer(canvas);

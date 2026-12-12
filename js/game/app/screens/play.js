@@ -95,7 +95,7 @@ const CLOSE = Object.freeze({ type: 'close' });
 
 /** The codex's pages, each with its tab's word. */
 const CODEX_TABS = Object.freeze({ reactions: 'codex.reactions', properties: 'codex.properties', enemies: 'codex.enemies' });
-const TAB_W = 150;
+const TAB_W = 160;
 
 /** The codex's tabs (the reactions, the properties, the enemies) and its close button (which does `close`: shuts the panel, or goes back). */
 export function codexWidgets(app, close = CLOSE) {

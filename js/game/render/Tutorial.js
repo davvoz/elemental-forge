@@ -11,7 +11,6 @@ import { drawPanel, wrapLines } from './ui.js';
  */
 
 const TEXT_SIZE = 14;
-const LINE = 20;
 /** How far above a tile's middle the arrow points (over what stands there). */
 const TILE_LIFT = 44;
 /** A target wider than this (the stores) is plain enough with its ring alone. */
@@ -24,7 +23,8 @@ const BUTTON_ROOM = 56;
 function drawCard(ctx, font, app, step) {
     const { rect, anchor } = tutorialCard(app);
     const lines = wrapLines(ctx, font, step.text, TEXT_SIZE, rect.w - 32);
-    const h = Math.max(rect.h, 36 + lines.length * LINE + BUTTON_ROOM);
+    const line = font.line(TEXT_SIZE, 6);
+    const h = Math.max(rect.h, 36 + lines.length * line + BUTTON_ROOM);
     const box = { ...rect, x: rect.x + pinned(app.width, anchor), y: rect.y + rect.h - h, h };
     // solid: over the column it hides what the column says beneath
     drawPanel(ctx, box, { fill: 'rgb(30, 24, 44)', radius: 14 });
@@ -37,8 +37,8 @@ function drawCard(ctx, font, app, step) {
     ctx.restore();
     const title = t('tutorial.title', { n: step.number, total: step.total });
     font.draw(ctx, title, box.x + 16, box.y + 12, { size: 13.5, color: PALETTE.gold, outline: null });
-    lines.forEach((line, i) => {
-        font.draw(ctx, line, box.x + 16, box.y + 36 + i * LINE, { size: TEXT_SIZE, color: TEXT.body, outline: null });
+    lines.forEach((text, i) => {
+        font.draw(ctx, text, box.x + 16, box.y + 36 + i * line, { size: TEXT_SIZE, color: TEXT.body, outline: null });
     });
 }
 

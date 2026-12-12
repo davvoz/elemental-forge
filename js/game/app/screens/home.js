@@ -1,4 +1,3 @@
-import { finalWave } from '../../sim/waves.js';
 import { t, worldName } from '../../text/i18n.js';
 import { button, iconButton } from '../controls.js';
 import { ANCHOR } from '../layout.js';
@@ -11,17 +10,9 @@ import { HOME, homeButton } from '../menuLayout.js';
  * the language to the right.
  */
 
-/** Where the game left off: its world and its wave. */
-function whereLeft(app) {
-    const { state } = app;
-    const total = finalWave(state);
-    const wave = state.wave.number > total ? t('hud.waveEndless', { n: state.wave.number }) : t('hud.wave', { n: Math.max(1, state.wave.number), total });
-    return `${worldName(state.worldId)} · ${wave}`;
-}
-
 function widgets(app) {
     const entries = [];
-    if (app.hasSave) entries.push({ id: 'continue', label: t('button.continue'), icon: 'play', detail: whereLeft(app), action: { type: 'continue' }, style: 'primary' });
+    if (app.hasSave) entries.push({ id: 'continue', label: t('button.continueAt', { n: Math.max(1, app.state.wave.number) }), icon: 'play', detail: worldName(app.state.worldId), action: { type: 'continue' }, style: 'primary' });
     entries.push(
         { id: 'play', label: t('button.newGame'), icon: 'map', action: { type: 'worlds' }, style: app.hasSave ? 'secondary' : 'primary' },
         { id: 'codex', label: t('button.codex'), icon: 'book', action: { type: 'go', screen: 'codex' } },

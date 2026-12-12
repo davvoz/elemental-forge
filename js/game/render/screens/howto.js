@@ -75,8 +75,10 @@ function drawBuild(ctx, font, time) {
     drawTower(ctx, 0, 0, tower, BASE, time);
     ctx.restore();
     TOWER_PARTS.forEach((id, i) => {
-        const x = art.x + 80 + i * 120;
-        font.draw(ctx, t(`slot.${SLOT_KEYS[i]}`), x, art.y + 222, { size: 12, color: PALETTE.gold, align: 'center', outline: null });
+        // spread wide, the words in sentence case: the three side by side even where text is biggest (a phone)
+        const x = art.x + 60 + i * 140;
+        const word = t(`slot.${SLOT_KEYS[i]}`).toLocaleLowerCase();
+        font.draw(ctx, word.charAt(0).toLocaleUpperCase() + word.slice(1), x, art.y + 222, { size: 13.5, color: PALETTE.gold, align: 'center', outline: null, maxWidth: 136 });
         namedMaterial(ctx, font, material(id), x, art.y + 278, 54);
     });
 }
@@ -87,7 +89,7 @@ function drawDefend(ctx, font, time) {
         const y = art.y + 84 + Math.floor(i / 3) * 180;
         drawEnemyIcon(ctx, type, x, y, 26, time);
         wrapLines(ctx, font, enemyName(type), 13, 112).slice(0, 2).forEach((line, row) => {
-            font.draw(ctx, line, x, y + 44 + row * 17, { size: 13, color: TEXT.body, align: 'center', outline: null, maxWidth: 116 });
+            font.draw(ctx, line, x, y + 44 + row * font.line(13, 3.5), { size: 13, color: TEXT.body, align: 'center', outline: null, maxWidth: 116 });
         });
     });
 }
